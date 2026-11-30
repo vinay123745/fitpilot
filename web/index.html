@@ -5783,7 +5783,8 @@ const MOVES = {
   twist: { keys: [{ P: [40, 86], N: [23.3, 66], H: [19.8, 59.2], K: [57.5, 76.2], A: [72, 90], E: [34, 76], W: [46, 82] },
     { P: [40, 86], N: [23.3, 66], H: [19.8, 59.2], K: [57.5, 76.2], A: [72, 90], E: [33, 71], W: [45, 73] }], hi: ["torso"] },
   mountain: { keys: [{ A: [16, 88], K: [34.6, 80.6], P: [53.2, 73.2], N: [77.4, 63.6], H: [84.4, 60.8], E: [76.8, 77.2], W: [76.3, 90.4], K2: [72.2, 79.2], A2: [53.8, 86.8] },   // the driven knee comes up with its foot off the floor
-    { P: [53.2, 73.2], N: [77.4, 63.6], H: [84.4, 60.8], E: [76.8, 77.2], W: [76.3, 90.4], A: [53.8, 86.8], K: [72.2, 79.2], K2: [34.6, 80.6], A2: [16, 88] }], hi: ["torso"], dur: 1 },
+    { A: [16, 88], K: [34.6, 80.6], P: [53.2, 73.2], N: [77.4, 63.6], H: [84.4, 60.8], E: [76.8, 77.2], W: [76.3, 90.4], K2: [34.6, 80.6], A2: [16, 88] },   // both feet back on the floor as the legs switch: the hands stay planted
+    { P: [53.2, 73.2], N: [77.4, 63.6], H: [84.4, 60.8], E: [76.8, 77.2], W: [76.3, 90.4], A: [53.8, 86.8], K: [72.2, 79.2], K2: [34.6, 80.6], A2: [16, 88] }, { A: [16, 88], K: [34.6, 80.6], P: [53.2, 73.2], N: [77.4, 63.6], H: [84.4, 60.8], E: [76.8, 77.2], W: [76.3, 90.4], K2: [34.6, 80.6], A2: [16, 88] }], hi: ["torso"], dur: 1.2 },
   burpee: { keys: [mvp({}), mvp({ H: [64, 58], N: [58, 62], E: [62, 76], W: [64, 90], P: [42, 74], K: [56, 76] }),
     { A: [16, 88], K: [34.6, 80.6], P: [53.2, 73.2], N: [77.4, 63.6], H: [84.4, 60.8], E: [76.8, 77.2], W: [76.3, 90.4] }, mvp({ H: [64, 58], N: [58, 62], E: [62, 76], W: [64, 90], P: [42, 74], K: [56, 76] }),
     mvp({ H: [51, 9], N: [50, 16], E: [52, 4], W: [54, -8], P: [50, 42], K: [50, 62], A: [50, 82] })], hi: ["thigh", "torso", "upper"], dur: 3.2 },
@@ -5835,7 +5836,7 @@ const MOVES = {
   highknee: { keys: [{ P: [50, 52], N: [51.5, 26], H: [53, 18.6], K: [70.0, 52.0], A: [71.7, 71.9], K2: [50.7, 72.0], A2: [50.0, 92.0], E2: [58.3, 37.8], W2: [70.7, 33.3], E: [46.8, 38.8], W: [58.2, 45.4] }, { P: [50, 52], N: [51.5, 26], H: [53, 18.6], K2: [70.0, 52.0], A2: [71.7, 71.9], K: [50.7, 72.0], A: [50.0, 92.0], E: [58.3, 37.8], W: [70.7, 33.3], E2: [46.8, 38.8], W2: [58.2, 45.4] }], hi: ["thigh", "thigh2"], dur: 0.8 },
   vup: { keys: [{ P: [50, 88], N: [24.0, 88.0], H: [16.5, 88.0], E: [10.4, 88.0], W: [-2.8, 88.0], K: [70.0, 88.0], A: [90.0, 88.0] }, { P: [50, 88], N: [32.6, 68.7], H: [28.9, 62.2], E: [44.6, 62.3], W: [55.8, 55.3], K: [64.1, 73.9], A: [78.3, 59.7] }], hi: ["torso"] },
   catcow: { keys: [{ P: [40, 69], K: [40, 90], A: [20, 91], N: [66, 65.2], H: [69.8, 71.7], E: [66.5, 78.6], W: [66, 91.8] }, { P: [40, 71], K: [40, 90], A: [20, 91], N: [66, 65.2], H: [73.0, 62.6], E: [66.5, 78.6], W: [66, 91.8] }], hi: ["torso"], dur: 4 },
-  childpose: { keys: [{ P: [38, 82], K: [57, 89.5], A: [37.5, 91], N: [63.1, 88.7], H: [69.6, 92.5], E: [76.6, 89.9], W: [89.8, 90.4] }, { P: [38, 81.4], K: [57, 89.5], A: [37.5, 91], N: [63.1, 88.7], H: [69.6, 92.5], E: [76.6, 89.9], W: [89.8, 90.4] }], hi: ["torso"], dur: 4 },
+  childpose: { keys: [{ P: [38, 82], K: [57, 89.5], A: [37.5, 91], N: [63.1, 88.7], H: [69.6, 92.5], E: [76.4, 94.5], W: [88.6, 99] }, { P: [38, 81.4], K: [57, 89.5], A: [37.5, 91], N: [63.1, 88.7], H: [69.6, 92.5], E: [76.4, 94.5], W: [88.6, 99] }], hi: ["torso"], dur: 4 },
   armcircle: { front: true, keys: [{ P: [50, 52], K: [45, 72], A: [44, 92], K2: [55, 72], A2: [56, 92], H: [50, 18], N: [50, 26], E: [37, 24.8], W: [24, 23], E2: [63, 24.8], W2: [76, 23] }, { P: [50, 52], K: [45, 72], A: [44, 92], K2: [55, 72], A2: [56, 92], H: [50, 18], N: [50, 26], E: [37, 26.0], W: [26.5, 26], E2: [63, 26.0], W2: [73.5, 26] }, { P: [50, 52], K: [45, 72], A: [44, 92], K2: [55, 72], A2: [56, 92], H: [50, 18], N: [50, 26], E: [37, 27.2], W: [24, 29], E2: [63, 27.2], W2: [76, 29] }, { P: [50, 52], K: [45, 72], A: [44, 92], K2: [55, 72], A2: [56, 92], H: [50, 18], N: [50, 26], E: [37, 26.0], W: [21.5, 26], E2: [63, 26.0], W2: [78.5, 26] }], hi: ["upper"], dur: 1.6 },
   boxing: { keys: [{ P: [50, 52], N: [52, 26.5], H: [54, 19.3], K: [59, 71], A: [62, 91.5], K2: [42, 71.5], A2: [36, 91.5], E: [56.7, 39.3], W: [61.2, 26.9], E2: [55.5, 39.6], W2: [58.9, 26.8] }, { P: [50, 52], N: [52, 26.5], H: [54, 19.3], K: [59, 71], A: [62, 91.5], K2: [42, 71.5], A2: [36, 91.5], E: [65.6, 26.0], W: [78.8, 26.0], E2: [55.5, 39.6], W2: [58.9, 26.8] }, { P: [50, 52], N: [52, 26.5], H: [54, 19.3], K: [59, 71], A: [62, 91.5], K2: [42, 71.5], A2: [36, 91.5], E: [56.7, 39.3], W: [61.2, 26.9], E2: [55.5, 39.6], W2: [58.9, 26.8] }, { P: [50, 52], N: [52, 26.5], H: [54, 19.3], K: [59, 71], A: [62, 91.5], K2: [42, 71.5], A2: [36, 91.5], E: [56.7, 39.3], W: [61.2, 26.9], E2: [65.6, 25.6], W2: [78.8, 25.1] }], hi: ["upper", "torso"], dur: 2.2 },
   carry: { keys: [{ P: [50, 52.5], N: [50.5, 26.5], H: [51.5, 19], K: [56.8, 71.3], A: [58.6, 91.2], K2: [43.8, 71.5], A2: [33.8, 88.8], E: [50.5, 40.1], W: [50.5, 53.3], E2: [50.5, 40.1], W2: [50.5, 53.3] }, { P: [50, 52.5], N: [50.5, 26.5], H: [51.5, 19], K2: [56.8, 71.3], A2: [58.6, 91.2], K: [43.8, 71.5], A: [33.8, 88.8], E: [50.5, 40.1], W: [50.5, 53.3], E2: [50.5, 40.1], W2: [50.5, 53.3] }], gear: ["db", "W"], hi: ["torso", "upper"], dur: 1.2 },
@@ -7080,6 +7081,10 @@ function fp3dBody(THREE, B, k = 0.02, look = {}) {
   const fingerSign = names.map(n => { const f = n.match(/^finger(\d)-\d\.([LR])$/); return f ? curlSign[f[1] + f[2]] : 0; });
   const grips = { L: new V3(), R: new V3() }, gripAxis = { L: new V3(), R: new V3() };
   const knuckleLocal = {}; for (const S of ["L", "R"]) knuckleLocal[S] = headB(`finger5-1.${S}`).sub(headB(`finger2-1.${S}`)).transformDirection(restInv[idx[`wrist.${S}`]]);
+  const palmLocal = {}; for (const S of ["L", "R"]) {   // the palm's facing in the wrist's own frame: the side the middle finger curls toward
+    const fi = idx[`finger3-1.${S}`], fx = new V3().setFromMatrixColumn(rest[fi], 0).normalize(), sg = Math.sign((BEND[3][0] || 1) * (curlSign["3" + S] || 1)) || 1;
+    palmLocal[S] = fx.multiplyScalar(-sg).transformDirection(restInv[idx[`wrist.${S}`]]); }
+  const flatSide = names.map(n => { const f = n.match(/^(?:finger\d-\d|metacarpal\d)\.([LR])$/); return f ? f[1] : null; });
   const wristSide = names.map(n => n === "wrist.L" ? "L" : n === "wrist.R" ? "R" : null), kw = new V3(), dw = new V3(), qt = new THREE.Quaternion();
   const palms = { L: new V3(), R: new V3() };
   // two-bone reach (shoulder-elbow-wrist, hip-knee-ankle): the limb keeps its real length, its end lands on the target, and it bends
@@ -7148,6 +7153,16 @@ function fp3dBody(THREE, B, k = 0.02, look = {}) {
       }
       if (i !== 0 && want[names[i]]) { y3.setFromMatrixColumn(M, 1).normalize(); q.setFromUnitVectors(y3, want[names[i]]); t3.setFromMatrixPosition(M); M.setPosition(0, 0, 0).premultiply(m3.makeRotationFromQuaternion(q)).setPosition(t3); }
       const ws = wristSide[i];
+      if (ws && flatHand[ws]) {                              // a flat hand rolls so the palm faces the floor
+        y3.setFromMatrixColumn(M, 1).normalize(); kw.copy(palmLocal[ws]).transformDirection(M); kw.addScaledVector(y3, -kw.dot(y3));
+        dw.set(0, 0, -1).addScaledVector(y3, y3.z);
+        if (kw.lengthSq() > 1e-4 && dw.lengthSq() > 1e-4) { kw.normalize(); dw.normalize();
+          const ang = Math.atan2(new V3().crossVectors(kw, dw).dot(y3), kw.dot(dw)); t3.setFromMatrixPosition(M);
+          M.setPosition(0, 0, 0).premultiply(m3.makeRotationFromQuaternion(qt.setFromAxisAngle(y3, ang))).setPosition(t3); } }
+      const fs = flatSide[i];
+      if (fs && flatHand[fs]) {                              // fingers lie straight along the floor, keeping their natural spread
+        y3.setFromMatrixColumn(M, 1).normalize(); dw.set(y3.x, y3.y, /^finger1/.test(names[i]) ? Math.min(y3.z, 0) * 0.3 : -0.04);
+        if (dw.lengthSq() > 1e-4) { q.setFromUnitVectors(y3, dw.normalize()); t3.setFromMatrixPosition(M); M.setPosition(0, 0, 0).premultiply(m3.makeRotationFromQuaternion(q)).setPosition(t3); } }
       if (ws && handle && handle[ws]) {                      // twist about the forearm (the bone's Y) so the knuckle line matches the handle
         y3.setFromMatrixColumn(M, 1).normalize(); kw.copy(knuckleLocal[ws]).transformDirection(M); kw.addScaledVector(y3, -kw.dot(y3)).normalize();
         dw.copy(dirB(handle[ws])); dw.addScaledVector(y3, -dw.dot(y3));
@@ -7761,15 +7776,15 @@ function fp3dExercise(THREE, OrbitControls, el, opts) {
     baseLift = footHome ? 0 : real.offset.y;
     // face-down and side moves rest on two supports (toes and hands or forearm): pivot the whole body a few degrees about the
     // toes until the hands touch too, the way a real body settles, so neither end hovers
-    if (["pushup", "plank", "mountain", "shouldertap", "sideplank", "pike", "bearcrawl"].includes(mid)) {
-      const bn = real.mesh.skeleton.bones.map(b => b.name), SI = real.mesh.geometry.attributes.skinIndex, SW = real.mesh.geometry.attributes.skinWeight;
+    if (["pushup", "plank", "mountain", "shouldertap", "sideplank", "pike", "bearcrawl", "birddog", "donkey", "catcow", "childpose", "inchworm", "burpee"].includes(mid)) {
+      const kneel = ["birddog", "donkey", "catcow", "childpose"].includes(mid), bn = real.mesh.skeleton.bones.map(b => b.name), SI = real.mesh.geometry.attributes.skinIndex, SW = real.mesh.geometry.attributes.skinWeight;
       const part = probe.map(i => { let bw = 0, bi = 0; for (let j = 0; j < 4; j++) { const w = SW.getComponent(i, j); if (w > bw) { bw = w; bi = SI.getComponent(i, j); } }
-        const n = bn[bi] || ""; return /^(foot|toe)/.test(n) ? (/\.R$/.test(n) ? 3 : 1) : /^(lowerarm|wrist|metacarpal|finger|thumb)/.test(n) ? 2 : 0; });
+        const n = bn[bi] || ""; return /^(foot|toe)/.test(n) || (kneel && /^lowerleg01/.test(n)) ? (/\.R$/.test(n) ? 3 : 1) : /^(lowerarm|wrist|metacarpal|finger|thumb)/.test(n) ? 2 : 0; });
       const lowOf = (want) => { real.root.updateMatrixWorld(true); let best = null;
         probe.forEach((i, k) => { if (part[k] !== want) return; tv.fromBufferAttribute(P0, i); real.mesh.applyBoneTransform(i, tv); tv.applyMatrix4(real.mesh.matrixWorld); if (!best || tv.y < best.y) best = tv.clone(); }); return best; };
       for (let i = 0; i < tiltTab.length; i++) { if (opts.at != null && i !== Math.floor(opts.at * 24) % 24 && i !== (Math.floor(opts.at * 24) + 1) % 24) continue; const s = A.skel(m, i / tiltTab.length); tNow = i / tiltTab.length; poseReal(s, grip, handleDirs(s));
         const hand = lowOf(2), fl = lowOf(1), fr = lowOf(3); if (!hand || !fl || !fr) continue;
-        const far = (q) => Math.hypot(q.x - hand.x, q.z - hand.z), foot = far(fl) >= far(fr) ? fl : fr;   // pivot on the back foot, the one farthest from the hands
+        const far = (q) => Math.hypot(q.x - hand.x, q.z - hand.z), foot = Math.abs(fl.y - fr.y) > 0.04 ? (fl.y < fr.y ? fl : fr) : far(fl) >= far(fr) ? fl : fr;   // a raised leg is no support   // pivot on the back foot, the one farthest from the hands
         const u = new V3(hand.x - foot.x, 0, hand.z - foot.z), d = u.length(); if (d < 0.3) continue;
         const ang = Math.atan2(hand.y - foot.y, d); if (Math.abs(ang) > 0.26) continue;          // more than 15°: not resting on both, leave it
         tiltTab[i] = { ang, axis: new V3(0, 1, 0).cross(u).normalize(), pivot: foot }; }
