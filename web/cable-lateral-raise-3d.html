@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cable lateral raise 3D</title>
+<meta name="description" content="A 3D cable lateral raise built from three.js shapes: drag to turn, scroll to zoom.">
+<style>
+  :root { --ink: #1c2420; --muted: #66706b; --line: #e4e8e6; --brand: #16a34a; --panel: rgba(255,255,255,.9); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #fff; color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  #stage { position: fixed; inset: 0; }
+  .panel { position: fixed; left: 16px; top: 16px; width: min(300px, calc(100vw - 32px)); padding: 14px 16px; border-radius: 18px; background: var(--panel);
+    border: 1px solid var(--line); box-shadow: 0 10px 30px -18px rgba(0,0,0,.35); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+  h1 { margin: 0 0 2px; font-size: 18px; letter-spacing: -.01em; }
+  .sub { margin: 0 0 10px; color: var(--muted); font-size: 13px; }
+  .parts { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+  .parts label { display: flex; align-items: center; gap: 10px; padding: 6px 4px; border-radius: 8px; cursor: pointer; font-size: 14px; }
+  .parts label:hover { background: #f3f5f4; }
+  .parts input { width: 18px; height: 18px; accent-color: var(--brand); margin: 0; }
+  .row { display: flex; gap: 8px; margin-top: 10px; }
+  button { font: inherit; font-size: 13px; font-weight: 650; padding: 7px 12px; border-radius: 10px; border: 1px solid var(--line); background: #fff; color: var(--ink); cursor: pointer; }
+  button:focus-visible, .parts input:focus-visible { outline: 3px solid rgba(22,163,74,.35); outline-offset: 2px; }
+  .hint { position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 6px 14px; border-radius: 99px;
+    background: rgba(20,26,23,.75); color: #fff; font-size: 13px; font-weight: 600; white-space: nowrap; pointer-events: none; }
+  .err { position: fixed; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; color: var(--muted); }
+  @media (max-width: 560px) { .panel { padding: 10px 12px; } .parts label { padding: 4px; font-size: 13px; } .sub { display: none; } }
+  @media (max-width: 560px) and (max-height: 720px) { .parts { grid-template-columns: 1fr 1fr; } }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<aside class="panel" aria-label="Parts">
+  <h1>Cable lateral raise</h1>
+  <p class="sub">Built only from shapes. Untick a section to hide it.</p>
+  <ul class="parts" id="parts"></ul>
+  <div class="row"><button id="reset">Reset view</button><button id="spin" aria-pressed="true">Turning</button></div>
+</aside>
+<div class="hint" id="hint">Drag to turn · Scroll to zoom</div>
+<script>
+// FP3D-BEGIN: the cable lateral raise in 3D, built only from three.js shapes (no image files).
+// fp3dLateralRaise(THREE, OrbitControls, element, opts) draws it into element and returns { dispose, groups, setSection }.
+// Seven groups, one per part list section: figure, clothing, highlight, machine, cable, graphics, scene.
+// White background, soft shadows, a slow turn; drag to rotate, scroll or pinch to zoom. The arm does the raise,
+// the cable follows the hand, the side deltoid glows and the activation meter climbs to 85% at the top.
+function fp3dLateralRaise(THREE, OrbitControls, el, opts = {}) {
+  const V3 = THREE.Vector3, W = () => el.clientWidth || 600, H = () => el.clientHeight || 600;
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, preserveDrawingBuffer: !!opts.keepBuffer });
+  renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1)); renderer.setSize(W(), H());
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05; renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.domElement.style.cssText = "display:block;width:100%;height:100%;touch-action:none;outline:none";
+  renderer.domElement.setAttribute("aria-label", "3D model of a cable lateral raise. Drag to turn it, scroll or pinch to zoom.");
+  renderer.domElement.setAttribute("role", "img");
+  el.appendChild(renderer.domElement);
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(0xffffff);
+  const camera = new THREE.PerspectiveCamera(34, W() / H(), 0.05, 50);
+  const HOME = [new V3(0.2, 1.55, 5.6), new V3(0.18, 1.12, 0)];
+  camera.position.copy(HOME[0]);
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.target.copy(HOME[1]); controls.enableDamping = true; controls.dampingFactor = 0.08; controls.enablePan = false;
+  controls.minDistance = 1.5; controls.maxDistance = 9; controls.maxPolarAngle = Math.PI * 0.53; controls.rotateSpeed = 0.7; controls.zoomSpeed = 0.8;
+  controls.autoRotate = !reduce; controls.autoRotateSpeed = 0.7;
+  let idleT = 0, spin = !reduce; controls.addEventListener("start", () => { controls.autoRotate = false; clearTimeout(idleT); });
+  controls.addEventListener("end", () => { clearTimeout(idleT); if (spin) idleT = setTimeout(() => controls.autoRotate = true, 4000); });   // turns again 4 s after you let go
+  controls.update();
+
+  // ---------- materials (colours from the photo; textures are drawn in code) ----------
+  const canvasTex = (w, h, draw, repeat) => { const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h);
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; if (repeat) t.repeat.set(repeat[0], repeat[1]); t.colorSpace = THREE.SRGBColorSpace; return t; };
+  const rnd = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
+  const fibres = canvasTex(256, 256, (g, w, h) => { g.fillStyle = "#808080"; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 260; i++) { const x = rnd() * w, v = 90 + rnd() * 90; g.strokeStyle = `rgb(${v},${v},${v})`; g.lineWidth = 0.6 + rnd() * 1.6; g.beginPath(); g.moveTo(x, 0); g.bezierCurveTo(x + rnd() * 8 - 4, h * .33, x + rnd() * 8 - 4, h * .66, x + rnd() * 6 - 3, h); g.stroke(); } }, [3, 1]);
+  fibres.colorSpace = THREE.NoColorSpace;
+  const camo = canvasTex(256, 256, (g, w, h) => { g.fillStyle = "#3f8c76"; g.fillRect(0, 0, w, h);
+    for (const [col, n] of [["#2f6d5c", 26], ["#5aa58e", 22], ["#346f60", 14]]) { g.fillStyle = col; for (let i = 0; i < n; i++) { g.beginPath(); const x = rnd() * w, y = rnd() * h, r = 10 + rnd() * 22;
+      for (let a = 0; a <= 6.3; a += .5) { const rr = r * (.6 + rnd() * .5); g.lineTo(x + Math.cos(a) * rr * 1.3, y + Math.sin(a) * rr); } g.fill(); } } }, [2, 2]);
+  const M = {
+    muscle: new THREE.MeshPhysicalMaterial({ color: 0xd9655b, roughness: 0.42, clearcoat: 0.55, clearcoatRoughness: 0.35, bumpMap: fibres, bumpScale: 1.4, sheen: 0.4, sheenColor: new THREE.Color(0xffb3a6) }),
+    muscleDeep: new THREE.MeshPhysicalMaterial({ color: 0xc2483f, roughness: 0.45, clearcoat: 0.45, bumpMap: fibres, bumpScale: 1.2 }),
+    tendon: new THREE.MeshPhysicalMaterial({ color: 0xeab3a4, roughness: 0.4, clearcoat: 0.5 }),
+    skin: new THREE.MeshPhysicalMaterial({ color: 0xe2b08c, roughness: 0.55, sheen: 0.3, sheenColor: new THREE.Color(0xffd9c2) }),
+    hair: new THREE.MeshStandardMaterial({ color: 0x3a2a20, roughness: 0.95 }),
+    eye: new THREE.MeshStandardMaterial({ color: 0x221a16, roughness: 0.3 }),
+    shorts: new THREE.MeshStandardMaterial({ color: 0xffffff, map: camo, roughness: 0.85, transparent: true, opacity: 0.93, side: THREE.DoubleSide }),
+    glow: new THREE.MeshStandardMaterial({ color: 0x5cf25a, emissive: 0x19e33a, emissiveIntensity: 1.3, roughness: 0.4 }),
+    halo: new THREE.MeshBasicMaterial({ color: 0x2ee64a, transparent: true, opacity: 0.16, depthWrite: false }),
+    steel: new THREE.MeshStandardMaterial({ color: 0xb4b9be, metalness: 0.35, roughness: 0.38 }),
+    darkMetal: new THREE.MeshStandardMaterial({ color: 0x3a3e44, metalness: 0.3, roughness: 0.55 }),
+    plate: new THREE.MeshStandardMaterial({ color: 0x1c1e21, metalness: 0.4, roughness: 0.5 }),
+    rubber: new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.92 }),
+    hole: new THREE.MeshStandardMaterial({ color: 0x111214, roughness: 0.8 }),
+    cable: new THREE.MeshStandardMaterial({ color: 0x2a2c2e, metalness: 0.7, roughness: 0.4 }),
+    cablePale: new THREE.MeshStandardMaterial({ color: 0xd8dade, metalness: 0.6, roughness: 0.35 }),
+  };
+  const shadowy = (o) => { o.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); return o; };
+  const ell = (rx, ry, rz, mat, seg = 28) => { const m = new THREE.Mesh(new THREE.SphereGeometry(1, seg, Math.round(seg * .7)), mat); m.scale.set(rx, ry, rz); return m; };
+  // a limb or body part turned from a radius profile [[r, y], ...] (y downward from the joint), smoothed with a curve
+  const lathe = (prof, mat, seg = 28, z = 1) => { const pts = new THREE.CatmullRomCurve3(prof.map(([r, y]) => new V3(r, y, 0))).getPoints(Math.max(24, prof.length * 8)).map(p => new THREE.Vector2(Math.max(0.0005, p.x), p.y));
+    const m = new THREE.Mesh(new THREE.LatheGeometry(pts, seg), mat); m.scale.z = z; return m; };
+  const box = (w, h, d, mat) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  const cyl = (r1, r2, h, mat, seg = 20) => new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, seg), mat);
+  const at = (o, x, y, z) => { o.position.set(x, y, z); return o; };
+  const put = (parent, child) => { parent.add(child); return child; };
+  const named = (name) => { const g = new THREE.Group(); g.name = name; return g; };
+
+  // ---------- the seven sections ----------
+  const G = { figure: named("1 Figure (anatomy body)"), clothing: named("2 Clothing"), highlight: named("3 Muscle highlight"), machine: named("4 Cable machine"),
+    cable: named("5 Cable and handle"), graphics: named("6 On-screen graphics"), scene: named("7 Scene and lighting") };
+  Object.values(G).forEach(g => scene.add(g));
+
+  // ===== 1. the figure: a skeleton of groups (joints) carrying muscle shapes =====
+  const body = new THREE.Group(); body.rotation.z = -0.05; G.figure.add(body);       // leans a little away from the machine, as in the photo
+  const pelvis = at(new THREE.Group(), 0, 0.95, 0); body.add(pelvis);
+  const torso = at(new THREE.Group(), 0, 0.02, 0); pelvis.add(torso);
+  // trunk: an oval turned shape from waist to shoulders
+  torso.add(at(lathe([[0.135, 0], [0.14, 0.08], [0.16, 0.2], [0.185, 0.32], [0.2, 0.41], [0.18, 0.49], [0.075, 0.54]], M.muscleDeep, 36, 0.64), 0, 0, 0));
+  // chest: two pectorals
+  for (const s of [-1, 1]) { const p = ell(0.1, 0.068, 0.042, M.muscle); p.position.set(s * 0.082, 0.405, 0.1); p.rotation.z = s * 0.22; torso.add(p); }
+  // abs: three rows of two blocks, a centre line between them
+  for (let r = 0; r < 3; r++) for (const s of [-1, 1]) { const a = ell(0.036, 0.034, 0.012, M.muscle, 18); a.position.set(s * 0.037, 0.29 - r * 0.072, 0.096 - r * 0.004); torso.add(a); }
+  torso.add(at(box(0.006, 0.24, 0.01, M.tendon), 0, 0.2, 0.1));
+  // obliques and the serratus "fingers" down each side
+  for (const s of [-1, 1]) { const o = ell(0.035, 0.1, 0.045, M.muscle); o.position.set(s * 0.12, 0.13, 0.055); torso.add(o);
+    for (let i = 0; i < 4; i++) { const f = ell(0.03, 0.012, 0.028, M.muscle, 14); f.position.set(s * 0.145, 0.25 + i * 0.03, 0.06); f.rotation.z = s * 0.5; torso.add(f); } }
+  // traps and the collarbones
+  for (const s of [-1, 1]) { const t = ell(0.075, 0.035, 0.05, M.muscle); t.position.set(s * 0.07, 0.52, -0.015); t.rotation.z = s * -0.45; torso.add(t);
+    const c = cyl(0.008, 0.008, 0.13, M.tendon, 10); c.position.set(s * 0.07, 0.49, 0.085); c.rotation.z = Math.PI / 2 + s * 0.15; torso.add(c); }
+  // neck with the two sternocleidomastoids
+  const neck = at(new THREE.Group(), 0, 0.53, 0.005); torso.add(neck);
+  neck.add(at(cyl(0.05, 0.058, 0.11, M.muscleDeep), 0, 0.05, 0));
+  for (const s of [-1, 1]) { const m = cyl(0.011, 0.014, 0.12, M.muscle, 10); m.position.set(s * 0.025, 0.05, 0.035); m.rotation.z = s * -0.35; m.rotation.x = 0.3; neck.add(m); }
+  // head: skin-toned, short dark hair, turned toward the working arm and looking down at it
+  const head = at(new THREE.Group(), 0, 0.17, 0.01); head.rotation.set(0.18, -0.35, 0.05); neck.add(head);
+  head.add(at(ell(0.088, 0.112, 0.1, M.skin), 0, 0.02, 0));
+  head.add(at(ell(0.06, 0.05, 0.06, M.skin), 0, -0.06, 0.035));                       // jaw and chin
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.04, 12), M.skin); nose.position.set(0, 0.01, 0.103); nose.rotation.x = 1.25; head.add(nose);
+  for (const s of [-1, 1]) { head.add(at(ell(0.009, 0.006, 0.006, M.eye, 10), s * 0.032, 0.035, 0.088)); head.add(at(ell(0.012, 0.025, 0.012, M.skin, 12), s * 0.088, 0.015, -0.005));
+    const brow = ell(0.02, 0.005, 0.01, M.hair, 10); brow.position.set(s * 0.033, 0.055, 0.09); head.add(brow); }
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 18, 0, Math.PI * 2, 0, Math.PI * 0.5), M.hair); hair.scale.set(0.093, 0.1, 0.105); hair.position.set(0, 0.04, -0.004); hair.rotation.x = -0.25; head.add(hair);
+  head.add(at(ell(0.05, 0.02, 0.05, M.hair), 0, 0.125, 0.01));                         // a little longer on top
+
+  // an arm: shoulder (flex then raise), deltoid, upper arm, elbow, forearm, hand
+  function arm(side) {
+    const flex = at(new THREE.Group(), side * 0.215, 0.47, 0); torso.add(flex);
+    const raise = new THREE.Group(); flex.add(raise);
+    const delt = ell(0.075, 0.09, 0.08, M.muscle); delt.position.set(side * 0.014, -0.025, 0); raise.add(delt);
+    raise.add(lathe([[0.055, 0], [0.06, -0.06], [0.056, -0.15], [0.047, -0.25], [0.04, -0.29]], M.muscleDeep, 24));
+    const bi = ell(0.042, 0.092, 0.04, M.muscle); bi.position.set(0, -0.145, 0.026); raise.add(bi);
+    const tri = ell(0.044, 0.1, 0.036, M.muscle); tri.position.set(0, -0.125, -0.028); raise.add(tri);
+    const elbow = at(new THREE.Group(), 0, -0.29, 0); raise.add(elbow);
+    elbow.add(lathe([[0.042, 0], [0.05, -0.05], [0.043, -0.14], [0.03, -0.23], [0.027, -0.26]], M.muscle, 22));
+    for (let i = 0; i < 3; i++) { const t = cyl(0.0035, 0.0025, 0.1, M.tendon, 6); t.position.set((i - 1) * 0.011, -0.2, 0.024); elbow.add(t); }
+    const hand = at(new THREE.Group(), 0, -0.265, 0); elbow.add(hand);
+    hand.add(at(ell(0.03, 0.05, 0.016, M.skin), 0, -0.04, 0));
+    for (let i = 0; i < 4; i++) { const f = new THREE.Mesh(new THREE.CapsuleGeometry(0.0075, 0.03, 4, 8), M.skin); f.position.set(side * (-0.02 + i * 0.013), -0.085, 0.014); f.rotation.x = 1.1; hand.add(f); }
+    const th = new THREE.Mesh(new THREE.CapsuleGeometry(0.008, 0.03, 4, 8), M.skin); th.position.set(side * -0.03, -0.055, 0.02); th.rotation.set(0.8, 0, side * -0.6); hand.add(th);
+    return { flex, raise, elbow, hand, delt };
+  }
+  const work = arm(-1), hold = arm(1);                                                // the figure's right arm works; its left holds the machine
+  hold.raise.rotation.z = 1.18; hold.flex.rotation.x = -0.12; hold.elbow.rotation.x = -0.35; hold.hand.rotation.z = -0.4;
+  work.flex.rotation.x = -0.28; work.elbow.rotation.x = -0.32; work.hand.rotation.set(0, 0.4, 0);
+
+  // legs: thigh (quads, adductors), knee, shin and calf, bare feet
+  function leg(side) {
+    const hip = at(new THREE.Group(), side * 0.095, -0.02, 0); pelvis.add(hip); hip.rotation.z = side * 0.06;
+    hip.add(lathe([[0.075, 0], [0.08, -0.08], [0.07, -0.25], [0.05, -0.4], [0.045, -0.45]], M.muscleDeep, 26));
+    const q = ell(0.052, 0.17, 0.05, M.muscle); q.position.set(side * 0.012, -0.22, 0.032); hip.add(q);
+    const ad = ell(0.035, 0.13, 0.04, M.muscle); ad.position.set(side * -0.04, -0.16, 0); hip.add(ad);
+    const knee = at(new THREE.Group(), 0, -0.45, 0); hip.add(knee); knee.rotation.z = side * -0.05;
+    knee.add(at(ell(0.034, 0.03, 0.03, M.tendon, 16), 0, 0, 0.035));
+    knee.add(lathe([[0.046, 0], [0.052, -0.08], [0.042, -0.22], [0.028, -0.38], [0.03, -0.42]], M.muscleDeep, 24));
+    const calf = ell(0.038, 0.11, 0.04, M.muscle); calf.position.set(0, -0.12, -0.025); knee.add(calf);
+    const shin = ell(0.018, 0.13, 0.014, M.muscle); shin.position.set(side * 0.018, -0.17, 0.035); knee.add(shin);
+    for (const dx of [-0.012, 0.012]) knee.add(at(cyl(0.0035, 0.003, 0.1, M.tendon, 6), dx, -0.34, 0.026));
+    const ankle = at(new THREE.Group(), 0, -0.42, 0); knee.add(ankle); ankle.rotation.y = side * 0.25;
+    const foot = ell(0.045, 0.026, 0.12, M.skin); foot.position.set(0, -0.035, 0.06); ankle.add(foot);
+    for (let i = 0; i < 5; i++) ankle.add(at(ell(0.009 - i * 0.0008, 0.008, 0.012, M.skin, 10), side * (-0.025 + i * 0.012), -0.045, 0.172 - i * 0.008));
+    return hip;
+  }
+  leg(-1); leg(1);
+  // glutes and hips (mostly under the shorts)
+  pelvis.add(at(ell(0.17, 0.1, 0.12, M.muscleDeep), 0, -0.02, -0.01));
+
+  // ===== 2. clothing: loose camouflage shorts, hips to mid-thigh =====
+  const shorts = new THREE.Group(); pelvis.add(shorts);
+  shorts.add(at(lathe([[0.15, 0.06], [0.175, -0.02], [0.19, -0.1]], M.shorts, 32, 0.78), 0, 0, 0));
+  for (const s of [-1, 1]) { const legPart = lathe([[0.1, 0], [0.105, -0.12], [0.1, -0.24]], M.shorts, 26); legPart.position.set(s * 0.1, -0.08, 0); legPart.rotation.z = s * 0.08; shorts.add(legPart); }
+  put(shorts, at(new THREE.Mesh(new THREE.TorusGeometry(0.155, 0.008, 8, 40), M.shorts), 0, 0.058, 0)).rotation.x = Math.PI / 2;
+  scene.updateMatrixWorld(true); G.clothing.add(shorts); shorts.applyMatrix4(pelvis.matrixWorld);   // its own group, placed exactly on the hips
+
+  // ===== 3. muscle highlight: the working side deltoid glows; a soft halo pulses with the effort =====
+  const follow = (group, joint) => { const h = new THREE.Group(); h.matrixAutoUpdate = false; group.add(h); follows.push([h, joint]); return h; };
+  const follows = [];
+  const hiHold = follow(G.highlight, work.raise);
+  const glow = ell(0.067, 0.083, 0.072, M.glow); glow.position.copy(work.delt.position); hiHold.add(glow); work.delt.visible = false;
+  const halo = ell(0.1, 0.12, 0.105, M.halo, 24); halo.position.copy(work.delt.position); hiHold.add(halo);
+
+  // ===== 4. the cable machine: upright with holes, second post, top beam, bars, pulleys, weight stack, base =====
+  scene.updateMatrixWorld(true);
+  const gripAt = hold.hand.localToWorld(new V3(0, -0.07, 0.02));
+  const colX = gripAt.x + 0.045, colZ = gripAt.z - 0.02, colH = 2.3;
+  const mach = at(new THREE.Group(), colX, 0, colZ); G.machine.add(mach);
+  mach.add(at(box(0.075, colH, 0.075, M.steel), 0, colH / 2 + 0.04, 0));
+  const holes = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.009, 0.009, 0.01, 12), M.hole, 30);
+  for (let i = 0; i < 30; i++) { const m = new THREE.Matrix4().makeRotationX(Math.PI / 2); m.setPosition(0, 0.32 + i * 0.062, 0.038); holes.setMatrixAt(i, m); } mach.add(holes);
+  mach.add(at(box(0.05, colH, 0.05, M.darkMetal), 0.62, colH / 2 + 0.04, -0.25));           // second post
+  put(mach, at(box(0.68, 0.06, 0.06, M.darkMetal), 0.31, colH + 0.04, -0.12)).rotation.y = 0.38;
+  // pull-up / grip bars curving out at chest height
+  for (const dy of [0, 0.09]) { const c = new THREE.CatmullRomCurve3([new V3(0.04, 1.32 + dy, -0.02), new V3(0.16, 1.36 + dy, 0.12), new V3(0.34, 1.33 + dy, 0.14), new V3(0.46, 1.3 + dy, 0.02)]);
+    mach.add(new THREE.Mesh(new THREE.TubeGeometry(c, 30, 0.016, 10), M.darkMetal)); }
+  put(mach, at(new THREE.Mesh(new THREE.CapsuleGeometry(0.02, 0.1, 4, 10), M.rubber), 0.4, 1.31, 0.1)).rotation.z = Math.PI / 2;
+  // pulleys: wheel + axle on a bracket at the top and near the floor
+  const pulley = (y) => { const p = at(new THREE.Group(), 0, y, 0.075); p.add(at(box(0.05, 0.07, 0.06, M.darkMetal), 0, 0, -0.02));
+    const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.012, 10, 28), M.darkMetal); wheel.rotation.y = Math.PI / 2; p.add(at(wheel, 0, 0, 0.03));
+    put(p, at(cyl(0.007, 0.007, 0.06, M.steel), 0, 0, 0.03)).rotation.z = Math.PI / 2; mach.add(p); return p; };
+  const lowP = pulley(0.3), topP = pulley(colH - 0.06);
+  // weight stack: an open frame so the plates, guide rods and selector pin inside show
+  const stack = at(new THREE.Group(), 0.33, 0, -0.2); mach.add(stack);
+  for (const [x, z] of [[-0.15, -0.11], [0.15, -0.11], [-0.15, 0.11], [0.15, 0.11]]) stack.add(at(box(0.03, 0.98, 0.03, M.darkMetal), x, 0.53, z));
+  stack.add(at(box(0.33, 0.04, 0.25, M.darkMetal), 0, 1.02, 0)); stack.add(at(box(0.33, 0.98, 0.02, M.plate), 0, 0.53, -0.12));
+  for (const x of [-0.07, 0.07]) stack.add(at(cyl(0.008, 0.008, 0.95, M.steel), x, 0.53, 0));
+  for (let i = 0; i < 12; i++) stack.add(at(box(0.25, 0.036, 0.16, M.plate), 0, 0.1 + i * 0.04, 0));
+  put(stack, at(cyl(0.006, 0.006, 0.12, M.steel), 0.06, 0.3, 0.07)).rotation.x = Math.PI / 2;
+  // base plate and its bolts
+  mach.add(at(box(1.0, 0.04, 0.72, M.darkMetal), 0.28, 0.02, -0.12));
+  for (const [x, z] of [[-0.1, 0.18], [0.66, 0.18], [-0.1, -0.42], [0.66, -0.42]]) mach.add(at(cyl(0.022, 0.022, 0.025, M.steel, 16), x, 0.05, z));
+
+  // ===== 5. cable and handle: D-handle in the working hand, snap-hook, stopper ball, the cable to the low pulley =====
+  const handHold = follow(G.cable, work.hand);
+  const handle = at(new THREE.Group(), 0, -0.07, 0.015); handHold.add(handle); handle.rotation.set(0, Math.PI / 2, 0);
+  const dRing = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.007, 10, 30, Math.PI), M.steel); dRing.rotation.z = Math.PI; handle.add(at(dRing, 0, 0.0, 0));
+  put(handle, at(cyl(0.017, 0.017, 0.1, M.rubber), 0, 0, 0)).rotation.z = Math.PI / 2;
+  const hook = at(new THREE.Group(), 0, -0.055, 0); handle.add(hook);
+  hook.add(new THREE.Mesh(new THREE.TorusGeometry(0.016, 0.004, 8, 20), M.steel));
+  const ball = at(ell(0.018, 0.018, 0.018, M.rubber, 16), 0, -0.035, 0); hook.add(ball);
+  const cableMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 1, 8), M.cable); G.cable.add(cableMesh);
+  const returnCable = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 1, 6), M.cablePale); G.cable.add(returnCable);
+  const between = (mesh, a, b) => { const d = new V3().subVectors(b, a), L = d.length(); mesh.position.copy(a).addScaledVector(d, 0.5); mesh.scale.set(1, L, 1);
+    mesh.quaternion.setFromUnitVectors(new V3(0, 1, 0), d.normalize()); };
+
+  // ===== 6. on-screen graphics: "Shoulder Activation", a slider and the percentage, plus the exercise name =====
+  const meterCv = document.createElement("canvas"); meterCv.width = 1024; meterCv.height = 520;
+  const meterTex = new THREE.CanvasTexture(meterCv); meterTex.colorSpace = THREE.SRGBColorSpace;
+  const meter = new THREE.Sprite(new THREE.SpriteMaterial({ map: meterTex, transparent: true, depthWrite: false })); meter.scale.set(0.9, 0.457, 1); meter.position.set(-0.42, 2.12, 0.1); G.graphics.add(meter);
+  let shownPct = -1;
+  const drawMeter = (pct) => { if (pct === shownPct) return; shownPct = pct; const g = meterCv.getContext("2d"), w = meterCv.width; g.clearRect(0, 0, w, meterCv.height);
+    g.textAlign = "center"; g.fillStyle = "#1d2a22"; g.font = "700 64px system-ui, -apple-system, Segoe UI, sans-serif"; g.fillText(opts.label || "Shoulder Activation", w / 2, 92);
+    g.fillStyle = "#dfe5e1"; g.beginPath(); g.roundRect(150, 128, w - 300, 14, 7); g.fill();
+    const x = 150 + (w - 300) * pct / 100; g.fillStyle = "#16a34a"; g.beginPath(); g.roundRect(150, 128, x - 150, 14, 7); g.fill();
+    g.beginPath(); g.arc(x, 135, 17, 0, 7); g.fill(); g.fillStyle = "#fff"; g.beginPath(); g.arc(x, 135, 7, 0, 7); g.fill();
+    g.font = "800 230px system-ui, -apple-system, Segoe UI, sans-serif"; g.shadowColor = "rgba(34, 197, 94, .55)"; g.shadowBlur = 38;
+    g.fillStyle = "#18b34f"; g.fillText(`${pct}%`, w / 2, 400); g.shadowBlur = 0; meterTex.needsUpdate = true; };
+  drawMeter(20);
+  const capCv = document.createElement("canvas"); capCv.width = 1024; capCv.height = 256; { const g = capCv.getContext("2d");
+    g.font = "800 112px system-ui, -apple-system, Segoe UI, sans-serif"; g.fillStyle = "#9aa1a6"; g.fillText(opts.caption || "cable lateral raise", 8, 150); }
+  const capTex = new THREE.CanvasTexture(capCv); capTex.colorSpace = THREE.SRGBColorSpace;
+  const caption = new THREE.Sprite(new THREE.SpriteMaterial({ map: capTex, transparent: true, depthWrite: false })); caption.scale.set(1.0, 0.25, 1); caption.position.set(-0.85, 0.42, 0.25); G.graphics.add(caption);
+
+  // ===== 7. scene and lighting: white room, soft contact shadows, key + fill + cool rim =====
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(4, 64), new THREE.ShadowMaterial({ opacity: 0.16 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; G.scene.add(floor);
+  G.scene.add(new THREE.HemisphereLight(0xffffff, 0xe9ecef, 1.15));
+  const key = new THREE.DirectionalLight(0xffffff, 2.1); key.position.set(-2.2, 4.2, 3.2); key.castShadow = true;
+  key.shadow.mapSize.set(2048, 2048); key.shadow.camera.left = -2; key.shadow.camera.right = 2; key.shadow.camera.top = 3; key.shadow.camera.bottom = -1;
+  key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02; key.shadow.radius = 4; G.scene.add(key);
+  const fill = new THREE.DirectionalLight(0xfff3ea, 0.6); fill.position.set(3, 2, 2.5); G.scene.add(fill);
+  const rim = new THREE.DirectionalLight(0xd6ecff, 1.2); rim.position.set(0.5, 3, -3.5); G.scene.add(rim);
+  shadowy(G.figure); shadowy(G.clothing); shadowy(G.machine); shadowy(G.cable); halo.castShadow = false; glow.castShadow = false;
+
+  // ---------- motion ----------
+  const clock = new THREE.Clock(); let raf = 0, running = true, t = 0;
+  const pA = new V3(), pB = new V3(), pTop = new V3(), pStack = new V3();
+  function pose(dt) {
+    t += dt * (reduce ? 0.55 : 1);
+    const s = (1 - Math.cos(t * 2 * Math.PI / 3.4)) / 2, e = s * s * (3 - 2 * s);      // one rep every 3.4 s, eased at both ends
+    work.raise.rotation.z = -(0.22 + 1.22 * e);                                          // the working arm lifts out to the side, to shoulder height
+    work.elbow.rotation.x = -0.32 + 0.1 * e;
+    M.glow.emissiveIntensity = 0.7 + 1.6 * e; M.halo.opacity = 0.06 + 0.16 * e; halo.scale.setScalar(1).multiply(new V3(0.1, 0.12, 0.105)).multiplyScalar(1 + 0.12 * e);
+    drawMeter(Math.round(20 + 65 * e));
+    scene.updateMatrixWorld(true);
+    for (const [h, joint] of follows) { h.matrix.copy(joint.matrixWorld); h.matrixWorldNeedsUpdate = true; h.updateMatrixWorld(true); }
+    ball.getWorldPosition(pA); lowP.localToWorld(pB.set(0, 0, 0.03));
+    between(cableMesh, pB, pA);
+    topP.localToWorld(pTop.set(0, 0, 0.03)); mach.localToWorld(pStack.set(0.33, 1.06, -0.12)); between(returnCable, pTop, pStack);
+  }
+  function frame() {
+    raf = requestAnimationFrame(frame); if (!running) return;
+    const dt = Math.min(0.05, clock.getDelta()); pose(dt); controls.update(); renderer.render(scene, camera);
+  }
+  pose(0); frame();
+  const fit = () => { renderer.setSize(W(), H()); camera.aspect = W() / H(); const sx = typeof opts.shiftX === "function" ? opts.shiftX() : opts.shiftX || 0;
+    if (sx) camera.setViewOffset(W(), H(), -sx, 0, W(), H()); else camera.clearViewOffset(); camera.updateProjectionMatrix(); };
+  fit(); const ro = new ResizeObserver(fit); ro.observe(el);
+  const io = new IntersectionObserver(([en]) => { running = en.isIntersecting && !document.hidden; clock.getDelta(); }); io.observe(el);
+  const vis = () => { running = !document.hidden; clock.getDelta(); }; document.addEventListener("visibilitychange", vis);
+  return {
+    groups: G, scene, camera, renderer,
+    setSection(key, on) { if (G[key]) G[key].visible = on; if (key === "highlight") work.delt.visible = !on; },
+    reset() { camera.position.copy(HOME[0]); controls.target.copy(HOME[1]); controls.update(); },
+    setAutoRotate(on) { spin = !!on; clearTimeout(idleT); controls.autoRotate = spin; },
+    dispose() { cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); document.removeEventListener("visibilitychange", vis); clearTimeout(idleT); controls.dispose();
+      scene.traverse(o => { if (o.geometry) o.geometry.dispose(); }); Object.values(M).forEach(m => m.dispose()); [fibres, camo, meterTex, capTex].forEach(x => x.dispose());
+      renderer.dispose(); renderer.domElement.remove(); },
+  };
+}
+// FP3D-END
+const SECTIONS = [["figure", "Figure"], ["clothing", "Clothing"], ["highlight", "Muscle highlight"], ["machine", "Cable machine"], ["cable", "Cable and handle"], ["graphics", "On-screen graphics"], ["scene", "Scene and lighting"]];
+(async () => {
+  const V = "0.170.0", here = (f) => new URL("../vendor/three/" + f, location.href).href;
+  let lib = null;
+  for (const [a, b] of [[here("three.module.min.js"), here("OrbitControls.js")], [`https://cdn.jsdelivr.net/npm/three@${V}/+esm`, `https://cdn.jsdelivr.net/npm/three@${V}/examples/jsm/controls/OrbitControls.js/+esm`]]) {
+    try { const T = await import(a), C = await import(b); lib = { THREE: T, OrbitControls: C.OrbitControls }; break; } catch {}
+  }
+  if (!lib) { document.body.insertAdjacentHTML("beforeend", '<p class="err">The 3D model needs three.js. Connect to the internet and reload.</p>'); return; }
+  if (matchMedia("(hover: none)").matches) document.getElementById("hint").textContent = "Drag to turn · Pinch to zoom";
+  const m = fp3dLateralRaise(lib.THREE, lib.OrbitControls, document.getElementById("stage"), { shiftX: () => innerWidth >= 820 ? 150 : 0 });   // clear of the parts panel
+  window.fp3d = m;
+  const list = document.getElementById("parts");
+  SECTIONS.forEach(([k, label], i) => { const li = document.createElement("li");
+    li.innerHTML = `<label><input type="checkbox" checked data-k="${k}">${i + 1}. ${label}</label>`; list.appendChild(li); });
+  list.addEventListener("change", (e) => { const k = e.target.dataset.k; if (k) m.setSection(k, e.target.checked); });
+  document.getElementById("reset").onclick = () => m.reset();
+  const spin = document.getElementById("spin");
+  spin.onclick = () => { const on = spin.getAttribute("aria-pressed") !== "true"; spin.setAttribute("aria-pressed", String(on)); spin.textContent = on ? "Turning" : "Still"; m.setAutoRotate(on); };
+  setTimeout(() => { document.getElementById("hint").style.transition = "opacity .6s"; document.getElementById("hint").style.opacity = "0"; }, 6000);
+})();
+</script>
+</body>
+</html>
