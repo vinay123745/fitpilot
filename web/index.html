@@ -1046,6 +1046,9 @@ details[open] .chev { transform: rotate(90deg); }
 .setbtn[aria-checked="true"] .caption { color: var(--on-brand); }
 .dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 26; padding: 12px max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
   background: linear-gradient(to top, var(--page) 70%, transparent); }
+/* a workout, its exercises and a live session look exactly like the phone on every screen: one phone-width column, the same
+   3D model, pictures, hero and buttons (the dock below is already phone-width) */
+.shell.wkcol { max-width: 460px !important; }
 .dock > div { max-width: 428px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
 @media (prefers-reduced-motion: reduce) { .spin, .fade, .drawer, .sheet, .scrim { animation: none; } .bar i { transition: none; } }
 /* ---- program, guides, coach ---- */
@@ -1501,7 +1504,7 @@ body:has(#layer .fullscreen) #root .dock, body.in-session #root .dock { display:
 .pextabs button { color: rgba(255,255,255,.85); }
 .pextabs button[aria-selected="true"] { background: #fff; color: var(--brand-deep); }
 .pexmedia { width: 100%; max-width: 420px; min-height: 220px; display: grid; place-items: center; }
-.pexmedia.pexmedia3d { max-width: 440px; display: block; }   /* the 3D model is the same size on every screen, as on a phone */
+.pexmedia.pexmedia3d { max-width: 760px; display: block; }
 .pex3d { position: relative; width: 100%; height: min(62vh, 440px); border-radius: 22px; overflow: hidden; background: #fff; box-shadow: 0 10px 30px -14px rgba(0,0,0,.45); }
 .pex3d-stage { position: absolute; inset: 0; display: grid; place-items: center; color: #5b6560; }
 .pex3d-stage canvas { position: absolute; inset: 0; }
@@ -9754,7 +9757,7 @@ function renderSession() {
   document.body.style.overflow = "hidden";
   const total = d.exercises.reduce((n, x) => n + x.sets, 0), doneN = Object.values(S.done).filter(Boolean).length;
   const y = $(".fullscreen") ? $(".fullscreen").scrollTop : 0;
-  $("#layer").innerHTML = `<div class="fullscreen" role="dialog" aria-modal="true" aria-label="${esc(d.title)} workout"><div class="shell">
+  $("#layer").innerHTML = `<div class="fullscreen" role="dialog" aria-modal="true" aria-label="${esc(d.title)} workout"><div class="shell wkcol">
     <header class="hdr pad"><button class="ib" id="ws-close" aria-label="Close workout">${ic("close")}</button><div class="grow col" style="gap:4px"><span class="caption">${esc(d.day)} · ${doneN} of ${total} sets</span>${bar(doneN / total)}</div></header>
     <div class="pad screen" style="padding-bottom:200px">
     <div class="col" style="gap:2px"><h1 class="display">${esc(d.title)}</h1>${d.focus ? `<p class="muted">${esc(d.focus)}</p>` : ""}</div>
@@ -12090,7 +12093,7 @@ async function render() {
   if (screen === "autopilot") { root.innerHTML = `<div class="shell">${hdr("Autopilot")}<div class="pad screen"><div class="status"><span class="spin"></span>Loading…</div></div></div>`; return renderAutopilot(); }
   if (screen === "notes") { root.innerHTML = `<div class="shell">${hdr("Notebook")}<div class="pad screen"><div class="status"><span class="spin"></span>Loading…</div></div></div>`; return renderNotes(); }
   if (screen === "plan" && ui.cw) { root.innerHTML = `<div class="shell">${renderCustomBuilder()}</div>`; return bindCustomBuilder(); }
-  if (screen === "plan") { root.innerHTML = `<div class="shell">${renderPlan()}</div>`; $("#back").onclick = () => { screen = null; render(); }; return bindPlan(); }
+  if (screen === "plan") { const body = renderPlan(); root.innerHTML = `<div class="shell${ui.pdv || ui.prog ? " wkcol" : ""}">${body}</div>`; $("#back").onclick = () => { screen = null; render(); }; return bindPlan(); }
   const focusId = document.activeElement && document.activeElement.id;
   root.innerHTML = `<div class="shell">${renderJournal()}</div>`;
   pickWatch.keep();
