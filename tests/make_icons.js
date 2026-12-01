@@ -2,16 +2,22 @@
 const { chromium } = require("playwright"); const fs = require("fs"), path = require("path"); const OUT = path.resolve(__dirname, "../web/icons");
 // the app's mark (ivory ring = a plate and a gauge, brass pilot's wings) on deep forest green, drawn for a home screen:
 // soft top light, brass with a little metal shading, a faint gauge scale inside the ring
-// the mark: one solid letter F, drawn as a real letterform (sharp cuts, italic lean), its arms ending in swept wing tips,
-// finished like polished brass: a metal gradient, a bevelled edge (light on the top left, shade on the bottom right) and a cast shadow
-const F_PATH = "M380 772 L380 252 L688 252 C730 252 766 236 800 196 C786 290 742 352 680 352 L484 352 L484 466 L620 466 C656 466 688 456 714 432 C702 516 668 566 612 566 L484 566 L484 772 Z";
-const mark = (s) => `<g transform="translate(512 512) scale(${s * 1.06}) translate(-588 -490)"><g transform="translate(560 484) skewX(-9) translate(-560 -484)">
-    <g transform="translate(14 26)" opacity=".5" filter="url(#soft)"><path d="${F_PATH}" fill="#020F09"/></g>
+// the mark: an AI fitness coach in one letter F. A polished-brass italic F whose top arm ends in a swept wing tip (the pilot),
+// whose middle arm is a heartbeat line (training, the body being read) and, where the beat ends, a glowing four-point spark (the AI coach)
+const F_PATH = "M380 772 L380 252 L688 252 C730 252 766 236 800 196 C786 290 742 352 680 352 L484 352 L484 772 Z";
+const PULSE = "M470 516 L538 516 L574 420 L626 612 L664 516 L716 516";
+const spark = (cx, cy, r, fill) => `<path d="M${cx} ${cy - r} C${cx + r * .14} ${cy - r * .14} ${cx + r * .14} ${cy - r * .14} ${cx + r} ${cy} C${cx + r * .14} ${cy + r * .14} ${cx + r * .14} ${cy + r * .14} ${cx} ${cy + r} C${cx - r * .14} ${cy + r * .14} ${cx - r * .14} ${cy + r * .14} ${cx - r} ${cy} C${cx - r * .14} ${cy - r * .14} ${cx - r * .14} ${cy - r * .14} ${cx} ${cy - r} Z" fill="${fill}"/>`;
+const mark = (s) => `<g transform="translate(512 512) scale(${s * 1.04}) translate(-590 -490)">
+  <g transform="translate(560 484) skewX(-9) translate(-560 -484)">
+    <g transform="translate(14 26)" opacity=".5" filter="url(#soft)"><path d="${F_PATH}" fill="#020F09"/><path d="${PULSE}" stroke="#020F09" stroke-width="48" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
     <path d="${F_PATH}" fill="url(#metal)"/>
-    <g clip-path="url(#fclip)">
-      <path d="${F_PATH}" fill="none" stroke="url(#bevel)" stroke-width="26" stroke-linejoin="miter"/>
-      <path d="${F_PATH}" fill="url(#gloss)"/></g>
-    <path d="${F_PATH}" fill="none" stroke="#5E4518" stroke-opacity=".55" stroke-width="3"/></g></g>`;
+    <g clip-path="url(#fclip)"><path d="${F_PATH}" fill="none" stroke="url(#bevel)" stroke-width="26"/><path d="${F_PATH}" fill="url(#gloss)"/></g>
+    <path d="${F_PATH}" fill="none" stroke="#5E4518" stroke-opacity=".55" stroke-width="3"/>
+    <path d="${PULSE}" stroke="url(#metalU)" stroke-width="48" fill="none" stroke-linecap="round" stroke-linejoin="miter"/>
+    <path d="M484 508 L536 508 L568 424" stroke="#FFF6DA" stroke-opacity=".5" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <circle cx="800" cy="516" r="120" fill="url(#aiglow)"/>
+  ${spark(800, 516, 74, "url(#ai)")}${spark(800, 516, 30, "#FFFFFF")}
+  ${spark(872, 430, 26, "url(#ai)")}</g>`;
 const defs = `<defs>
   <radialGradient id="bg" cx="30%" cy="18%" r="95%"><stop offset="0" stop-color="#1D6A50"/><stop offset=".55" stop-color="#0F3B2C"/><stop offset="1" stop-color="#082419"/></radialGradient>
   <linearGradient id="ivory" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#DCE5DD"/></linearGradient>
@@ -23,7 +29,10 @@ const defs = `<defs>
   <linearGradient id="metal" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="#F6E2AE"/><stop offset=".28" stop-color="#D9B66F"/><stop offset=".5" stop-color="#B8914C"/><stop offset=".62" stop-color="#E4C789"/><stop offset="1" stop-color="#9A7637"/></linearGradient>
   <linearGradient id="bevel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFF6DA"/><stop offset=".45" stop-color="#FFF6DA" stop-opacity=".15"/><stop offset=".55" stop-color="#4A3510" stop-opacity=".15"/><stop offset="1" stop-color="#4A3510" stop-opacity=".85"/></linearGradient>
   <linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".28"/><stop offset=".4" stop-color="#FFFFFF" stop-opacity="0"/></linearGradient>
-  <clipPath id="fclip"><path transform="translate(560 484) skewX(0) translate(-560 -484)" d="M380 772 L380 252 L688 252 C730 252 766 236 800 196 C786 290 742 352 680 352 L484 352 L484 466 L620 466 C656 466 688 456 714 432 C702 516 668 566 612 566 L484 566 L484 772 Z"/></clipPath>
+  <linearGradient id="metalU" gradientUnits="userSpaceOnUse" x1="452" y1="430" x2="560" y2="610"><stop offset="0" stop-color="#F6E2AE"/><stop offset=".45" stop-color="#D2AE68"/><stop offset="1" stop-color="#9A7637"/></linearGradient>
+  <linearGradient id="ai" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#B9FFE4"/><stop offset=".5" stop-color="#46E3A6"/><stop offset="1" stop-color="#19B67D"/></linearGradient>
+  <radialGradient id="aiglow"><stop offset="0" stop-color="#5BF0B6" stop-opacity=".55"/><stop offset="1" stop-color="#5BF0B6" stop-opacity="0"/></radialGradient>
+  <clipPath id="fclip"><path transform="translate(560 484) skewX(0) translate(-560 -484)" d="M380 772 L380 252 L688 252 C730 252 766 236 800 196 C786 290 742 352 680 352 L484 352 L484 772 Z"/></clipPath>
   <radialGradient id="sheen" cx="50%" cy="0%" r="70%"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".16"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></radialGradient></defs>`;
 // full-bleed square (the phone rounds or masks it itself); "any" icons get rounded corners for browsers that show them as is
 const svg = ({ rounded, scale }) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">${defs}
