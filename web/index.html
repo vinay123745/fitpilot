@@ -859,6 +859,10 @@ textarea { min-height: 170px; border-radius: var(--r-lg); padding: 16px; resize:
 .diets button .sw .icon { width: 16px; height: 16px; stroke-width: 2.6; }
 .diets button[aria-pressed="true"] { border-color: var(--dc); background: var(--dsoft); }
 .editlink { color: var(--brand-ink); font-weight: 700; font-size: 11px; }
+/* small text links get a finger-sized tap area without moving anything */
+.editlink, [data-go="insights"], .card .label[data-go] { position: relative; }
+.editlink::after, [data-go="insights"]::after, .card .label[data-go]::after { content: ""; position: absolute; inset: -12px -10px; }
+:root[data-skin="future"] .instpill { background: #087E5E; }   /* white on mint was too faint to read; deeper green keeps it on brand */
 .ef-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
 .habrow { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
 .habrow:first-child { border-top: 0; }
@@ -2354,11 +2358,11 @@ body.has-side .shell.pw.pw { max-width: 560px; }
   color-scheme: light;
   --surface: #F7F9FA; --page: #EEF2F4; --raised: #FFFFFF; --sunken: #EEF2F4; --line: #E1E7EA; --tint: #E6F8F1;
   --tint-cal: #FBF2EA; --tint-mac: #EEF1FA;
-  --ink: #0C1418; --muted: #64727A; --brand: #0FB98A; --brand-deep: #0A9F76; --brand-light: #7FE6C6; --brand-ink: #087E5E; --on-brand: #FFFFFF; --brand-soft: #E3F7F0;
+  --ink: #0C1418; --muted: #56636B; --brand: #0FB98A; --brand-deep: #0A9F76; --brand-light: #7FE6C6; --brand-ink: #087E5E; --on-brand: #FFFFFF; --brand-soft: #E3F7F0;
   --brass: #0FB98A; --brass-soft: #E3F7F0;
   --btn: #0C1418; --btn-grad: #0C1418; --btn-grad-hover: #1E2A30; --on-btn: #FFFFFF; --btn-line: #D5DDE1; --btn-soft: #EEF2F4;
   --veg: #E5B400; --veg-soft: #FFF6D6; --nonveg: #EE7A2A; --nonveg-soft: #FFEEDF; --vegan: #2FB566; --vegan-soft: #E2F6E8; --on-diet: #1C1300;
-  --protein: #4C6FD6; --carbs: #D49A1F; --fat: #D2557A; --flame: #E2642F; --good: #0A9F76; --danger: #D23F35; --on-danger: #FFFFFF;
+  --protein: #4C6FD6; --carbs: #D49A1F; --fat: #D2557A; --flame: #E2642F; --good: #08805F; --danger: #D23F35; --on-danger: #FFFFFF;
   --water: #2F86D0; --sleep: #7462D1; --steps: #0FA88A; --scale: #A87C46; --custom: #D2557A; --on-hab: #FFFFFF;
   --invert-bg: #0C1418; --invert-fg: #FFFFFF; --scrim: rgba(12,20,24,.38); --shadow: 0 18px 48px rgba(12,20,24,.12);
   --glow: 0 0 0 3px rgba(15,185,138,.16);

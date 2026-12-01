@@ -3,8 +3,8 @@ const { chromium } = require("playwright"); const path = require("path"), fs = r
 const T = fs.readFileSync(path.join(ROOT, "web/vendor/three/three.module.min.js"), "utf8");
 const OC = fs.readFileSync(path.join(ROOT, "web/vendor/three/OrbitControls.js"), "utf8").replace("'./three.module.min.js'", "'https://cdn.jsdelivr.net/npm/three@0.170.0/+esm'");
 const serve = (body) => (r) => r.fulfill({ status: 200, contentType: "text/javascript", headers: { "access-control-allow-origin": "*" }, body });
-const OUT = process.argv[2]; fs.mkdirSync(OUT, { recursive: true });
-const SIZES = [["phone", 390, 844], ["desktop", 1366, 768]];
+const OUT = process.argv[2], SKIN = process.argv[3], ONLY = process.argv[4]; fs.mkdirSync(OUT, { recursive: true });
+const SIZES = [["phone", 390, 844], ["desktop", 1366, 768]].filter(x => !process.argv[4] || x[0] === process.argv[4]);
 const PAGES = ["journal", "plan", "notes", "nutrition", "strength", "tracker", "quiz", "autopilot", "summary", "weight", "settings"];
 (async () => { const b = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] }); const report = {};
   for (const [n, w, h] of SIZES) { const ctx = await b.newContext({ viewport: { width: w, height: h } }); const p = await ctx.newPage();
@@ -13,6 +13,8 @@ const PAGES = ["journal", "plan", "notes", "nutrition", "strength", "tracker", "
     p.on("requestfailed", r => { const u = r.url(); if (u.startsWith("file:")) missing.add(u.replace("file://" + ROOT + "/web/", "")); });
     await p.route(/^https?:/, r => r.abort()); await p.route("https://cdn.jsdelivr.net/npm/three@0.170.0/+esm", serve(T)); await p.route(/OrbitControls/, serve(OC));
     await p.goto("file://" + ROOT + "/web/index.html"); await p.waitForTimeout(1500);
+    if (SKIN) { await p.evaluate(() => document.querySelector('[data-snav="settings"]').click()); await p.waitForTimeout(500);
+      await p.evaluate((k) => [...document.querySelectorAll("button")].find(b => b.textContent.trim() === k).click(), SKIN); await p.waitForTimeout(800); }
     for (const id of PAGES) {
       await p.evaluate((id) => { const b = document.querySelector(`[data-snav="${id}"]`); b && b.click(); }, id); await p.waitForTimeout(900);
       const r = await p.evaluate(() => { const vis = (e) => { const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return r.width > 0 && r.height > 0 && cs.visibility !== "hidden" && cs.display !== "none" && r.bottom > 0 && r.top < innerHeight * 3; };
