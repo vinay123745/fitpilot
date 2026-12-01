@@ -2,13 +2,16 @@
 const { chromium } = require("playwright"); const fs = require("fs"), path = require("path"); const OUT = path.resolve(__dirname, "../web/icons");
 // the app's mark (ivory ring = a plate and a gauge, brass pilot's wings) on deep forest green, drawn for a home screen:
 // soft top light, brass with a little metal shading, a faint gauge scale inside the ring
-// the mark: a letter F leaning forward (movement), its two arms shaped as swept wings that taper to a point (the pilot),
-// ivory and brass with a soft shadow, over a faint instrument-dial ring
-const F_SHAPES = (fillU, fillA, fillB) => `
-    <path d="M430 258 C570 256 676 244 770 196 C738 284 660 342 556 354 L430 372 Z" fill="${fillA}"/>
-    <path d="M420 466 C522 464 600 454 676 418 C654 494 592 540 518 550 L416 562 Z" fill="${fillB}"/>
-    <path d="M452 288 L404 720" stroke="${fillU}" stroke-width="112" stroke-linecap="round" fill="none"/>`;
-const mark = (s) => `<g transform="translate(512 512) scale(${s * 1.12}) translate(-540 -494)">${F_SHAPES("#F4F1E8", "#D4B373", "#D4B373")}</g>`;   // flat: ivory upright, brass wings, nothing else
+// the mark: one solid letter F, drawn as a real letterform (sharp cuts, italic lean), its arms ending in swept wing tips,
+// finished like polished brass: a metal gradient, a bevelled edge (light on the top left, shade on the bottom right) and a cast shadow
+const F_PATH = "M380 772 L380 252 L688 252 C730 252 766 236 800 196 C786 290 742 352 680 352 L484 352 L484 466 L620 466 C656 466 688 456 714 432 C702 516 668 566 612 566 L484 566 L484 772 Z";
+const mark = (s) => `<g transform="translate(512 512) scale(${s * 1.06}) translate(-588 -490)"><g transform="translate(560 484) skewX(-9) translate(-560 -484)">
+    <g transform="translate(14 26)" opacity=".5" filter="url(#soft)"><path d="${F_PATH}" fill="#020F09"/></g>
+    <path d="${F_PATH}" fill="url(#metal)"/>
+    <g clip-path="url(#fclip)">
+      <path d="${F_PATH}" fill="none" stroke="url(#bevel)" stroke-width="26" stroke-linejoin="miter"/>
+      <path d="${F_PATH}" fill="url(#gloss)"/></g>
+    <path d="${F_PATH}" fill="none" stroke="#5E4518" stroke-opacity=".55" stroke-width="3"/></g></g>`;
 const defs = `<defs>
   <radialGradient id="bg" cx="30%" cy="18%" r="95%"><stop offset="0" stop-color="#1D6A50"/><stop offset=".55" stop-color="#0F3B2C"/><stop offset="1" stop-color="#082419"/></radialGradient>
   <linearGradient id="ivory" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#DCE5DD"/></linearGradient>
@@ -17,10 +20,14 @@ const defs = `<defs>
   <linearGradient id="brassD" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#B8975A"/><stop offset="1" stop-color="#8A6C38"/></linearGradient>
   <linearGradient id="steel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F4F6F4"/><stop offset=".5" stop-color="#C9D2CC"/><stop offset="1" stop-color="#9EAAA3"/></linearGradient>
   <filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="14"/></filter>
+  <linearGradient id="metal" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="#F6E2AE"/><stop offset=".28" stop-color="#D9B66F"/><stop offset=".5" stop-color="#B8914C"/><stop offset=".62" stop-color="#E4C789"/><stop offset="1" stop-color="#9A7637"/></linearGradient>
+  <linearGradient id="bevel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFF6DA"/><stop offset=".45" stop-color="#FFF6DA" stop-opacity=".15"/><stop offset=".55" stop-color="#4A3510" stop-opacity=".15"/><stop offset="1" stop-color="#4A3510" stop-opacity=".85"/></linearGradient>
+  <linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".28"/><stop offset=".4" stop-color="#FFFFFF" stop-opacity="0"/></linearGradient>
+  <clipPath id="fclip"><path transform="translate(560 484) skewX(0) translate(-560 -484)" d="M380 772 L380 252 L688 252 C730 252 766 236 800 196 C786 290 742 352 680 352 L484 352 L484 466 L620 466 C656 466 688 456 714 432 C702 516 668 566 612 566 L484 566 L484 772 Z"/></clipPath>
   <radialGradient id="sheen" cx="50%" cy="0%" r="70%"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".16"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></radialGradient></defs>`;
 // full-bleed square (the phone rounds or masks it itself); "any" icons get rounded corners for browsers that show them as is
 const svg = ({ rounded, scale }) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">${defs}
-  <rect width="1024" height="1024" rx="${rounded ? 228 : 0}" fill="#0F3B2C"/>${mark(scale)}</svg>`;
+  <rect width="1024" height="1024" rx="${rounded ? 228 : 0}" fill="url(#bg)"/><rect width="1024" height="1024" rx="${rounded ? 228 : 0}" fill="url(#sheen)"/>${mark(scale)}</svg>`;
 const jobs = [["icon-512.png", 512, { rounded: true, scale: 1 }], ["icon-192.png", 192, { rounded: true, scale: 1 }],
   ["maskable-512.png", 512, { rounded: false, scale: .84 }], ["maskable-192.png", 192, { rounded: false, scale: .84 }],
   ["apple-touch-icon.png", 180, { rounded: false, scale: .96 }], ["favicon-48.png", 48, { rounded: true, scale: 1.06 }], ["favicon-32.png", 32, { rounded: true, scale: 1.08 }]];
