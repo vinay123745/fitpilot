@@ -5,14 +5,10 @@ const { chromium } = require("playwright"); const fs = require("fs"), path = req
 // the mark: a letter F leaning forward (movement), its two arms shaped as swept wings that taper to a point (the pilot),
 // ivory and brass with a soft shadow, over a faint instrument-dial ring
 const F_SHAPES = (fillU, fillA, fillB) => `
-    <path d="M430 262 C560 258 662 248 752 208 C726 286 652 340 560 352 L430 372 Z" fill="${fillA}"/>
-    <path d="M420 470 C518 466 592 458 664 428 C644 496 586 540 520 548 L416 562 Z" fill="${fillB}"/>
+    <path d="M430 258 C570 256 676 244 770 196 C738 284 660 342 556 354 L430 372 Z" fill="${fillA}"/>
+    <path d="M420 466 C522 464 600 454 676 418 C654 494 592 540 518 550 L416 562 Z" fill="${fillB}"/>
     <path d="M452 288 L404 720" stroke="${fillU}" stroke-width="112" stroke-linecap="round" fill="none"/>`;
-const mark = (s) => `<g transform="translate(512 512) scale(${s * 1.12}) translate(-540 -494)">
-    <circle cx="540" cy="494" r="404" fill="none" stroke="#FFFFFF" stroke-opacity=".07" stroke-width="16"/>
-    <g transform="translate(10 22)" opacity=".38" filter="url(#soft)">${F_SHAPES("#02140C", "#02140C", "#02140C")}</g>
-    ${F_SHAPES("url(#ivory)", "url(#brass)", "url(#brass)")}
-    <path d="M444 272 C560 268 650 260 728 228" stroke="#FFF6DE" stroke-opacity=".55" stroke-width="10" stroke-linecap="round" fill="none"/></g>`;
+const mark = (s) => `<g transform="translate(512 512) scale(${s * 1.12}) translate(-540 -494)">${F_SHAPES("#F4F1E8", "#D4B373", "#D4B373")}</g>`;   // flat: ivory upright, brass wings, nothing else
 const defs = `<defs>
   <radialGradient id="bg" cx="30%" cy="18%" r="95%"><stop offset="0" stop-color="#1D6A50"/><stop offset=".55" stop-color="#0F3B2C"/><stop offset="1" stop-color="#082419"/></radialGradient>
   <linearGradient id="ivory" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#DCE5DD"/></linearGradient>
@@ -24,7 +20,7 @@ const defs = `<defs>
   <radialGradient id="sheen" cx="50%" cy="0%" r="70%"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".16"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></radialGradient></defs>`;
 // full-bleed square (the phone rounds or masks it itself); "any" icons get rounded corners for browsers that show them as is
 const svg = ({ rounded, scale }) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">${defs}
-  <rect width="1024" height="1024" rx="${rounded ? 228 : 0}" fill="url(#bg)"/><rect width="1024" height="1024" rx="${rounded ? 228 : 0}" fill="url(#sheen)"/>${mark(scale)}</svg>`;
+  <rect width="1024" height="1024" rx="${rounded ? 228 : 0}" fill="#0F3B2C"/>${mark(scale)}</svg>`;
 const jobs = [["icon-512.png", 512, { rounded: true, scale: 1 }], ["icon-192.png", 192, { rounded: true, scale: 1 }],
   ["maskable-512.png", 512, { rounded: false, scale: .84 }], ["maskable-192.png", 192, { rounded: false, scale: .84 }],
   ["apple-touch-icon.png", 180, { rounded: false, scale: .96 }], ["favicon-48.png", 48, { rounded: true, scale: 1.06 }], ["favicon-32.png", 32, { rounded: true, scale: 1.08 }]];
