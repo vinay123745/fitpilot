@@ -2371,6 +2371,9 @@ body.has-side .shell.pw.pw { max-width: 560px; }
    Its colour follows the time of day (skyTick). It is fixed to the screen, so scrolling doesn't move it. */
 #wxsky { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; -webkit-mask-image: linear-gradient(#000, #000 30%, transparent 80%); mask-image: linear-gradient(#000, #000 30%, transparent 80%); }
 #wxsky[hidden], #wxlights[hidden] { display: none; }
+.top > .wxtop { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
+.top:has(> .wxtop) > :not(.wxtop) { position: relative; z-index: 1; }
+html.wx-home #wxsky { -webkit-mask-image: linear-gradient(#000, #000 82%, transparent 100%); mask-image: linear-gradient(#000, #000 82%, transparent 100%); }   /* home: the snow falls the whole way down */
 /* December: a string of fairy lights along the top edge, under every sheet, drawer and full-screen page, never catching taps */
 #wxlights { position: fixed; top: env(safe-area-inset-top, 0px); left: 0; width: 100%; height: 30px; z-index: 7; pointer-events: none; }
 @media print { #wxsky, #wxlights { display: none; } }
@@ -2734,29 +2737,44 @@ async function wxRefresh() { if (!WX.on || document.hidden) return; if (!WX.locA
 // the drawing: one canvas behind the app, faint and fading out down the screen so text stays easy to read
 const WXFX = (() => {
   let cv = null, g = null, lv = null, lg = null, raf = 0, last = 0, t = 0, W = 0, H = 0, key = "", flash = 0, nextFlash = 0, cloudImg = null;
-  let drops = [], flakes = [], stars = [], clouds = [], leaves = [], splashes = [], bulbs = [], swags = [], sparks = [], xmas = false, kind = "clear", phase = "day";
+  let drops = [], flakes = [], stars = [], clouds = [], leaves = [], splashes = [], bulbs = [], swags = [], sparks = [], xmas = false, kind = "clear", phase = "day", home = false, snowOnly = false, flakeImg = null, tcv = null, tg = null;
   const reduce = matchMedia("(prefers-reduced-motion: reduce)"), R = (a, b) => a + Math.random() * (b - a);
   function cloudSprite() { const c = document.createElement("canvas"); c.width = 320; c.height = 140; const x = c.getContext("2d");
     [[90, 86, 62], [150, 66, 74], [214, 84, 60], [255, 96, 44], [60, 100, 40], [160, 104, 56]].forEach(([cx, cy, r]) => { const gr = x.createRadialGradient(cx, cy, 0, cx, cy, r);
       gr.addColorStop(0, "rgba(255,255,255,.9)"); gr.addColorStop(.6, "rgba(255,255,255,.55)"); gr.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = gr; x.fillRect(0, 0, 320, 140); }); return c; }
+  // snowflake crystals: six arms with side branches, drawn once into small pictures and reused (white with a soft blue-grey edge,
+  // so they show on the light sky and on white cards); three designs so the snowfall doesn't look stamped
+  function flakeSprites() { const out = [];
+    for (let v = 0; v < 3; v++) { const S = 64, c = document.createElement("canvas"); c.width = c.height = S; const x = c.getContext("2d"), m = S / 2, L = S * .44;
+      const arms = (w, col) => { x.strokeStyle = col; x.lineWidth = w; x.lineCap = "round"; x.beginPath();
+        for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3, ca = Math.cos(a), sa = Math.sin(a), pt = (r, d) => [m + ca * r - sa * d, m + sa * r + ca * d];
+          let [x1, y1] = pt(0, 0), [x2, y2] = pt(L, 0); x.moveTo(x1, y1); x.lineTo(x2, y2);
+          const br = v === 0 ? [[.45, .32], [.7, .22]] : v === 1 ? [[.35, .26], [.6, .3], [.82, .16]] : [[.55, .4]];
+          br.forEach(([u, bl]) => { const [bx, by] = pt(L * u, 0); for (const sg of [1, -1]) { const [ex, ey] = pt(L * (u + bl * .7), sg * L * bl * .7); x.moveTo(bx, by); x.lineTo(ex, ey); } }); }
+        x.stroke(); };
+      arms(5.2, "rgba(88,116,146,.42)"); arms(2.4, "#FFFFFF");
+      x.fillStyle = "#FFFFFF"; x.beginPath(); x.arc(m, m, v === 2 ? 4.5 : 3, 0, 6.29); x.fill(); out.push(c); }
+    return out; }
   // season sets the extras: falling leaves in autumn, blossom petals in spring, a few stray flakes on a freezing winter day.
   // Rain and snow get depth (near drops are bigger, faster and brighter), and rain splashes where it lands.
   function build(season, cold, christmas) {
     const area = W * H / 100000, wet = ["rain", "drizzle", "showers", "storm"].includes(kind), open = kind === "clear" || kind === "cloudy", lit = phase !== "night";
     drops = []; flakes = []; stars = []; clouds = []; leaves = []; splashes = []; bulbs = []; swags = []; sparks = []; xmas = christmas;
-    if (wet) { const n = Math.min(420, Math.round(area * ({ drizzle: 16, rain: 26, showers: 32, storm: 40 })[kind]));
+    if (wet && !home) { const n = Math.min(420, Math.round(area * ({ drizzle: 16, rain: 26, showers: 32, storm: 40 })[kind]));
       for (let i = 0; i < n; i++) { const z = R(.45, 1); drops.push({ x: R(0, W * 1.15), y: R(-H, H), z, l: (kind === "drizzle" ? R(6, 10) : R(14, 24)) * z, v: (kind === "drizzle" ? R(260, 340) : R(560, 760)) * (.6 + .4 * z), a: R(.22, .4) + .25 * z, end: R(.38, .95) * H }); } }
-    const nSnow = kind === "snow" ? 32 : christmas && !wet && kind !== "fog" ? 14 : season === "winter" && cold && !wet && kind !== "fog" ? 4 : 0;   // December always gets a gentle snowfall
-    for (let i = 0, n = Math.min(380, Math.round(area * nSnow)); i < n; i++) { const z = R(.35, 1); flakes.push({ x0: R(0, W), y: R(-H, H), z, r: .9 + z * 3.1, v: 12 + z * 46, s: R(0, 6.3), sw: R(8, 30) * z, a: .4 + z * .55 }); }
+    let nSnow = kind === "snow" ? 32 : christmas && !wet && kind !== "fog" ? 14 : season === "winter" && cold && !wet && kind !== "fog" ? 4 : 0;   // December always gets a gentle snowfall
+    if (home) nSnow = Math.max(nSnow, 26);   // the home page always has a snowfall of real snowflakes
+    for (let i = 0, n = Math.min(380, Math.max(home ? 28 : 0, Math.round(area * nSnow))); i < n; i++) { const z = R(.35, 1), cr = z > .58;   // near flakes are crystals, far ones soft specks
+      flakes.push({ x0: R(0, W), y: R(-H, H), z, r: cr ? 6 + z * 10 : 1 + z * 2.4, v: 12 + z * 40, s: R(0, 6.3), sw: R(8, 30) * z, a: cr ? .55 + z * .4 : .4 + z * .5, cr, img: i % 3, rot: R(0, 6.3), vr: R(-.6, .6) }); }
     if (phase === "night" && open) for (let i = 0, n = Math.round(area * 20); i < n; i++) stars.push({ x: R(0, W), y: R(0, H * .5), r: R(.4, 1.3), tw: R(0, 6.3), sp: R(.6, 1.6) });
     const nCloud = ({ clear: lit ? 2 : 0, cloudy: 6, overcast: 9, fog: 4, drizzle: 8, rain: 8, showers: 8, storm: 10, snow: 7 })[kind] || 0;
     for (let i = 0; i < nCloud; i++) { const far = i % 2 === 0; clouds.push({ x: R(-.3, 1) * W, y: (far ? R(-.04, .16) : R(.04, .32)) * H, s: (far ? R(.55, .9) : R(.9, 1.45)) * Math.min(W, 600) * .7,
       v: far ? R(2, 5) : R(6, 12), a: kind === "clear" ? R(.18, .26) : far ? R(.3, .45) : R(.45, .7), far }); }
     clouds.sort((p, q) => q.far - p.far);   // far ones underneath
-    if (season === "autumn" && lit && kind !== "snow" && kind !== "storm" && kind !== "fog") { const n = Math.max(12, Math.round(area * (wet ? 2 : 4)));
+    if (!home && season === "autumn" && lit && kind !== "snow" && kind !== "storm" && kind !== "fog") { const n = Math.max(12, Math.round(area * (wet ? 2 : 4)));
       const tones = ["#D9822B", "#C0562F", "#E0A63A", "#A8572B", "#B8432A", "#CF9A2E", "#8E5A2A"];
       for (let i = 0; i < n; i++) leaves.push({ x: R(0, W), y: R(-H, H), r: R(5, 11), v: R(18, 40), rot: R(0, 6.3), vr: R(-1.8, 1.8), s: R(0, 6.3), sw: R(18, 46), c: tones[i % tones.length], shape: i % 3 }); }
-    if (season === "spring" && lit && (open || kind === "overcast")) for (let i = 0, n = Math.max(12, Math.round(area * 3.6)); i < n; i++)
+    if (!home && season === "spring" && lit && (open || kind === "overcast")) for (let i = 0, n = Math.max(12, Math.round(area * 3.6)); i < n; i++)
       leaves.push({ x: R(0, W), y: R(-H, H), r: R(3, 5), v: R(14, 26), rot: R(0, 6.3), vr: R(-2.4, 2.4), s: R(0, 6.3), sw: R(20, 40), c: ["#EE86A4", "#F4A6BD", "#E46F92", "#F7B9CB"][i % 4], shape: 3 });
     if (christmas) {   // a string of fairy lights draped along the top in loops, and a few gold sparkles
       const span = Math.max(110, Math.min(170, W / Math.max(2, Math.round(W / 150)))), cols = ["#E5484D", "#2FA36B", "#F2C14E", "#4C8DFF", "#F2C14E"];
@@ -2772,6 +2790,7 @@ const WXFX = (() => {
     g.clearRect(0, 0, W, H);
     const glow = (x, y, r, col) => { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, col); gr.addColorStop(1, col.replace(/[\d.]+\)$/, "0)")); g.fillStyle = gr; g.fillRect(0, 0, W, H); };
     const open = kind === "clear" || kind === "cloudy";
+    if (snowOnly) { paintFlakes(dt); return; }   // other looks: only the snowflakes, over their own background
     if (open && phase === "day") glow(W * .84, -H * .02, Math.max(W, 360) * .75, "rgba(255,243,210,.55)");
     if (phase === "dawn") glow(W * .12, H * .2, Math.max(W, 360) * .95, open ? "rgba(255,186,118,.5)" : "rgba(255,200,160,.25)");
     if (phase === "dusk") glow(W * .88, H * .2, Math.max(W, 360) * .95, open ? "rgba(255,146,108,.5)" : "rgba(255,180,150,.25)");
@@ -2801,8 +2820,7 @@ const WXFX = (() => {
         fx.globalAlpha = d.a; fx.lineWidth = .6 + d.z * .9; fx.beginPath(); fx.moveTo(d.x, d.y); fx.lineTo(d.x - d.l * wind, d.y + d.l); fx.stroke(); });
       fx.lineWidth = .9; splashes = splashes.filter(p => { p.r += 26 * dt; p.a -= 1.9 * dt; if (p.a <= 0) return false;
         fx.globalAlpha = p.a; fx.beginPath(); fx.ellipse(p.x, p.y, p.r, p.r * .32, 0, Math.PI, 6.29); fx.stroke(); return true; }); fx.globalAlpha = 1; }
-    if (flakes.length) { fx.fillStyle = "#F7FAFD"; fx.strokeStyle = "rgba(84,108,136,.7)"; fx.lineWidth = .9; flakes.forEach(f => { f.y += f.v * dt; f.x0 -= 6 * f.z * dt; if (f.y > H) { f.y = -5; f.x0 = R(0, W + 40); } fx.globalAlpha = f.a;
-      fx.beginPath(); fx.arc(f.x0 + Math.sin(t * (.5 + f.z * .5) + f.s) * f.sw, f.y, f.r, 0, 6.29); fx.fill(); fx.stroke(); }); fx.globalAlpha = 1; }   // a grey edge, or white flakes vanish on white cards
+    paintFlakes(dt);
     leaves.forEach(l => { l.y += l.v * dt; l.rot += l.vr * dt; if (l.y > H + 14) { l.y = -14; l.x = R(0, W); } const x = l.x + Math.sin(t * .7 + l.s) * l.sw, r = l.r;
       fx.save(); fx.translate(x, l.y); fx.rotate(l.rot); fx.scale(1, .55 + .45 * Math.abs(Math.sin(t * 1.3 + l.s))); fx.globalAlpha = l.shape === 3 ? .85 : .78; fx.fillStyle = l.c; fx.beginPath();
       if (l.shape === 1) for (let k = 0; k < 10; k++) { const an = k / 10 * 6.283 - 1.571, rr = k % 2 ? r * .5 : r; fx.lineTo(Math.cos(an) * rr, Math.sin(an) * rr); }   // maple-ish
@@ -2812,20 +2830,38 @@ const WXFX = (() => {
       fx.fill(); if (l.shape !== 3) { fx.strokeStyle = "rgba(90,50,20,.5)"; fx.lineWidth = .8; fx.beginPath(); fx.moveTo(-r, 0); fx.lineTo(r + 2, 0); fx.stroke(); } fx.restore(); });
     if (kind === "storm") { if (t > nextFlash) { flash = 1; nextFlash = t + R(7, 18); } if (flash > 0) { g.fillStyle = `rgba(255,255,255,${(flash * .2).toFixed(3)})`; g.fillRect(0, 0, W, H); flash -= dt * 3; } }
   }
+  // the snowfall: soft specks far away, slowly turning crystals close up, all drifting a little sideways as they fall
+  function paintFlakes(dt) { if (!flakes.length) return; flakeImg = flakeImg || flakeSprites();
+    // the home page's header stays on top of the page with its own sky, so the snow is drawn into it too (behind its cards and text)
+    const top = home && tcv && tcv.isConnected ? tcv.parentElement.getBoundingClientRect() : null, ctxs = [[g, 0, 0]];
+    if (top && top.height > 0) { const dpr = Math.min(2, devicePixelRatio || 1), tw = Math.round(top.width * dpr), th = Math.round(top.height * dpr);
+      if (tcv.width !== tw || tcv.height !== th) { tcv.width = tw; tcv.height = th; } tg.setTransform(dpr, 0, 0, dpr, 0, 0); tg.clearRect(0, 0, top.width, top.height); ctxs.push([tg, top.left, top.top]); }
+    for (const [fx] of ctxs) { fx.fillStyle = "#F7FAFD"; fx.strokeStyle = "rgba(84,108,136,.7)"; fx.lineWidth = .9; }
+    flakes.forEach(f => { f.y += f.v * dt; f.x0 -= 6 * f.z * dt; f.rot += f.vr * dt; if (f.y > H + f.r) { f.y = -f.r - 5; f.x0 = R(0, W + 40); }
+      const x = f.x0 + Math.sin(t * (.5 + f.z * .5) + f.s) * f.sw;
+      for (const [fx, ox, oy] of ctxs) { const px = x - ox, py = f.y - oy; if (fx !== g && (py < -f.r || py > top.height + f.r)) continue; fx.globalAlpha = f.a;
+        if (f.cr) { const d = f.r * 2; fx.save(); fx.translate(px, py); fx.rotate(f.rot); fx.drawImage(flakeImg[f.img], -f.r, -f.r, d, d); fx.restore(); }
+        else { fx.beginPath(); fx.arc(px, py, f.r, 0, 6.29); fx.fill(); fx.stroke(); } } });   // a grey edge, or white specks vanish on white cards
+    for (const [fx] of ctxs) fx.globalAlpha = 1; }
   function stop() { cancelAnimationFrame(raf); raf = 0; }
   function update() {
-    const on = document.documentElement.dataset.skin === "future";
+    const future = document.documentElement.dataset.skin === "future"; home = false; try { home = !screen || screen === "journal"; } catch {}
+    snowOnly = !future && home; const on = future || home; document.documentElement.classList.toggle("wx-home", home);
+    const topEl = home && innerWidth < 1200 ? document.querySelector("#root .shell > .top") : null;
+    if (topEl && (!tcv || tcv.parentElement !== topEl)) { tcv = document.createElement("canvas"); tcv.className = "wxtop"; tcv.setAttribute("aria-hidden", "true"); topEl.prepend(tcv); tg = tcv.getContext("2d"); }
+    if (!topEl && tcv) { tcv.remove(); tcv = null; tg = null; }
     if (!on) { if (cv) { stop(); cv.hidden = true; lv.hidden = true; } document.documentElement.classList.remove("wx-on"); return; }
     if (!cv) { cv = document.createElement("canvas"); cv.id = "wxsky"; cv.setAttribute("aria-hidden", "true"); document.body.prepend(cv); g = cv.getContext("2d");
       lv = document.createElement("canvas"); lv.id = "wxlights"; lv.setAttribute("aria-hidden", "true"); document.body.append(lv); }
-    cv.hidden = false; document.documentElement.classList.add("wx-on");
+    cv.hidden = false; document.documentElement.classList.toggle("wx-on", future);
     const w = wxNow(), d = new Date(), north = WX.lat == null || WX.lat >= 0, mo = (d.getMonth() + (north ? 0 : 6)) % 12 + 1,
       season = mo >= 3 && mo <= 5 ? "spring" : mo >= 6 && mo <= 8 ? "summer" : mo >= 9 && mo <= 11 ? "autumn" : "winter", cold = !!(w && w.temp != null && w.temp <= 1), christmas = d.getMonth() === 11;
     kind = w ? wxKind(w.code) : "clear"; phase = wxPhase(d);
-    const k2 = [kind, phase, season, cold, christmas, innerWidth, innerHeight].join("|");
-    if (k2 !== key) { key = k2; W = cv.width = Math.max(1, Math.round(innerWidth)); H = cv.height = Math.max(1, Math.round(innerHeight)); build(season, cold, christmas);
+    const k2 = [kind, phase, season, cold, christmas, home, snowOnly, innerWidth, innerHeight].join("|");
+    if (k2 !== key) { key = k2; W = Math.max(1, Math.round(innerWidth)); H = Math.max(1, Math.round(innerHeight)); const sd = Math.min(2, devicePixelRatio || 1);
+      cv.width = Math.round(W * sd); cv.height = Math.round(H * sd); g.setTransform(sd, 0, 0, sd, 0, 0); build(season, cold, christmas);
       const dpr = Math.min(2, devicePixelRatio || 1); lv.width = Math.round(W * dpr); lv.height = Math.round(30 * dpr); lg = lv.getContext("2d"); lg.setTransform(dpr, 0, 0, dpr, 0, 0); }
-    lv.hidden = !christmas;
+    lv.hidden = !christmas || snowOnly;
     const moving = drops.length || flakes.length || stars.length || clouds.length || leaves.length || bulbs.length || kind === "storm";
     stop(); if (document.hidden) return;
     if (moving && !reduce.matches) { last = performance.now(); raf = requestAnimationFrame(frame); } else paint(0);   // reduced motion: one still picture
@@ -4343,7 +4379,7 @@ addEventListener("resize", () => requestAnimationFrame(railSync));
 { const rr = document.getElementById("ads-rail"); if (rr && window.ResizeObserver) new ResizeObserver(railLater).observe(rr); }
 { const ub = document.getElementById("ads-under"); if (ub && window.ResizeObserver) new ResizeObserver(() => requestAnimationFrame(underSync)).observe(ub); }
 function renderSide() {
-  requestAnimationFrame(railSync); previewPill();
+  requestAnimationFrame(railSync); previewPill(); if (typeof WXFX !== "undefined") WXFX.update();
   const side = $("#side"), on = !!(P && P.targets && !ob.editing);
   document.body.classList.toggle("has-side", on);
   if (!on) { side.innerHTML = ""; return; }
