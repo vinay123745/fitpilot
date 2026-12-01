@@ -8,7 +8,7 @@ const markAt = (x, y, s, p) => uniq(markSvg, p).replace("<svg ", `<svg x="${x}" 
 const takeoff = (x0, x1, y) => `M${x0} ${y} L${x1 - 330} ${y} C${x1 - 150} ${y} ${x1 - 10} ${y - 40} ${x1 + 110} ${y - 250}`;
 const word = ({ fit, pilot, line, x = 0, y = 0, k = 1 }) => `<g transform="translate(${x} ${y}) scale(${k})">
   <path d="${WM.fit}" fill="${fit}"/><path d="${WM.pilot}" fill="${pilot}"/>
-  <path d="${takeoff(WM.x1 + 40, WM.w, WM.base + 92)}" fill="none" stroke="${line}" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+</g>`;
 const W = WM.w + 160, H = 1000 + 150;   // wordmark box in font units (with room for the line)
 const styles = { light: { fit: "#0F3B2C", pilot: "#A8864A", line: "#C9A86A", bg: null }, dark: { fit: "#F2F5F0", pilot: "#D9BE85", line: "#C9A86A", bg: "#0F3B2C" }, mono: { fit: "currentColor", pilot: "currentColor", line: "currentColor", bg: null } };
 const files = {};
