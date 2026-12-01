@@ -2,22 +2,18 @@
 const { chromium } = require("playwright"); const fs = require("fs"), path = require("path"); const OUT = path.resolve(__dirname, "../web/icons");
 // the app's mark (ivory ring = a plate and a gauge, brass pilot's wings) on deep forest green, drawn for a home screen:
 // soft top light, brass with a little metal shading, a faint gauge scale inside the ring
-// the mark: an AI fitness coach in one letter F. A polished-brass italic F whose top arm ends in a swept wing tip (the pilot),
-// whose middle arm is a heartbeat line (training, the body being read) and, where the beat ends, a glowing four-point spark (the AI coach)
+// the mark: an AI fitness coach in one letter F, kept simple and flat. A deep-green italic F whose top arm ends in a swept wing
+// tip (the pilot), whose middle arm carries a heartbeat (training), and, where the beat ends, a mint four-point spark (the AI coach),
+// on the light sky of the app's home page
 const F_PATH = "M380 772 L380 252 L688 252 C730 252 766 236 800 196 C786 290 742 352 680 352 L484 352 L484 772 Z";
-const PULSE = "M470 516 L552 516 L576 496 L604 532 L628 512 C664 506 696 490 724 456";
+const PULSE = "M470 516 L548 516 L580 470 L620 562 L652 516 L716 516";
 const spark = (cx, cy, r, fill) => `<path d="M${cx} ${cy - r} C${cx + r * .14} ${cy - r * .14} ${cx + r * .14} ${cy - r * .14} ${cx + r} ${cy} C${cx + r * .14} ${cy + r * .14} ${cx + r * .14} ${cy + r * .14} ${cx} ${cy + r} C${cx - r * .14} ${cy + r * .14} ${cx - r * .14} ${cy + r * .14} ${cx - r} ${cy} C${cx - r * .14} ${cy - r * .14} ${cx - r * .14} ${cy - r * .14} ${cx} ${cy - r} Z" fill="${fill}"/>`;
+const INK = "#0F3B2C", MINT = "#16B47A";
 const mark = (s) => `<g transform="translate(512 512) scale(${s * 1.04}) translate(-590 -490)">
   <g transform="translate(560 484) skewX(-9) translate(-560 -484)">
-    <g transform="translate(14 26)" opacity=".5" filter="url(#soft)"><path d="${F_PATH}" fill="#020F09"/><path d="${PULSE}" stroke="#020F09" stroke-width="48" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
-    <path d="${F_PATH}" fill="url(#metal)"/>
-    <g clip-path="url(#fclip)"><path d="${F_PATH}" fill="none" stroke="url(#bevel)" stroke-width="26"/><path d="${F_PATH}" fill="url(#gloss)"/></g>
-    <path d="${F_PATH}" fill="none" stroke="#5E4518" stroke-opacity=".55" stroke-width="3"/>
-    <path d="${PULSE}" stroke="url(#metalU)" stroke-width="48" fill="none" stroke-linecap="round" stroke-linejoin="miter"/>
-    <path d="M484 508 L550 508 L572 490" stroke="#FFF6DA" stroke-opacity=".5" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
-  <circle cx="796" cy="432" r="118" fill="url(#aiglow)"/>
-  ${spark(796, 432, 72, "url(#ai)")}${spark(796, 432, 29, "#FFFFFF")}
-  ${spark(866, 350, 25, "url(#ai)")}</g>`;
+    <path d="${F_PATH}" fill="${INK}"/>
+    <path d="${PULSE}" stroke="${INK}" stroke-width="48" fill="none" stroke-linecap="round" stroke-linejoin="miter"/></g>
+  ${spark(800, 516, 74, MINT)}${spark(872, 430, 26, MINT)}</g>`;
 const defs = `<defs>
   <radialGradient id="bg" cx="30%" cy="18%" r="95%"><stop offset="0" stop-color="#1D6A50"/><stop offset=".55" stop-color="#0F3B2C"/><stop offset="1" stop-color="#082419"/></radialGradient>
   <linearGradient id="ivory" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#DCE5DD"/></linearGradient>
@@ -33,10 +29,11 @@ const defs = `<defs>
   <linearGradient id="ai" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#B9FFE4"/><stop offset=".5" stop-color="#46E3A6"/><stop offset="1" stop-color="#19B67D"/></linearGradient>
   <radialGradient id="aiglow"><stop offset="0" stop-color="#5BF0B6" stop-opacity=".55"/><stop offset="1" stop-color="#5BF0B6" stop-opacity="0"/></radialGradient>
   <clipPath id="fclip"><path transform="translate(560 484) skewX(0) translate(-560 -484)" d="M380 772 L380 252 L688 252 C730 252 766 236 800 196 C786 290 742 352 680 352 L484 352 L484 772 Z"/></clipPath>
+  <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#D2EED1"/><stop offset=".45" stop-color="#E9F6E7"/><stop offset="1" stop-color="#FBFCF6"/></linearGradient>
   <radialGradient id="sheen" cx="50%" cy="0%" r="70%"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".16"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></radialGradient></defs>`;
 // full-bleed square (the phone rounds or masks it itself); "any" icons get rounded corners for browsers that show them as is
 const svg = ({ rounded, scale }) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">${defs}
-  <rect width="1024" height="1024" rx="${rounded ? 228 : 0}" fill="url(#bg)"/><rect width="1024" height="1024" rx="${rounded ? 228 : 0}" fill="url(#sheen)"/>${mark(scale)}</svg>`;
+  <rect width="1024" height="1024" rx="${rounded ? 228 : 0}" fill="url(#sky)"/>${mark(scale)}</svg>`;
 const jobs = [["icon-512.png", 512, { rounded: true, scale: 1 }], ["icon-192.png", 192, { rounded: true, scale: 1 }],
   ["maskable-512.png", 512, { rounded: false, scale: .84 }], ["maskable-192.png", 192, { rounded: false, scale: .84 }],
   ["apple-touch-icon.png", 180, { rounded: false, scale: .96 }], ["favicon-48.png", 48, { rounded: true, scale: 1.06 }], ["favicon-32.png", 32, { rounded: true, scale: 1.08 }]];
