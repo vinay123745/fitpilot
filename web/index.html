@@ -11,6 +11,33 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="FitPilot">
 <meta name="fitpilot-version" content="1.0.0">
+<meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<script>
+/* FitPilot is a phone app for now: on any screen wider than a phone, the page lays itself out exactly as on a phone, in a
+   phone-width column in the middle. Width checks in the CSS and the code see a 430 px phone; everything else is untouched. */
+(function () { try {
+  var PW = 430, d = Object.getOwnPropertyDescriptor(window, "innerWidth") || Object.getOwnPropertyDescriptor(Window.prototype, "innerWidth");
+  var realW = function () { return d && d.get ? d.get.call(window) : document.documentElement.clientWidth; };
+  if (realW() <= 560) return;                                   // phones (and small tablets) already get the phone layout
+  var root = document.documentElement; root.classList.add("pf");
+  Object.defineProperty(window, "innerWidth", { configurable: true, get: function () { return Math.min(PW, realW()); } });
+  // a width condition becomes always-true "(min-width: 0px)" or never-true "(max-width: 0px)", judged for a 430 px phone
+  var virt = function (q) { return String(q).replace(/\(\s*(min|max)-width\s*:\s*([\d.]+)px\s*\)/gi, function (_, k, v) {
+    var ok = k.toLowerCase() === "min" ? PW >= +v : PW <= +v; return ok ? "(min-width: 0px)" : "(max-width: 0px)"; }); };
+  var mm = window.matchMedia.bind(window); window.matchMedia = function (q) { return mm(virt(q)); };
+  var fix = function (rules) { for (var i = 0; rules && i < rules.length; i++) { var r = rules[i];
+    if (r.media && r.media.mediaText && /width/i.test(r.media.mediaText)) { var t = virt(r.media.mediaText); if (t !== r.media.mediaText) r.media.mediaText = t; }
+    if (r.cssRules) fix(r.cssRules); } };
+  var fixAll = function () { for (var i = 0; i < document.styleSheets.length; i++) { try { fix(document.styleSheets[i].cssRules); } catch (e) {} } };
+  window.__pfFix = fixAll; fixAll(); document.addEventListener("DOMContentLoaded", fixAll);
+  new MutationObserver(function (ms) { if (ms.some(function (m) { return [].some.call(m.addedNodes, function (n) { return n.tagName === "STYLE" || n.tagName === "LINK"; }); })) setTimeout(fixAll, 0); })
+    .observe(root, { childList: true, subtree: true });
+  // crossing between phone and wide sizes (a resized window) lays the page out again
+  var wasWide = true; window.addEventListener("resize", function () { var w = realW() > 560; if (w !== wasWide) location.reload(); });
+} catch (e) {} })();
+</script>
+
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
@@ -2374,6 +2401,16 @@ body.has-side .shell.pw.pw { max-width: 560px; }
    Its colour follows the time of day (skyTick). It is fixed to the screen, so scrolling doesn't move it. */
 #wxsky { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; -webkit-mask-image: linear-gradient(#000, #000 30%, transparent 80%); mask-image: linear-gradient(#000, #000 30%, transparent 80%); }
 #wxsky[hidden], #wxlights[hidden] { display: none; }
+/* ---- phone-only: on a wide screen the app sits in a phone-width column (see the script at the top of the page) ---- */
+html.pf { --pfx: max(0px, calc((100vw - 430px) / 2)); background: #DCE3DE; }
+html.pf body { max-width: 430px; margin: 0 auto; min-height: 100vh; position: relative; box-shadow: 0 0 0 1px rgba(15,59,44,.06), 0 30px 80px -20px rgba(15,59,44,.25); }
+html.pf :is(.composer, .sheet, .fullscreen, .dock, .adstrip, .receipt, .scrim, body.has-tabs .tabbar) { left: var(--pfx) !important; right: var(--pfx) !important; width: auto !important; }
+html.pf body::before, html.pf body::after { left: var(--pfx) !important; right: var(--pfx) !important; }
+html.pf :is(#wxsky, #wxlights) { left: var(--pfx) !important; right: auto !important; width: min(430px, 100vw) !important; }
+html.pf .drawer { left: var(--pfx) !important; }
+html.pf .nbmenu.nbsheet { left: calc(var(--pfx) + 8px) !important; right: calc(var(--pfx) + 8px) !important; }
+html.pf #rv-pill { left: 50% !important; right: auto !important; }
+
 .top > .wxtop { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
 .top:has(> .wxtop) > :not(.wxtop) { position: relative; z-index: 1; }
 html.wx-home #wxsky { -webkit-mask-image: linear-gradient(#000, #000 82%, transparent 100%); mask-image: linear-gradient(#000, #000 82%, transparent 100%); }   /* home: the snow falls the whole way down */

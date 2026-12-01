@@ -1,7 +1,7 @@
 // overlays and deep pages at six sizes: respui.js OUT [scenario,...]  (screenshots + overflow report)
 const { chromium } = require("playwright"); const path = require("path"), fs = require("fs"), ROOT = path.resolve(__dirname, "..");
 const [OUT, ONLY] = process.argv.slice(2); fs.mkdirSync(OUT, { recursive: true });
-const SIZES = [["s360", 360, 740], ["phone", 390, 844], ["tablet", 820, 1180], ["small", 1024, 700], ["laptop", 1366, 768], ["desktop", 1920, 1080]];
+const SIZES = (process.env.SIZES ? JSON.parse(process.env.SIZES) : [["s360", 360, 740], ["phone", 390, 844], ["tablet", 820, 1180], ["small", 1024, 700], ["laptop", 1366, 768], ["desktop", 1920, 1080]]);
 const SC = { today: [], menu: ["#menu"], paywall: [".gopro"], planday: ["PRO", '[data-snav="plan"]', '[data-pday-open="0"]'], ex3d: ["PRO", '[data-snav="plan"]', '[data-pday-open="0"]', '[data-pex="0"]', "WAIT"],
   session: ["PRO", '[data-snav="plan"]', '[data-start]', "WAIT"], coach: ["PRO", '[data-snav="plan"]', '[data-plantab="coach"]'], library: ["PRO", '[data-snav="plan"]', '[data-lib="full"]'], program: ["PRO", '[data-snav="plan"]', '[data-prog="couch-to-5k"]'] };
 (async () => { const b = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
