@@ -5,7 +5,7 @@ const { chromium } = require("playwright"); const fs = require("fs"), path = req
 // the mark: an AI fitness coach in one letter F. A polished-brass italic F whose top arm ends in a swept wing tip (the pilot),
 // whose middle arm is a heartbeat line (training, the body being read) and, where the beat ends, a glowing four-point spark (the AI coach)
 const F_PATH = "M380 772 L380 252 L688 252 C730 252 766 236 800 196 C786 290 742 352 680 352 L484 352 L484 772 Z";
-const PULSE = "M470 516 L556 516 L582 492 L614 540 L638 516 L716 516";
+const PULSE = "M470 516 L552 516 L576 496 L604 532 L628 512 C664 506 696 490 724 456";
 const spark = (cx, cy, r, fill) => `<path d="M${cx} ${cy - r} C${cx + r * .14} ${cy - r * .14} ${cx + r * .14} ${cy - r * .14} ${cx + r} ${cy} C${cx + r * .14} ${cy + r * .14} ${cx + r * .14} ${cy + r * .14} ${cx} ${cy + r} C${cx - r * .14} ${cy + r * .14} ${cx - r * .14} ${cy + r * .14} ${cx - r} ${cy} C${cx - r * .14} ${cy - r * .14} ${cx - r * .14} ${cy - r * .14} ${cx} ${cy - r} Z" fill="${fill}"/>`;
 const mark = (s) => `<g transform="translate(512 512) scale(${s * 1.04}) translate(-590 -490)">
   <g transform="translate(560 484) skewX(-9) translate(-560 -484)">
@@ -14,10 +14,10 @@ const mark = (s) => `<g transform="translate(512 512) scale(${s * 1.04}) transla
     <g clip-path="url(#fclip)"><path d="${F_PATH}" fill="none" stroke="url(#bevel)" stroke-width="26"/><path d="${F_PATH}" fill="url(#gloss)"/></g>
     <path d="${F_PATH}" fill="none" stroke="#5E4518" stroke-opacity=".55" stroke-width="3"/>
     <path d="${PULSE}" stroke="url(#metalU)" stroke-width="48" fill="none" stroke-linecap="round" stroke-linejoin="miter"/>
-    <path d="M484 508 L554 508 L576 490" stroke="#FFF6DA" stroke-opacity=".5" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
-  <circle cx="800" cy="516" r="120" fill="url(#aiglow)"/>
-  ${spark(800, 516, 74, "url(#ai)")}${spark(800, 516, 30, "#FFFFFF")}
-  ${spark(872, 430, 26, "url(#ai)")}</g>`;
+    <path d="M484 508 L550 508 L572 490" stroke="#FFF6DA" stroke-opacity=".5" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <circle cx="796" cy="432" r="118" fill="url(#aiglow)"/>
+  ${spark(796, 432, 72, "url(#ai)")}${spark(796, 432, 29, "#FFFFFF")}
+  ${spark(866, 350, 25, "url(#ai)")}</g>`;
 const defs = `<defs>
   <radialGradient id="bg" cx="30%" cy="18%" r="95%"><stop offset="0" stop-color="#1D6A50"/><stop offset=".55" stop-color="#0F3B2C"/><stop offset="1" stop-color="#082419"/></radialGradient>
   <linearGradient id="ivory" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#DCE5DD"/></linearGradient>
