@@ -1501,9 +1501,8 @@ body:has(#layer .fullscreen) #root .dock, body.in-session #root .dock { display:
 .pextabs button { color: rgba(255,255,255,.85); }
 .pextabs button[aria-selected="true"] { background: #fff; color: var(--brand-deep); }
 .pexmedia { width: 100%; max-width: 420px; min-height: 220px; display: grid; place-items: center; }
-.pexmedia.pexmedia3d { max-width: 760px; display: block; }
+.pexmedia.pexmedia3d { max-width: 440px; display: block; }   /* the 3D model is the same size on every screen, as on a phone */
 .pex3d { position: relative; width: 100%; height: min(62vh, 440px); border-radius: 22px; overflow: hidden; background: #fff; box-shadow: 0 10px 30px -14px rgba(0,0,0,.45); }
-@media (min-width: 900px) { .pex3d { height: min(70vh, 560px); } }
 .pex3d-stage { position: absolute; inset: 0; display: grid; place-items: center; color: #5b6560; }
 .pex3d-stage canvas { position: absolute; inset: 0; }
 .pex3d-reset { position: absolute; top: 10px; right: 10px; width: 38px; height: 38px; border-radius: 19px; border: 1px solid #e3e7e5; background: rgba(255,255,255,.92); color: #1f2a24; display: grid; place-items: center; cursor: pointer; z-index: 1; }
@@ -1688,16 +1687,7 @@ details.form[open] > summary { margin-bottom: 4px; }
 .pexpro .ppbar button[aria-selected="true"] { color: #10201a; background: #fff; }
 .pexpro .ppf { margin: 0; position: absolute; inset: 0; }
 .pexpro .ppcap { display: none; }
-/* computers: Start and Finish side by side, bigger, each with its caption; no switch needed */
-@media (min-width: 900px) {
-  .pexmedia:has(.pexpro) { max-width: 980px; }
-  .pexpro:not(.sm) { max-width: 980px; }
-  .pexpro:not(.sm) .ppstage { aspect-ratio: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 3px; background: #2a2b2d; cursor: default; }
-  .pexpro:not(.sm) .ppf { position: relative; inset: auto; aspect-ratio: 1 / 1; }
-  .pexpro:not(.sm) img, .pexpro:not(.sm)[data-k] .pp0, .pexpro:not(.sm)[data-k] .pp1 { opacity: 1; }
-  .pexpro:not(.sm) .ppcap { display: block; position: absolute; left: 14px; top: 14px; padding: 6px 12px; border-radius: 99px; font: 700 13px/1 system-ui, sans-serif; color: #10201a; background: rgba(255,255,255,.92); }
-  .pexpro:not(.sm) .ppbar { display: none; }
-  .pexpro:not(.sm) .prkg { right: 14px; top: 14px; }
+/* computers show the pictures exactly as phones do: one picture at a time, with the Start / Finish switch (tap the picture to flip) */
 }
 .pexpro.sm { max-width: 360px; margin: 0 auto 10px; border-radius: 16px; }
 .pexsvg { width: 100%; max-width: 360px; margin: 0 auto; background: var(--raised); border-radius: 22px; padding: 12px; }
@@ -6046,7 +6036,7 @@ function bindExPro(root, onFail) {
       im.onerror = () => { k += 1; if (k < ss.length) im.src = ss[k]; else if (!failed) { failed = true; onFail && onFail(box); } }; });
     const show = (k) => { box.dataset.k = k; box.querySelectorAll("[data-ppk]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.ppk === String(k)))); };
     box.querySelectorAll("[data-ppk]").forEach(b => b.onclick = (e) => { e.stopPropagation(); show(b.dataset.ppk); buzz(4); });
-    box.querySelector(".ppstage").onclick = () => { if (box.classList.contains("sm") || !matchMedia("(min-width: 900px)").matches) show(box.dataset.k === "0" ? 1 : 0); };
+    box.querySelector(".ppstage").onclick = () => show(box.dataset.k === "0" ? 1 : 0);
   });
 }
 function moveFor(name) {
@@ -6966,7 +6956,7 @@ function fp3dBody(THREE, B, k = 0.02, look = {}) {
           musc = mix(musc, vec3(0.9, 0.79, 0.72), vAn.z * 0.75);                                // tendons
           musc *= 1.0 + 0.16 * cutHeight(vRest, vCut) + 0.2 * max(min(chestH, 0.0), -1.5);       // keep the grooves' shading
           musc *= 1.0 + 0.5 * vGlow;                                                               // helpers: a little brighter, red stays red
-          musc = mix(musc, vec3(0.22, 1.0, 0.33), smoothstep(0.3, 0.85, vGlow) * 0.85);           // the main worked muscles glow green
+          musc = mix(musc, vec3(0.3, 0.92, 0.38), smoothstep(0.3, 0.85, vGlow) * 0.62);           // the main worked muscles glow green
           diffuseColor.rgb = mix(diffuseColor.rgb, musc, an);
         }
         // the workout on the skin (the anatomy view shows muscle instead): veins with the pump, a flush, beads of sweat that run down
@@ -6983,7 +6973,7 @@ function fp3dBody(THREE, B, k = 0.02, look = {}) {
         diffuseColor.rgb *= 1.0 - 0.06 * wetAt;`)
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
         normal = cutPerturb(-vViewPosition, normal, vec2(dFdx(cutH), dFdy(cutH)) * 2.4, faceDirection);`)
-      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\nfloat fres = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 2.2);\ntotalEmissiveRadiance += vec3(0.04, 0.6, 0.15) * vGlow * uGlow * (0.2 + 0.85 * fres);\n// light through skin: real skin is a little translucent, so its shadows and thin edges glow warm red, never grey\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(0.11, 0.035, 0.02) * (0.5 + 0.9 * fres) * vAO;")
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\nfloat fres = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 2.2);\ntotalEmissiveRadiance += vec3(0.03, 0.4, 0.11) * vGlow * uGlow * (0.12 + 0.7 * fres);\n// light through skin: real skin is a little translucent, so its shadows and thin edges glow warm red, never grey\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(0.11, 0.035, 0.02) * (0.5 + 0.9 * fres) * vAO;")
       // the baked crease shading: the room's soft light (and its reflections) barely reaches into a crease, the lamps a little less
       .replace("#include <aomap_fragment>", "#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= vAO; reflectedLight.indirectSpecular *= vAO * vAO;\nreflectedLight.directDiffuse *= mix(1.0, vAO, 0.4); reflectedLight.directSpecular *= mix(1.0, vAO, 0.7);")
       .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.24, wetAt); roughnessFactor = mix(roughnessFactor, 0.14, drop * 0.7);\nroughnessFactor = mix(roughnessFactor, 0.36, vAn.x * uAnat);")   // bare muscle is wet
@@ -7107,7 +7097,7 @@ function fp3dBody(THREE, B, k = 0.02, look = {}) {
       const skin = mk(18); if (skin > 0) tmp.lerp(SKIN, skin * 0.6);
       if (headW[v] > 0.4) { const hs = Math.max(hairAt(px, py, pz) * 0.88, browAt(px, py, pz)); if (hs > 0) tmp.lerp(HAIR, hs); }   // scalp under the hair, and the eyebrows
       const under = 1 - Math.min(1, inShorts * 1.2);   // skin under the shorts stays shorts-coloured, so a deep squat shows no green poking through
-      if (h > 0) tmp.lerp(LIME, h * 0.16 * (1 - skin) * under); if (g > 0) tmp.lerp(GREEN, g * 0.38 * (1 - skin) * under);   // the worked muscles: a green tint over real skin, the glow does the rest (through the shorts too)
+      if (h > 0) tmp.lerp(LIME, h * 0.16 * (1 - skin) * under); if (g > 0) tmp.lerp(GREEN, g * 0.22 * (1 - skin) * under);   // the worked muscles: a green tint over real skin, the glow does the rest (through the shorts too)
       shortsColour(v, sc2); if (g > 0 || h > 0) sc2.lerp(LIME, h * 0.06).lerp(GREEN, g * 0.16); scol[v * 3] = sc2.r; scol[v * 3 + 1] = sc2.g; scol[v * 3 + 2] = sc2.b;
       col[v * 3] = tmp.r; col[v * 3 + 1] = tmp.g; col[v * 3 + 2] = tmp.b; glow[v] = Math.max(g, h * 0.25) * (1 - skin) * under; mus[v] = g * (1 - skin) * under;   // fibres only where it glows
     }
@@ -7291,19 +7281,31 @@ function fp3dContact(THREE, renderer, scene, at, { size = 3.2, height = 1.3, res
     dispose() { rt.dispose(); rtB.dispose(); plane.geometry.dispose(); plane.material.dispose(); depth.dispose(); blurMat.dispose(); quad.geometry.dispose(); group.removeFromParent(); } };
 }
 // a pale studio floor that fades into the white background at the horizon, so the athlete stands somewhere instead of floating
+// a photo-studio backdrop: a soft light-grey paper sweep, a touch brighter behind the athlete and a little darker at the edges,
+// so the figure stands out and the floor melts into the background with no horizon line
+function fp3dBackdrop(THREE) {
+  const c = document.createElement("canvas"); c.width = c.height = 512; const g = c.getContext("2d");
+  const lin = g.createLinearGradient(0, 0, 0, 512); lin.addColorStop(0, "#e6e9ed"); lin.addColorStop(.45, "#f1f2f3"); lin.addColorStop(.62, "#eeeeec"); lin.addColorStop(1, "#dedcd8");
+  g.fillStyle = lin; g.fillRect(0, 0, 512, 512);
+  const glow = g.createRadialGradient(256, 230, 10, 256, 230, 300); glow.addColorStop(0, "rgba(255,255,255,.75)"); glow.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = glow; g.fillRect(0, 0, 512, 512);
+  const vig = g.createRadialGradient(256, 256, 180, 256, 256, 380); vig.addColorStop(0, "rgba(60,66,74,0)"); vig.addColorStop(1, "rgba(60,66,74,.16)"); g.fillStyle = vig; g.fillRect(0, 0, 512, 512);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
 function fp3dFloor(THREE, at, o = {}) {
   // a gym floor under the athlete: light grey rubber flooring flecked with darker and paler granules, lit like the rest of the
   // scene, fading out into the white studio towards the edge so it never ends in a hard line
   const T = 512, c = document.createElement("canvas"); c.width = c.height = T; const g = c.getContext("2d"); let sd = 11; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
-  g.fillStyle = "#bdbab4"; g.fillRect(0, 0, T, T);
+  g.fillStyle = "#b3b1ad"; g.fillRect(0, 0, T, T);
   for (let i = 0; i < 9000; i++) { const v = rnd(), x = rnd() * T, y = rnd() * T, r = 0.6 + rnd() * 1.6;
     g.fillStyle = v < 0.45 ? `rgba(80,78,74,${0.18 + rnd() * 0.25})` : v < 0.8 ? `rgba(235,233,228,${0.3 + rnd() * 0.4})` : `rgba(150,146,140,0.5)`;
     g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); }
+  g.strokeStyle = "rgba(70,68,64,.28)"; g.lineWidth = 2; g.strokeRect(1, 1, T - 2, T - 2);   // the seam between rubber tiles (one tile per repeat)
+  g.strokeStyle = "rgba(255,255,255,.18)"; g.lineWidth = 1; g.strokeRect(3, 3, T - 6, T - 6);
   const map = new THREE.CanvasTexture(c); map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(5, 5); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
   const a = document.createElement("canvas"); a.width = a.height = 256; const ga = a.getContext("2d"), gr = ga.createRadialGradient(128, 128, 0, 128, 128, 128);
   gr.addColorStop(0, "#fff"); gr.addColorStop(o.thumb ? 0.45 : 0.32, "#fff"); gr.addColorStop(1, "#000"); ga.fillStyle = gr; ga.fillRect(0, 0, 256, 256);
   const alpha = new THREE.CanvasTexture(a), R = o.thumb ? 1.6 : 3.4;
-  const mesh = new THREE.Mesh(new THREE.CircleGeometry(R, 96), new THREE.MeshStandardMaterial({ map, alphaMap: alpha, transparent: true, depthWrite: false, roughness: 0.92, metalness: 0, envMapIntensity: 0.6 }));
+  const mesh = new THREE.Mesh(new THREE.CircleGeometry(R, 96), new THREE.MeshStandardMaterial({ map, alphaMap: alpha, transparent: true, depthWrite: false, roughness: 0.82, metalness: 0, envMapIntensity: 0.75 }));
   mesh.rotation.x = -Math.PI / 2; mesh.position.set(at.x, 0.0005, at.z); mesh.renderOrder = 0;
   return { mesh, dispose() { mesh.geometry.dispose(); mesh.material.dispose(); map.dispose(); alpha.dispose(); } };
 }
@@ -7319,7 +7321,7 @@ function fp3dLateralRaise(THREE, OrbitControls, el, opts = {}) {
   renderer.domElement.setAttribute("aria-label", "3D model of a cable lateral raise. Drag to turn it, scroll or pinch to zoom.");
   renderer.domElement.setAttribute("role", "img");
   el.appendChild(renderer.domElement);
-  const scene = new THREE.Scene(); scene.background = new THREE.Color(0xffffff);
+  const scene = new THREE.Scene(); scene.background = fp3dBackdrop(THREE);
   const studio = fp3dStudio(THREE, renderer, scene, 0.32);
   const camera = new THREE.PerspectiveCamera(34, W() / H(), 0.05, 50);
   const HOME = [new V3(1.35, 1.38, 3.05), new V3(0.02, 1.0, 0)];             // close three-quarter view: the figure fills most of the height
@@ -7631,8 +7633,11 @@ function fp3dHeld(THREE, type, kg, o = {}) {
   const grip = new THREE.MeshStandardMaterial({ color: 0xbfc4c9, metalness: 0.9, roughness: 0.42, bumpMap: knurl, bumpScale: 0.6 });
   const rubber = new THREE.MeshStandardMaterial({ color: 0x1d1f22, roughness: 0.78, metalness: 0.0 });
   const iron = new THREE.MeshStandardMaterial({ color: 0x232527, roughness: 0.55, metalness: 0.55 });
-  const accent = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.6 });                 // a thin green band on each plate
-  const mats = [knurl, chrome, grip, rubber, iron, accent];
+  const accent = new THREE.MeshStandardMaterial({ color: 0x3a3d41, roughness: 0.5, metalness: 0.2 });   // a faint moulded ring on each plate
+  const mark = tex(256, 256, (g, w) => { g.clearRect(0, 0, w, w); g.fillStyle = "rgba(236,236,232,.92)"; g.font = "700 30px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+    for (const [a, txt] of [[-Math.PI / 2, "20 KG"], [Math.PI / 2, "20 KG"]]) { g.save(); g.translate(w / 2, w / 2); g.rotate(a + Math.PI / 2); g.fillText(txt, 0, -w * .36); g.restore(); } });   // the weight, moulded in white
+  const markMat = new THREE.MeshStandardMaterial({ map: mark, transparent: true, roughness: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+  const mats = [knurl, chrome, grip, rubber, iron, accent, mark, markMat];
   const add = (geo, mat, parent = grp) => { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; parent.add(m); parts.push(geo); return m; };
   // everything is built along +Y (the bar's axis) and then turned into place
   const cylY = (r1, r2, len, mat, y, seg = 32, parent) => { const m = add(new THREE.CylinderGeometry(r1, r2, len, seg), mat, parent); m.position.y = y; return m; };
@@ -7641,7 +7646,8 @@ function fp3dHeld(THREE, type, kg, o = {}) {
   const plate = (R, T, y, parent) => { const g = new THREE.Group(); g.position.y = y; (parent || grp).add(g);
     lathe([[0.026, -T / 2], [R * 0.32, -T / 2], [R * 0.34, -T * 0.38], [R * 0.9, -T * 0.38], [R * 0.93, -T / 2], [R, -T / 2], [R, T / 2], [R * 0.93, T / 2], [R * 0.9, T * 0.38], [R * 0.34, T * 0.38], [R * 0.32, T / 2], [0.026, T / 2]], rubber, 64, g);
     lathe([[0.026, -T * 0.52], [0.05, -T * 0.52], [0.05, T * 0.52], [0.026, T * 0.52]], chrome, 32, g);
-    for (const sg of [-1, 1]) { const ring = add(new THREE.TorusGeometry(R * 0.62, 0.0035, 6, 64), accent, g); ring.rotation.x = Math.PI / 2; ring.position.y = sg * T * 0.39; }
+    for (const sg of [-1, 1]) { const ring = add(new THREE.TorusGeometry(R * 0.62, 0.0025, 6, 64), accent, g); ring.rotation.x = Math.PI / 2; ring.position.y = sg * T * 0.39;
+      if (R > 0.15) { const d = add(new THREE.CircleGeometry(R * 0.9, 48), markMat, g); d.castShadow = false; d.rotation.x = sg * -Math.PI / 2; d.position.y = sg * (T * 0.38 + 0.0012); } }
     return g; };
   let place = () => {}, length = 0;
   const orient = (axis) => new THREE.Quaternion().setFromUnitVectors(new V3(0, 1, 0), axis);
@@ -7718,7 +7724,7 @@ function fp3dExercise(THREE, OrbitControls, el, opts) {
   renderer.domElement.style.cssText = "display:block;width:100%;height:100%;touch-action:none;outline:none";
   renderer.domElement.setAttribute("role", "img"); renderer.domElement.setAttribute("aria-label", opts.aria || "3D model of the exercise. Drag to turn it, scroll or pinch to zoom.");
   el.appendChild(renderer.domElement);
-  const scene = new THREE.Scene(); scene.background = opts.thumb ? null : new THREE.Color(0xffffff);   // a snapshot is see-through
+  const scene = new THREE.Scene(); scene.background = opts.thumb ? null : fp3dBackdrop(THREE);   // a snapshot is see-through
   const studio = fp3dStudio(THREE, renderer, scene, 0.35);
 
   // the main muscles glow fully, the helpers half
