@@ -2745,15 +2745,18 @@ const WXFX = (() => {
   // snowflake crystals: six arms with side branches, drawn once into small pictures and reused (white with a soft blue-grey edge,
   // so they show on the light sky and on white cards); three designs so the snowfall doesn't look stamped
   function flakeSprites() { const out = [];
-    for (let v = 0; v < 3; v++) { const S = 64, c = document.createElement("canvas"); c.width = c.height = S; const x = c.getContext("2d"), m = S / 2, L = S * .44;
+    for (let v = 0; v < 3; v++) { const S = 40, c = document.createElement("canvas"); c.width = c.height = S; const x = c.getContext("2d"), m = S / 2, L = S * .44;
       const arms = (w, col) => { x.strokeStyle = col; x.lineWidth = w; x.lineCap = "round"; x.beginPath();
         for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3, ca = Math.cos(a), sa = Math.sin(a), pt = (r, d) => [m + ca * r - sa * d, m + sa * r + ca * d];
           let [x1, y1] = pt(0, 0), [x2, y2] = pt(L, 0); x.moveTo(x1, y1); x.lineTo(x2, y2);
           const br = v === 0 ? [[.45, .32], [.7, .22]] : v === 1 ? [[.35, .26], [.6, .3], [.82, .16]] : [[.55, .4]];
           br.forEach(([u, bl]) => { const [bx, by] = pt(L * u, 0); for (const sg of [1, -1]) { const [ex, ey] = pt(L * (u + bl * .7), sg * L * bl * .7); x.moveTo(bx, by); x.lineTo(ex, ey); } }); }
         x.stroke(); };
-      arms(5.2, "rgba(88,116,146,.42)"); arms(2.4, "#FFFFFF");
-      x.fillStyle = "#FFFFFF"; x.beginPath(); x.arc(m, m, v === 2 ? 4.5 : 3, 0, 6.29); x.fill(); out.push(c); }
+      arms(3.6, "rgba(92,116,142,.38)"); arms(1.6, "#FFFFFF");
+      x.fillStyle = "#FFFFFF"; x.beginPath(); x.arc(m, m, v === 2 ? 2.6 : 1.8, 0, 6.29); x.fill(); out.push(c); }
+    { const S = 24, c = document.createElement("canvas"); c.width = c.height = S; const x = c.getContext("2d"), gr = x.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);   // a soft, slightly blurred speck
+      gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(.45, "rgba(255,255,255,.85)"); gr.addColorStop(.75, "rgba(130,150,172,.32)"); gr.addColorStop(1, "rgba(130,150,172,0)");
+      x.fillStyle = gr; x.fillRect(0, 0, S, S); out.push(c); }
     return out; }
   // season sets the extras: falling leaves in autumn, blossom petals in spring, a few stray flakes on a freezing winter day.
   // Rain and snow get depth (near drops are bigger, faster and brighter), and rain splashes where it lands.
@@ -2762,10 +2765,10 @@ const WXFX = (() => {
     drops = []; flakes = []; stars = []; clouds = []; leaves = []; splashes = []; bulbs = []; swags = []; sparks = []; xmas = christmas;
     if (wet && !home) { const n = Math.min(420, Math.round(area * ({ drizzle: 16, rain: 26, showers: 32, storm: 40 })[kind]));
       for (let i = 0; i < n; i++) { const z = R(.45, 1); drops.push({ x: R(0, W * 1.15), y: R(-H, H), z, l: (kind === "drizzle" ? R(6, 10) : R(14, 24)) * z, v: (kind === "drizzle" ? R(260, 340) : R(560, 760)) * (.6 + .4 * z), a: R(.22, .4) + .25 * z, end: R(.38, .95) * H }); } }
-    let nSnow = kind === "snow" ? 32 : christmas && !wet && kind !== "fog" ? 7 : season === "winter" && cold && !wet && kind !== "fog" ? 4 : 0;   // December always gets a gentle snowfall
-    if (home) nSnow = 8;   // the home page always has a light snowfall of real snowflakes
-    for (let i = 0, n = Math.min(home ? 45 : 380, Math.max(home ? 14 : 0, Math.round(area * nSnow))); i < n; i++) { const z = R(.35, 1), cr = z > .58;   // near flakes are crystals, far ones soft specks
-      flakes.push({ x0: R(0, W), y: R(-H, H), z, r: cr ? 6 + z * 10 : 1 + z * 2.4, v: 12 + z * 40, s: R(0, 6.3), sw: R(8, 30) * z, a: cr ? .55 + z * .4 : .4 + z * .5, cr, img: i % 3, rot: R(0, 6.3), vr: R(-.6, .6) }); }
+    let nSnow = kind === "snow" ? 32 : christmas && !wet && kind !== "fog" ? 4 : season === "winter" && cold && !wet && kind !== "fog" ? 4 : 0;   // December always gets a gentle snowfall
+    if (home) nSnow = 3;   // the home page always has a very light snowfall
+    for (let i = 0, n = Math.min(home ? 20 : 380, Math.max(home ? 11 : 0, Math.round(area * nSnow))); i < n; i++) { const z = R(.3, 1), cr = z > .62;   // near flakes are crystals, far ones soft specks
+      flakes.push({ x0: R(0, W), y: R(-.1 * H, H), z, r: cr ? 4 + z * 5 : 1.3 + z * 2.2, v: 9 + z * 22, s: R(0, 6.3), sw: R(10, 26) * z, a: cr ? .6 + z * .35 : .45 + z * .45, cr, img: i % 3, rot: R(0, 6.3), vr: R(-.35, .35), fl: R(.6, 1.4) }); }
     if (phase === "night" && open) for (let i = 0, n = Math.round(area * 20); i < n; i++) stars.push({ x: R(0, W), y: R(0, H * .5), r: R(.4, 1.3), tw: R(0, 6.3), sp: R(.6, 1.6) });
     const nCloud = ({ clear: lit ? 2 : 0, cloudy: 6, overcast: 9, fog: 4, drizzle: 8, rain: 8, showers: 8, storm: 10, snow: 7 })[kind] || 0;
     for (let i = 0; i < nCloud; i++) { const far = i % 2 === 0; clouds.push({ x: R(-.3, 1) * W, y: (far ? R(-.04, .16) : R(.04, .32)) * H, s: (far ? R(.55, .9) : R(.9, 1.45)) * Math.min(W, 600) * .7,
@@ -2840,8 +2843,8 @@ const WXFX = (() => {
     flakes.forEach(f => { f.y += f.v * dt; f.x0 -= 6 * f.z * dt; f.rot += f.vr * dt; if (f.y > H + f.r) { f.y = -f.r - 5; f.x0 = R(0, W + 40); }
       const x = f.x0 + Math.sin(t * (.5 + f.z * .5) + f.s) * f.sw;
       for (const [fx, ox, oy] of ctxs) { const px = x - ox, py = f.y - oy; if (fx !== g && (py < -f.r || py > top.height + f.r)) continue; fx.globalAlpha = f.a;
-        if (f.cr) { const d = f.r * 2; fx.save(); fx.translate(px, py); fx.rotate(f.rot); fx.drawImage(flakeImg[f.img], -f.r, -f.r, d, d); fx.restore(); }
-        else { fx.beginPath(); fx.arc(px, py, f.r, 0, 6.29); fx.fill(); fx.stroke(); } } });   // a grey edge, or white specks vanish on white cards
+        if (f.cr) { const d = f.r * 2; fx.save(); fx.translate(px, py); fx.rotate(f.rot); fx.scale(1, .72 + .28 * Math.abs(Math.cos(t * f.fl + f.s))); fx.drawImage(flakeImg[f.img], -f.r, -f.r, d, d); fx.restore(); }   // a crystal tilts as it flutters down
+        else { const d = f.r * 2.6; fx.drawImage(flakeImg[3], px - d / 2, py - d / 2, d, d); } } });   // a soft speck with a faint grey rim, so it shows on white cards too
     for (const [fx] of ctxs) fx.globalAlpha = 1; }
   function stop() { cancelAnimationFrame(raf); raf = 0; }
   function update() {
