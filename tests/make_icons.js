@@ -2,13 +2,12 @@
 const { chromium } = require("playwright"); const fs = require("fs"), path = require("path"); const OUT = path.resolve(__dirname, "../web/icons");
 // the app's mark (ivory ring = a plate and a gauge, brass pilot's wings) on deep forest green, drawn for a home screen:
 // soft top light, brass with a little metal shading, a faint gauge scale inside the ring
-// the mark, kept super simple and flat: a dumbbell in ivory with three straight brass feathers on each side, on plain forest green
-const wing = (sd) => [[-70, 190], [-18, 160], [34, 122]].map(([dy, len], k) => { const y = 512 + dy * .62 - 6, x0 = 512 + sd * 232, x1 = x0 + sd * len, lift = (2 - k) * 18;
-  return `<path d="M${x0} ${y} L${x1} ${y - lift}" stroke="#C9A86A" stroke-width="40" stroke-linecap="round"/>`; }).join("");
-const bell = () => `<rect x="330" y="492" width="364" height="40" rx="20" fill="#F2F5F0"/>
-  ${[-1, 1].map(sx => { const cx = 512 + sx * 128, ox = 512 + sx * 194;
-    return `<rect x="${cx - 38}" y="362" width="76" height="300" rx="30" fill="#F2F5F0"/><rect x="${ox - 28}" y="412" width="56" height="200" rx="24" fill="#F2F5F0"/>`; }).join("")}`;
-const mark = (s) => `<g transform="translate(512 512) scale(${s}) translate(-512 -512)">${[-1, 1].map(wing).join("")}${bell()}</g>`;
+// the mark: a bold letter F, flat and simple. Two brass arms sweep slightly up like wings from an ivory upright (drawn last, so it
+// stays one clean stroke)
+const mark = (s) => `<g transform="translate(512 512) scale(${s * 1.18}) translate(-560 -495)" stroke-linecap="round" fill="none">
+    <path d="M430 316 L714 282" stroke="#C9A86A" stroke-width="108"/>
+    <path d="M430 520 L636 496" stroke="#C9A86A" stroke-width="108"/>
+    <path d="M422 300 L422 708" stroke="#F2F5F0" stroke-width="108"/></g>`;
 const defs = `<defs>
   <radialGradient id="bg" cx="30%" cy="18%" r="95%"><stop offset="0" stop-color="#1D6A50"/><stop offset=".55" stop-color="#0F3B2C"/><stop offset="1" stop-color="#082419"/></radialGradient>
   <linearGradient id="ivory" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#DCE5DD"/></linearGradient>

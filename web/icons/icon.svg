@@ -7,5 +7,7 @@
   <linearGradient id="steel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F4F6F4"/><stop offset=".5" stop-color="#C9D2CC"/><stop offset="1" stop-color="#9EAAA3"/></linearGradient>
   <filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="14"/></filter>
   <radialGradient id="sheen" cx="50%" cy="0%" r="70%"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".16"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></radialGradient></defs>
-  <rect width="1024" height="1024" rx="228" fill="#0F3B2C"/><g transform="translate(512 512) scale(1) translate(-512 -512)"><path d="M280 462.6 L90 426.6" stroke="#C9A86A" stroke-width="40" stroke-linecap="round"/><path d="M280 494.84 L120 476.84" stroke="#C9A86A" stroke-width="40" stroke-linecap="round"/><path d="M280 527.08 L158 527.08" stroke="#C9A86A" stroke-width="40" stroke-linecap="round"/><path d="M744 462.6 L934 426.6" stroke="#C9A86A" stroke-width="40" stroke-linecap="round"/><path d="M744 494.84 L904 476.84" stroke="#C9A86A" stroke-width="40" stroke-linecap="round"/><path d="M744 527.08 L866 527.08" stroke="#C9A86A" stroke-width="40" stroke-linecap="round"/><rect x="330" y="492" width="364" height="40" rx="20" fill="#F2F5F0"/>
-  <rect x="346" y="362" width="76" height="300" rx="30" fill="#F2F5F0"/><rect x="290" y="412" width="56" height="200" rx="24" fill="#F2F5F0"/><rect x="602" y="362" width="76" height="300" rx="30" fill="#F2F5F0"/><rect x="678" y="412" width="56" height="200" rx="24" fill="#F2F5F0"/></g></svg>
+  <rect width="1024" height="1024" rx="228" fill="#0F3B2C"/><g transform="translate(512 512) scale(1.18) translate(-560 -495)" stroke-linecap="round" fill="none">
+    <path d="M430 316 L714 282" stroke="#C9A86A" stroke-width="108"/>
+    <path d="M430 520 L636 496" stroke="#C9A86A" stroke-width="108"/>
+    <path d="M422 300 L422 708" stroke="#F2F5F0" stroke-width="108"/></g></svg>
