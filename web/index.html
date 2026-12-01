@@ -2662,6 +2662,14 @@ a.sh-t { color: inherit; text-decoration: none; }
 }
 /* Hindi letters join into one shape and Chinese characters are evenly spaced already: extra letter spacing pulls them apart */
 :root:lang(hi) *, :root:lang(zh) * { letter-spacing: 0 !important; }
+.protag { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: rgba(8,128,95,.12); color: #08805F; flex: none; }
+.protag svg { width: 12px; height: 12px; }
+.hubtile .protag { position: absolute; top: 10px; right: 10px; }
+.prolock { align-items: flex-start; gap: 10px; padding: 20px; }
+.prolock-h { margin: 4px 0 0; font-size: 20px; line-height: 1.25; }
+.prolock-list { list-style: none; margin: 4px 0 8px; padding: 0; display: grid; gap: 8px; }
+.prolock-list li { display: flex; gap: 8px; align-items: center; font-size: 15px; }
+.prolock-list svg { width: 18px; height: 18px; color: #08805F; flex: none; }
 </style>
 
 </head>
@@ -2974,9 +2982,9 @@ const ERR = {
   images_unavailable: "Photo reading isn't available here. Write what's in the photo and send it.",
   prompt_too_large: "That's too much text at once. Shorten it and try again.",
   too_large: "That's too much to send at once.",
-  daily_limit: "The online AI is busy right now. Please try that again in a moment.",
+  daily_limit: "You've reached today's AI limit. It resets tomorrow.",
   trial_limit: "Too many new free trials from your network today. Try again tomorrow.",
-  free_limit: "The online AI is busy right now. Please try that again in a moment.",
+  free_limit: "You've used today's free AI prompts. They come back at midnight.",
   pro_limit: "You've used today's AI chats. They start again tomorrow.",
   coach_offline: "You're offline. The coach answers when you're connected to the internet, so connect and ask again.",
 };
@@ -2984,6 +2992,7 @@ const errText = (e) => ERR[e && e.code] || "Something went wrong reaching the AI
 const use = async (n) => { try { return window.claude ? await window.claude.use(n) : null; } catch { return null; } };
 
 const ICONS = {
+  lock: '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 018 0v2.5"/>',
   home: '<path d="M4 11l8-6.5 8 6.5V19a1.5 1.5 0 01-1.5 1.5H15v-5.5h-6v5.5H5.5A1.5 1.5 0 014 19z"/>',
   barcode: '<path d="M4 6v12M7 6v12M10 6v12M13 6v12M15.5 6v12M18 6v12M20 6v12" stroke-width="1.6"/>',
   trophy: '<path d="M8 4h8v5a4 4 0 01-8 0zM8 6H5a3 3 0 003 4M16 6h3a3 3 0 01-3 4M12 13v4M8.5 20h7M10 17h4"/>',
@@ -4353,7 +4362,7 @@ function menuHtml(attr, cur) {
       <span class="mestreak" title="Day streak">${ic("bolt")}${st.cur}</span></div>
     <div class="navgroup navflat">
       <button class="navitem" data-g="today" ${attr}="journal" ${cur === "journal" ? 'aria-current="page"' : ""}><span class="navic">${ic("home")}</span><span class="grow">Today</span></button>
-      ${NAV_GROUPS.flatMap(([gid, , , , items]) => items.map(([id, icon, label]) => `<button class="navitem" data-g="${gid}" ${attr}="${id}" ${(cur === "coach" ? "plan" : cur) === id ? 'aria-current="page"' : ""}><span class="navic">${ic(icon)}</span><span class="grow">${esc(label)}</span></button>`)).join("")}
+      ${NAV_GROUPS.flatMap(([gid, , , , items]) => items.map(([id, icon, label]) => `<button class="navitem" data-g="${gid}" ${attr}="${id}" ${(cur === "coach" ? "plan" : cur) === id ? 'aria-current="page"' : ""}><span class="navic">${ic(icon)}</span><span class="grow">${esc(label)}</span>${lockTag(id)}</button>`)).join("")}
     </div>
     <div class="grow" style="min-height:18px"></div>
     <div class="menufoot"><button class="navitem" data-g="settings" ${attr}="settings" ${cur === "settings" ? 'aria-current="page"' : ""}><span class="navic">${ic("gear")}</span><span class="grow">Settings</span></button>
@@ -4401,7 +4410,7 @@ function renderHub(gid) {
   const g = NAV_GROUPS.find(x => x[0] === gid) || NAV_GROUPS[0];
   $("#root").innerHTML = `<div class="shell fade hub">${hdr(g[1])}<div class="pad screen">
     <p class="caption">${esc(g[3])}</p>
-    <div class="hubgrid">${g[4].map(([id, icon, label, sub]) => `<button class="hubtile" data-hubgo="${id}"><span class="hubic">${ic(icon)}</span><span class="strong">${esc(label)}</span><span class="caption">${esc(sub)}</span>${ic("chevron", "hubchev")}</button>`).join("")}</div>
+    <div class="hubgrid">${g[4].map(([id, icon, label, sub]) => `<button class="hubtile" data-hubgo="${id}"><span class="hubic">${ic(icon)}</span><span class="strong">${esc(label)}</span><span class="caption">${esc(sub)}</span>${lockTag(id) || ic("chevron", "hubchev")}</button>`).join("")}</div>
   </div></div>`;
   $("#back").onclick = () => { navParent = null; screen = null; render(); };
   $$("[data-hubgo]").forEach(b => b.onclick = () => go(b.dataset.hubgo, gid));
@@ -4565,7 +4574,7 @@ function renderLayer() {
     const a = access(), member = a.mode === "pro" || a.mode === "trial";
     const lim = ui.sheet === "freelimit", N = member ? proMax() : freeMax(), buy = canBuy() && !member;
     const head = lim ? (member ? `You've used today's ${N} AI chats` : `You've used today's ${N} free AI prompt${N === 1 ? "" : "s"}`) : (a.days || 7) === 7 ? "Your free week is over" : "Your free trial is over";
-    const text = lim ? esc(ui.freeMsg || "They come back at midnight.") : `You're on the free version now: unlimited AI chats, with ads. Logging food, workouts, weigh-ins and progress stay unlimited too.`;
+    const text = lim ? esc(ui.freeMsg || "They come back at midnight.") : `You're on the free version now: ${N} AI prompt${N === 1 ? "" : "s"} a day, with ads. Logging food yourself, trackers and weigh-ins stay free. Workouts, the AI coach, the notebook and the nutrition guide need Pro.`;
     const id = lim ? "fl" : "fi";
     L.innerHTML = `<div class="scrim" id="scrim"></div><div class="sheet trialsheet" role="dialog" aria-modal="true" aria-labelledby="${id}-h"><div class="grab"></div>
       <div class="col" style="align-items:center;text-align:center;gap:6px;padding:4px 6px 16px">
@@ -4573,7 +4582,7 @@ function renderLayer() {
         <p class="caption" id="${id}-t" style="font-size:14px;line-height:20px;max-width:330px">${text}</p>
         ${lim ? `<p class="caption" style="max-width:330px">Logging food yourself, workouts and weigh-ins stay unlimited.</p>` : ""}
       </div>
-      ${buy ? `<button class="btn full upbtn" id="${id}-pro"><span>Go Pro: no ads, the best AI</span><span class="upsub">Photo logging, the AI coach and new plans</span></button>` : ""}
+      ${buy ? `<button class="btn full upbtn" id="${id}-pro"><span>Go Pro: ${proMax()} AI chats a day, no ads</span><span class="upsub">Photo logging, the AI coach and new plans</span></button>` : ""}
       ${lim ? `<button class="btn ghost full" id="fl-self" style="margin-top:8px">Log it yourself</button>` : ""}
       <button class="${buy || lim ? "row label" : "btn full"}" id="${id}-ok" style="${buy || lim ? "justify-content:center;width:100%;padding:12px 0 2px;color:var(--muted)" : ""}">${lim ? "Close" : "Continue free"}</button>
     </div>`;
@@ -11291,15 +11300,26 @@ function access() {
   return freeTier() ? { mode: "free", expired: !!l, days } : { mode: "locked", expired: !!l, days };
 }
 const trialOver = () => access().mode === "locked";
-// The free version: food logging, nutrition, meal and budget plans, trackers and the coach. Workout plans (the week's
-// workouts, guided sessions with form clips, strength tracking) are part of Pro and the free trial.
+// The free version: logging food (with a few AI prompts a day), trackers, weigh-ins, the weekly summary and the daily quiz,
+// with ads. Everything else (workouts, the AI coach, the notebook, the nutrition guide and budget diet, strength, Autopilot
+// and insights) is Pro and the free trial only.
 const workoutsLocked = () => access().mode === "free";
-function proForWorkouts() { if (canBuy()) openUpgrade(); else toast("Workout plans are part of FitPilot Pro."); }
+const PRO_SCREENS = { plan: ["Workouts", "dumbbell"], coach: ["AI Coach", "spark"], notes: ["Notebook", "edit"], nutrition: ["Nutrition Guide", "leaf"],
+  strength: ["Strength & PRs", "dumbbell"], autopilot: ["Autopilot", "auto"], insights: ["Smart Insights", "spark"] };
+const proLocked = (scr) => workoutsLocked() && !!PRO_SCREENS[scr];
+const lockTag = (id) => proLocked(id) ? `<span class="protag">${ic("lock")}Pro</span>` : "";
+function proForWorkouts() { if (canBuy()) openUpgrade(); else toast("This is part of FitPilot Pro."); }
+function proLockHtml(scr) { const [name, icon] = PRO_SCREENS[scr] || ["This", "spark"];
+  return `<section class="card prolock" id="pro-lock"><span class="wklock-ic">${ic(icon)}</span>
+    <h2 class="prolock-h">${esc(name)} is part of FitPilot Pro</h2>
+    <p class="caption">The free version lets you log food with a few AI prompts a day, track water, sleep and habits, weigh in, and see your weekly summary, with ads.</p>
+    <ul class="prolock-list">${["Your workout plan with 3D and picture guides", "The AI Coach", "Notebook", "Nutrition guide and budget diet plan", "Strength & PRs, Autopilot and insights", "Far more AI chats a day", "No ads"].map(t => `<li>${ic("check")}${t}</li>`).join("")}</ul>
+    <button class="btn full" data-wk-pro>${ic("bolt")}${canBuy() ? "Go Pro" : "See Pro"}</button></section>`; }
 function workoutLockHtml(small) {
   return `<section class="card wklock ${small ? "small" : ""}" id="wk-lock">
     <div class="row" style="gap:12px"><span class="wklock-ic">${ic("dumbbell")}</span><div class="grow" style="min-width:0">
       <span class="label">Workout plans are part of Pro</span>
-      <span class="caption" style="display:block">${small ? "Upgrade to train with your plan." : "Your free version has food logging, nutrition, meal and budget plans, trackers and the coach. Pro adds your weekly workout plan, guided workouts with form clips and strength tracking."}</span></div></div>
+      <span class="caption" style="display:block">${small ? "Upgrade to train with your plan." : "Your free version has food logging, trackers and weigh-ins. Pro adds your weekly workout plan, guided workouts with form clips and strength tracking."}</span></div></div>
     <button class="btn sm" data-wk-pro style="align-self:flex-start">${ic("spark")}${canBuy() ? "Go Pro" : "See Pro"}</button></section>`;
 }
 document.addEventListener("click", (e) => { const b = e.target.closest && e.target.closest("[data-wk-pro]"); if (b) { e.preventDefault(); e.stopPropagation(); proForWorkouts(); } }, true);
@@ -11315,7 +11335,7 @@ function canBuy() { return !!(BILL.ready && BILL.cfg && BILL.cfg.enabled && (BIL
 function freeUsed() { const f = LSX.get("fp:free"); return f && f.day === dayKey() ? Number(f.used) || 0 : 0; }
 // Pro and the trial: PRO_AI_PROMPTS_PER_DAY AI chats a day (50). The free version: free_prompts (3).
 function proMax() { const n = Number(ADS.cfg && ADS.cfg.pro_prompts); return Number.isFinite(n) && n >= 1 ? n : 50; }
-function promptMax() { return Infinity; }   // AI chats never run out: no daily cap for anyone (when the online AI is busy, FitPilot's own coach answers)
+function promptMax() { const m = access().mode; return m === "free" ? freeMax() : m === "pro" || m === "trial" ? proMax() : Infinity; }
 function freeLeft() { const N = promptMax(); return Number.isFinite(N) ? Math.max(0, N - freeUsed()) : Infinity; }
 function freeBlocked() { return freeLeft() <= 0; }
 const limitErr = () => ["pro", "trial"].includes(access().mode) ? ERR.pro_limit : ERR.free_limit;
@@ -11498,7 +11518,6 @@ const freeIntroDue = () => false;
 function freeStripHtml(show = true) {
   if (!show) return "";
   const m = access().mode;
-  if (m === "free") return `<div class="trialstrip freestrip"><span>Unlimited AI chats</span>${canBuy() ? `<button type="button" class="trialup" data-go-upgrade>Remove ads</button>` : ""}</div>`;
   if ((m === "pro" || m === "trial") && freeLeft() <= 10) {   // Pro and trial: a note only near the end of the day's chats
     const n = freeLeft();
     return `<div class="trialstrip freestrip"><span>${n > 0 ? `${n} of ${proMax()} AI chats left today` : "No AI chats left today"}</span></div>`;
@@ -11510,17 +11529,19 @@ function freeStripHtml(show = true) {
 // Every AI call the person starts goes through here: the free version's daily allowance is checked and counted,
 // and ads may follow once the answer is on screen. Setup's first plan doesn't count.
 async function aiPrompt(kind, run, { sheet = true } = {}) {
-  // today's AI chats used up: the question is still answered, on the phone
-  const blocked = freeBlocked();
+  // free version: a few AI prompts a day, then nothing more until midnight (Go Pro for more)
+  const blocked = freeBlocked(), free = access().mode === "free";
+  if (free && blocked) { if (sheet) showFreeLimit(); const e = new Error(ERR.free_limit); e.code = "free_limit"; throw e; }
+  // Pro and trial: today's AI chats used up, the question is still answered, on the phone
   if (!blocked) fullAdBeforeAnswer();
   let out;
   ui.forceLocal = blocked;
   try { out = await run(); }
-  catch (e) { if (e && (e.code === "free_limit" || e.code === "pro_limit" || e.code === "daily_limit")) { e.message = "The online AI is busy right now. Please try that again in a moment."; } throw e; }
+  catch (e) { if (e && (e.code === "free_limit" || e.code === "pro_limit")) { markFreeUsedUp(); if (sheet) showFreeLimit(e.message); } throw e; }
   finally { ui.forceLocal = false; }
-  if (ui.lastLocal) {   // answered on the phone: no chat used, no ad
-    ui.lastLocal = false;
-    if (ui.lastLimit && LSX.get("fp:limitNote") !== dayKey()) { LSX.set("fp:limitNote", dayKey()); setTimeout(() => toast("The online AI is busy, so FitPilot's own coach answered this."), 400); }
+  if (ui.lastLocal) {   // answered on the phone: no chat used, no ad (the free version still counts it)
+    ui.lastLocal = false; if (free) useFreePrompt();
+    if (ui.lastLimit && LSX.get("fp:limitNote") !== dayKey()) { LSX.set("fp:limitNote", dayKey()); setTimeout(() => toast("Today's AI chats are used up, so FitPilot's own coach answered this."), 400); }
     ui.lastLimit = false; return out;
   }
   useFreePrompt();
@@ -11654,8 +11675,8 @@ function guessCountry(cfg) {
 }
 function trialBannerHtml() {
   const a = access(); if (a.mode !== "trial" || a.left > 3 || sel !== dayKey()) return "";
-  const after = !freeTier() ? "Keep your plan, coach and progress with Pro." : canBuy() ? `Keep the best AI and no ads with Pro.`
-    : `After that: unlimited AI chats, with ads.`;
+  const after = !freeTier() ? "Keep your plan, coach and progress with Pro." : canBuy() ? `Keep ${proMax()} AI chats a day and no ads with Pro.`
+    : `After that: ${freeMax()} free AI prompts a day, with ads.`;
   return `<div class="alert" style="--a: var(--brand)"><span class="ai">${ic("spark")}</span><p class="grow"><strong>${a.left} day${a.left === 1 ? "" : "s"} left</strong> in your free trial. ${after}</p>${canBuy() ? `<button class="btn sm" data-go-upgrade>See plans</button>` : ""}</div>`;
 }
 // Paywall in the style of the store apps: what you get, an honest look at your own week, two plans and one Continue button.
@@ -11710,13 +11731,13 @@ function renderPaywall() {
   const via = { razorpay: "Google Pay, any UPI app or card · secured by Razorpay", stripe: "Google Pay, Apple Pay or card · secured by Stripe", paypal: "Pay with your PayPal account" }[main];
   const free = a.mode === "free", noAds = !!(ADS.cfg && ADS.cfg.ads && ADS.cfg.ads.enabled);
   const kicker = free ? "You're on the free version" : locked ? (a.expired ? "Your Pro plan has ended" : `Your ${a.days || 7}-day free trial has ended`) : `${a.left} day${a.left === 1 ? "" : "s"} left in your free trial`;
-  const checks = free ? [`Unlimited AI chats with the best AI: photo logging, coach and new plans`, "No ads", "Cancel anytime, no commitment"]
+  const checks = free ? ["Workout plans with 3D and picture guides", "The AI Coach, Notebook and Nutrition Guide", `${proMax()} AI chats a day, with photo logging`, "No ads", "Cancel anytime, no commitment"]
     : ["Unlimited food and workout entries", "Photo logging, AI coach and new plans", ...(noAds ? ["No ads"] : []), "Cancel anytime, no commitment"];
   return `<div class="shell fade pw">
     <div class="pw-top pad"><button class="ib" id="pw-close" aria-label="Back">${ic("back")}</button></div>
     <div class="pw-body pad">
       <p class="pw-kick">${kicker}</p>
-      <h1 class="pw-h">${free ? `The best AI and no ads with FitPilot Pro` : locked ? "Subscribe to FitPilot Pro to continue" : "Keep going with FitPilot Pro"}</h1>
+      <h1 class="pw-h">${free ? `${proMax()} AI chats a day and no ads with FitPilot Pro` : locked ? "Subscribe to FitPilot Pro to continue" : "Keep going with FitPilot Pro"}</h1>
       <ul class="pw-checks">${checks.map(t => `<li>${ic("check")}<span>${t}</span></li>`).join("")}</ul>
       <div class="pw-car" role="region" aria-roledescription="carousel" aria-label="What Pro gives you">
         <div class="pw-track" id="pw-track">${slides.map((x, i) => `<div class="pw-slide" role="group" aria-roledescription="slide" aria-label="${i + 1} of ${slides.length}"><span class="pw-sico">${ic(x.icon)}</span><p class="pw-sh">${esc(x.h)}</p><p class="pw-st">${esc(x.t)}</p></div>`).join("")}</div>
@@ -11835,7 +11856,7 @@ function subscriptionHtml() {
       <div class="row wrap"><button class="btn ghost sm" id="lic-copy">Copy licence code</button>${payHistBtn()}${window.fpBilling && window.fpBilling.manage ? `<button class="btn ghost sm" data-pay-manage>Update payment method</button>` : ""}${l.cancelled ? "" : ui.confirmCancel ? `<button class="btn danger sm" id="sub-cancel-yes">Yes, stop renewing</button><button class="btn ghost sm" id="sub-cancel-no">Keep Pro</button>` : `<button class="btn ghost sm" id="sub-cancel">Cancel subscription</button>`}${pauseBtnHtml(l)}</div>${pausePanelHtml(l)}`
     : BILL.lic && BILL.lic.paused_until > Date.now() / 1000 ? pausedHtml(BILL.lic)
     : a.mode === "trial" ? `<p style="margin:0"><strong>Free trial</strong> · ${a.left} day${a.left === 1 ? "" : "s"} left</p>${canBuy() ? `<button class="btn sm" data-go-upgrade style="align-self:flex-start">${ic("bolt")}See Pro plans</button>` : ""}`
-    : a.mode === "free" ? `<p style="margin:0"><strong>Free version</strong> · unlimited AI chats, with ads</p>${canBuy() ? `<button class="btn sm" data-go-upgrade style="align-self:flex-start">${ic("bolt")}Go Pro</button>` : ""}`
+    : a.mode === "free" ? `<p style="margin:0"><strong>Free version</strong> · ${freeMax()} AI prompts a day, with ads</p>${canBuy() ? `<button class="btn sm" data-go-upgrade style="align-self:flex-start">${ic("bolt")}Go Pro</button>` : ""}`
     : `<p style="margin:0"><strong>No active plan</strong></p>${canBuy() ? `<button class="btn sm" data-go-upgrade style="align-self:flex-start">${ic("bolt")}Subscribe</button>` : ""}`}
     ${BILL.smsg ? (BILL.smsg.done ? `<p class="caption" role="status" style="margin:0;color:var(--ink)" data-noi18n>${esc(BILL.smsg.text)}</p>` : statusHtml(BILL.smsg)) : ""}</section>${adsPrivacyHtml()}`;
 }
@@ -12186,6 +12207,8 @@ async function render() {
   if (!P || !P.targets || ob.editing) return renderOnboarding();
   if (S.day) return renderSession();
   const root = $("#root");
+  if (proLocked(screen)) { root.innerHTML = `<div class="shell">${hdr(PRO_SCREENS[screen][0])}<div class="pad screen">${proLockHtml(screen)}</div></div>`;
+    $("#back").onclick = () => { screen = navParent === "explore" ? "explore" : navParent ? "hub:" + navParent : null; navParent = null; render(); }; window.scrollTo(0, 0); return; }   // free version: no way in
   if (screen === "streak") { ui.weekTab = "streak"; screen = "summary"; }
   if (screen === "summary") { const stk = ui.weekTab === "streak";
     root.innerHTML = `<div class="shell">${hdr(WEEK_NAME)}<div class="pad screen">${weekSeg()}<div class="status"><span class="spin"></span>${stk ? "Loading…" : "Adding up your week…"}</div></div></div>`; bindWeekSeg();

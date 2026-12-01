@@ -13,7 +13,7 @@ const { chromium } = require("playwright"); const path = require("path"), fs = r
     await step("answer the morning quiz", async () => { await click(".qopt"); });
     await step("open week day", async () => { await click(".wday:not(.sel)"); });
     await step("tracker: add a glass of water", async () => { await nav("tracker"); await click('[aria-label="Add a glass"]'); });
-    await step("notebook: open today's log", async () => { await nav("notes"); await click('[data-nbnew="daily"]'); });
+    await step("free: notebook shows the Pro lock", async () => { await nav("notes"); await p.waitForTimeout(400); if (!(await p.$("#pro-lock"))) throw new Error("notebook open on free"); return "locked"; });
     await step("weight: switch to Year", async () => { await nav("weight"); await p.click("text=Year"); });
     await step("quiz page", async () => { await nav("quiz"); });
     await step("Go Pro page opens and closes", async () => { await click(".gopro"); await p.waitForTimeout(500); await click("#pw-close"); });
@@ -21,5 +21,6 @@ const { chromium } = require("playwright"); const path = require("path"), fs = r
     await step("settings: Night look and back", async () => { await p.evaluate(() => { const b = [...document.querySelectorAll("button")].find(b => /^Night$/.test(b.textContent.trim())); if (!b) throw new Error("no Night"); b.click(); }); await p.waitForTimeout(600); await p.evaluate(() => [...document.querySelectorAll("button")].find(b => /^Future$/.test(b.textContent.trim())).click()); });
     await step("pro: workout day, exercise, start and close a session", async () => { await p.evaluate(() => window.__REVIEW_TOOLS.set({ plan: "pro" })); await p.waitForTimeout(1300); await nav("plan"); await click('[data-pday-open="0"]'); await click('[data-pex="0"]'); await click("#pex-close"); await click("#pd-start"); await p.waitForTimeout(800); await click("#ws-close"); });
     await step("coach tab", async () => { await click("#back"); await p.waitForTimeout(400); await click('[data-plantab="coach"]'); });
+    await step("pro: notebook, open today's log", async () => { await nav("notes"); await p.waitForTimeout(500); await click('[data-nbnew="daily"]'); });
     await p.close(); }
   console.log(out.join("\n")); await b.close(); })();
