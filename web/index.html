@@ -5906,15 +5906,16 @@ const MOVES = {
   fly: { keys: [{ H: [22, 68], N: [30, 70], E: [32, 58], W: [32, 46], P: [56, 70], K: [72, 72], A: [76, 92] }, { H: [22, 68], N: [30, 70], E: [24, 76], W: [28, 86], P: [56, 70], K: [72, 72], A: [76, 92] }],
     gear: ["db", "W"], stat: MV_BENCH, hi: ["torso"] },
   dip: { keys: [{ H: [52, 23], N: [50, 30], E: [50, 42], W: [50, 54], P: [50, 56], K: [46, 74], A: [26.6, 69.2] }, { H: [55.2, 28], N: [52, 34.8], E: [41.8, 43.7], W: [50, 54], P: [41, 58.3], K: [44.5, 78], A: [25.1, 73.2] }],   // knees bent, feet tucked up behind, clear of the floor
-    stat: `<path d="M38 56h26M60 56v36" class="mv-gear"/>`, hi: ["upper", "torso"] },
+    statZ: 9.6, stat: `<path d="M36 55h28" class="mv-thin"/><path d="M40 56v36M60 56v36" class="mv-thin"/>`, hold: true, hi: ["upper", "torso"] },   // parallel bars, one under each hand
   press: { keys: [mvp({ E: [56, 38], W: [55, 26] }), mvp({ E: [51, 12], W: [51, -2] })], gear: ["bar", "W"], hi: ["upper"] },
   legraise: { keys: [{ H: [23, 87], N: [30, 88], E: [42, 91], W: [54, 92], P: [54, 90], K: [74, 90], A: [94, 90] }, { H: [23, 87], N: [30, 88], E: [42, 91], W: [54, 92], P: [54, 90], K: [58, 70], A: [62, 50] }], hi: ["torso"] },
   lateral: { front: true, keys: [{ H: [50, 18], N: [50, 26], E: [42, 40], W: [40, 53], E2: [58, 40], W2: [60, 53], P: [50, 52], K: [45, 72], A: [44, 92], K2: [55, 72], A2: [56, 92] },
     { H: [50, 18], N: [50, 26], E: [29, 25.0], W: [17, 31.5], E2: [71, 25.0], W2: [83, 31.5], P: [50, 52], K: [45, 72], A: [44, 92], K2: [55, 72], A2: [56, 92] }], scap: 25, handleFwd: true, gear: ["db", "W", "W2"], hi: ["upper", "upper2"] },
   facepull: { keys: [mvp({ E: [62, 30], W: [74, 28], X: [96, 28] }), mvp({ E: [42, 24], W: [54, 18], X: [96, 28] })], rope: true,
     stat: `<path d="M98 -12V92M92 -12H104M92 92H106" class="mv-thin"/><rect x="100" y="44" width="8" height="40" rx="1" class="mv-gear"/>`, hi: ["upper", "torso"] },
-  pullup: { keys: [{ H: [55, 14], N: [51, 20], E: [52, 8], W: [52, -4], P: [50, 46], K: [48, 66], A: [44, 84] }, { H: [54, -5.3], N: [51, 1.4], E: [64.5, 0.1], W: [52, -4], P: [50, 27.4], K: [48, 47.4], A: [44, 65.4] }],
-    stat: `<path d="M30 -4h44" class="mv-gear"/>`, hi: ["torso", "upper"] },
+  // a dead hang at the bottom: knees bent, feet behind and clear of the floor (most bars are lower than a full overhead reach)
+  pullup: { keys: [{ H: [55, 14], N: [51, 20], E: [52, 8], W: [52, -4], P: [50, 46], K: [51, 64], A: [38, 74] }, { H: [54, -5.3], N: [51, 1.4], E: [64.5, 0.1], W: [52, -4], P: [50, 27.4], K: [51, 45.4], A: [38, 55.4] }],
+    hold: true, stat: `<path d="M30 -4h44" class="mv-gear"/>`, hi: ["torso", "upper"] },
   pulldown: { keys: [{ H: [51, 33], N: [48, 40], E: [50, 24], W: [52, 10], P: [46, 66], K: [64, 66], A: [64, 86] }, { H: [51, 33], N: [48, 40], E: [47.6, 53.6], W: [51.4, 40.9], P: [46, 66], K: [64, 66], A: [64, 86] }],
     gear: ["bar", "W"], stat: `<rect x="34" y="69" width="24" height="4" rx="2" class="mv-gear"/><rect x="57" y="60.5" width="12" height="3" rx="1.5" class="mv-gear"/><path d="M38 73V92M54 73V92M74 -14V92M52 -14H76M66 92H82" class="mv-thin"/><rect x="76" y="44" width="8" height="40" rx="1" class="mv-gear"/>`, hi: ["torso"] },
   row: { keys: [mvp({ H: [68, 30], N: [62, 35], E: [62, 49], W: [62, 62], P: [42, 52], K: [52, 72] }), mvp({ H: [68, 30], N: [62, 35], E: [50, 40], W: [58, 50], P: [42, 52], K: [52, 72] })], gear: ["db", "W"], hi: ["torso", "upper"] },
@@ -5974,7 +5975,7 @@ const MOVES = {
   // pike push-up: an upside-down V, hands-shoulders-hips in one line; at the bottom the head comes down between the hands, forearms upright
   pike: { keys: [{ A: [30, 91.5], K: [33.9, 71.9], P: [37.8, 52.3], N: [54.9, 71.9], H: [59.5, 77.2], E: [63.5, 81.7], W: [72, 91.5] }, { A: [30, 91.5], K: [37, 73.1], P: [44, 54.7], N: [59.6, 75.5], H: [63.8, 81.1], E: [73.5, 79], W: [72, 91.5] }], hi: ["upper"] },
   inchworm: { keys: [{ H: [51, 19], N: [50, 26], E: [54, 39], W: [56, 52], P: [50, 52], K: [50, 72], A: [50, 92] }, { A: [50, 92], K: [49, 72], P: [48, 52.5], N: [61.0, 75.0], H: [63.6, 82.1], E: [61.5, 88.6], W: [61.9, 101.8] }, { A: [50, 92], K: [68.6, 84.6], P: [87.2, 77.2], N: [111.4, 67.6], H: [118.4, 64.8], E: [110.8, 81.2], W: [110.3, 94.4] }], hi: ["torso", "thigh"], dur: 4 },
-  kneeraise: { keys: [{ H: [55, 14], N: [51, 20], E: [52, 8], W: [52, -4], P: [50, 46], K: [49, 66], A: [48, 86] }, { H: [55, 14], N: [51, 20], E: [52, 8], W: [52, -4], P: [52, 45], K: [72.0, 44.3], A: [72.0, 64.3] }], stat: `<path d="M30 -4h44" class="mv-gear"/>`, hi: ["torso"] },
+  kneeraise: { keys: [{ H: [55, 14], N: [51, 20], E: [52, 8], W: [52, -4], P: [50, 46], K: [49, 66], A: [48, 86] }, { H: [55, 14], N: [51, 20], E: [52, 8], W: [52, -4], P: [52, 45], K: [72.0, 44.3], A: [72.0, 64.3] }], stat: `<path d="M30 -4h44" class="mv-gear"/>`, hold: true, hi: ["torso"] },
   wallsit: { keys: [{ P: [42, 71.5], N: [42, 45.5], H: [43, 38], K: [62, 71.5], A: [62, 91.5], E: [45, 59], W: [56, 66] }, { P: [42, 72], N: [42, 45.5], H: [43, 38.4], K: [62, 71.5], A: [62, 91.5], E: [45, 59], W: [56, 66] }], stat: `<path d="M36 14L36 93" class="mv-seat"/>`, hi: ["thigh"], dur: 3 },
   stepup: { keys: [{ P: [50, 57], N: [52, 31], H: [53.5, 23.6], A: [64, 72], A2: [44, 92], K: [69.6, 52.8], K2: [56.1, 76.1], E: [53.2, 44.5], W: [53.7, 57.7] }, { P: [63, 33], N: [63.5, 7], H: [64.5, -0.5], A: [64, 72], K: [64.5, 52.5], K2: [82.7, 29.5], A2: [84.4, 49.5], E: [64.0, 20.6], W: [64.0, 33.8] }], gear: ["db", "W"], stat: `<rect x="54" y="74" width="22" height="18" rx="2" class="mv-gear"/>`, hi: ["thigh"] },
   highknee: { keys: [{ P: [50, 52], N: [51.5, 26], H: [53, 18.6], K: [70.0, 52.0], A: [71.7, 71.9], K2: [50.7, 72.0], A2: [50.0, 92.0], E2: [58.3, 37.8], W2: [70.7, 33.3], E: [46.8, 38.8], W: [58.2, 45.4] }, { P: [50, 52], N: [51.5, 26], H: [53, 18.6], K2: [70.0, 52.0], A2: [71.7, 71.9], K: [50.7, 72.0], A: [50.0, 92.0], E: [58.3, 37.8], W: [70.7, 33.3], E2: [46.8, 38.8], W2: [58.2, 45.4] }], hi: ["thigh", "thigh2"], dur: 0.8 },
@@ -5991,7 +5992,10 @@ const MOVES = {
     { A: [20, 83.5], A2: [20, 90.5], P: [54.5, 79.2], N: [77, 69], H: [84.2, 67.4], K: [37.2, 79.6], K2: [37.2, 87.4], E: [76, 90.5], W: [76, 91], E2: [66, 61], W2: [55, 71.5] },
     { A: [20, 83.5], A2: [20, 90.5], P: [54.5, 77.3], N: [77, 69], H: [84.2, 67.4], K: [37.2, 78.1], K2: [37.2, 86.2], E: [76, 90.5], W: [76, 91], E2: [66, 59.5], W2: [55, 69.6] }], hi: ["torso"], dur: 3 },
   // inverted row, lying on the back (head on the left = face up): heels down, body one straight line, arms straight, then chest to the bar
-  invrow: { keys: [{ A: [86, 90.5], K: [66.1, 88.5], P: [46.2, 86.5], N: [20.3, 84], H: [13.3, 83.3], W: [20, 60], E: [20, 72] }, { A: [86, 90.5], K: [67.6, 82.8], P: [49.1, 75.1], N: [25.1, 65], H: [18.6, 62.3], W: [24, 60], E: [34, 72] }], stat: `<rect x="8" y="58" width="36" height="3" rx="1" class="mv-gear"/><path d="M12 61v31M40 61v31" class="mv-thin"/>`, hi: ["torso", "upper"] },
+  // the bar at about waist height (1 m): arms straight at the bottom with the body one straight line from heels to shoulders,
+  // hips well clear of the floor; at the top the chest reaches the bar and the line stays straight
+  invrow: { keys: [{ A: [86, 90.5], K: [66.1, 86.1], P: [46.2, 81.7], N: [20.3, 76], H: [13.3, 75.3], W: [22, 52], E: [21.2, 64] }, { A: [86, 90.5], K: [67.6, 80.4], P: [49.1, 70.2], N: [25.1, 57], H: [18.6, 54.3], W: [22, 52], E: [34, 64] }],
+    hold: true, rackBar: true, statZ: 30, stat: `<path d="M15 52h14" class="mv-thin"/><path d="M22 53v39" class="mv-thin"/>`, hi: ["torso", "upper"] },
   // Bulgarian split squat: the top of the back foot on a knee-high bench, front shin near upright, back knee drops toward the floor
   bulgarian: { keys: [{ P: [51, 54], N: [52, 28], H: [53.5, 21], E: [52.5, 41], W: [53, 54], K: [57, 73.5], A: [62, 92], K2: [49.6, 73.9], A2: [30, 70], T2: [23.5, 71.5] },
     { P: [46, 72], N: [50, 46.5], H: [51.8, 39.6], E: [50.5, 59.5], W: [51.5, 72.5], K: [65, 72.8], A: [62, 92], K2: [35.7, 89.2], A2: [30, 70], T2: [23.5, 71.5] }],
@@ -6521,6 +6525,7 @@ const ANAT = (() => {
           else if (cmd === "h") { const x = cx + nx(); segs.push([cx, cy, x, cy]); cx = x; } else if (cmd === "v") { const y = cy + nx(); segs.push([cx, cy, cx, y]); cy = y; }
           else if (cmd === "H") { const x = nx(); segs.push([cx, cy, x, cy]); cx = x; } else if (cmd === "V") { const y = nx(); segs.push([cx, cy, cx, y]); cy = y; } else i++; }
         for (const [x0, y0, x1, y1] of segs) { const r = it.w > 3 ? 2.6 : it.w > 2 ? .9 : .7;
+          if (m.rackBar && Math.abs(x1 - x0) > Math.abs(y1 - y0)) { const c = mix(P3(x0, y0), P3(x1, y1), .5); cyl(add(c, [0, 0, -(m.statZ || 26) - 2]), add(c, [0, 0, (m.statZ || 26) + 2]), 1.0, steel); continue; }
           if (it.w > 3) { const a = P3(x0, y0), b = P3(x1, y1), d = norm(sub(b, a)), x = ortho([0, 0, 1], d, [0, 1, 0]); out.push({ c: mix(a, b, .5), ax: [mul(cross(d, x), 1.6), mul(x, 7), mul(d, len(sub(b, a)) / 2)], g: "pad", mesh: 2, tone: 0 }); }
           else if (Math.abs(x1 - x0) > Math.abs(y1 - y0) && y0 < 10) { const a = P3(x0, y0), b = P3(x1, y1), c = mix(a, b, .5); cyl(add(c, [0, 0, -26]), add(c, [0, 0, 26]), 1.0, steel); }
           else if (it.w > 2 && Math.abs(x1 - x0) > Math.abs(y1 - y0)) { const a = P3(x0, y0), b = P3(x1, y1); box(add(mix(a, b, .5), [0, -.8, 0]), [Math.abs(b[0] - a[0]) / 2 + .5 || 7, 1.2, Math.abs(b[2] - a[2]) / 2 + 7], "pad"); }
@@ -7929,14 +7934,19 @@ function fp3dExercise(THREE, OrbitControls, el, opts) {
     if (!footHome) real.setOffset(0, (gReady || tiltOn ? baseLift : real.offset.y) + g, 0);
     else { real.setOffset(0, 0, 0); real.pose(s, grip, dirs); const f = real.joint(planted); real.setOffset(footHome.x - f.x, footHome.y - f.y + g, footHome.z - f.z); }
     real.pose(s, grip, dirs);
+    // hanging from or pressing on a fixed bar (pull-up, dips, hanging knee raise, inverted row): the hands stay on the bar and
+    // the body hangs from them, so the bar never moves with the body
+    if (m.hold && m.stat && !footHome && s.WL && s.WR && real.palms && real.palms.L && real.palms.R) {
+      const dd = real.palms.L.clone().sub(new V3(s.WL[0] * k, s.WL[1] * k, s.WL[2] * k)).add(real.palms.R.clone().sub(new V3(s.WR[0] * k, s.WR[1] * k, s.WR[2] * k))).multiplyScalar(0.5);
+      if (dd.lengthSq() > 1e-8) { real.setOffset(real.offset.x - dd.x, real.offset.y - dd.y, real.offset.z - dd.z); real.pose(s, grip, dirs); } }
     if (tiltOn) tiltAt(tNow, g); };
   const heldType = real && m.gear && ["bar", "db", "kb", "plate", "db1"].includes(m.gear[0]) ? (m === MOVES.pulldown ? "latbar" : m.gear[0] === "plate" ? "bar" : m.gear[0]) : null;
   // which way each hand's handle runs: a bar or kettlebell along the line between the hands; a dumbbell across the hand,
   // sideways when the forearm allows it (curls, presses), otherwise pointing forward (lateral raises)
-  const handleDirs = (s) => { if (!heldType) return null; const out = {};
+  const handleDirs = (s) => { if (!heldType && !m.hold) return null; const out = {};
     const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], nrm = (a) => { const l = Math.hypot(...a) || 1; return a.map(x => x / l); };
     if (heldType !== "db" && heldType !== "db1" && s.WL && s.WR) { const d = sub(s.WR, s.WL); if (Math.hypot(...d) > 4) { out.L = out.R = nrm(d); return out; } }
-    const close = s.WL && s.WR && Math.hypot(...sub(s.WL, s.WR)) * k < (held.length || 0.4) + 0.06;   // side by side they would touch
+    const close = s.WL && s.WR && Math.hypot(...sub(s.WL, s.WR)) * k < ((typeof held !== "undefined" && held && held.length) || 0.4) + 0.06;   // side by side they would touch
     for (const S of ["L", "R"]) { if (!s["W" + S] || !s["E" + S]) continue; const fa = nrm(sub(s["W" + S], s["E" + S])), l = s.l, kk = dot(l, fa), lp = [l[0] - fa[0] * kk, l[1] - fa[1] * kk, l[2] - fa[2] * kk];
       out[S] = m.handleFwd ? s.f : Math.hypot(...lp) > 0.5 && !close ? lp : s.f; }   // raises: the handle points forward, so the palms face the floor
     return out; };
@@ -7955,32 +7965,58 @@ function fp3dExercise(THREE, OrbitControls, el, opts) {
     const P0 = real.mesh.geometry.attributes.position, tv = new V3(); let zMin = 1e9;
     for (let i = 0; i < P0.count; i++) zMin = Math.min(zMin, P0.getZ(i));
     const probe = []; for (let i = 0; i < P0.count; i++) if ((P0.getZ(i) < zMin + 1.6 && i % 2 === 0) || i % 3 === 0) probe.push(i);   // half the foot points, a third of the rest
-    const grip = m.gear && m.gear[0] !== "sled" ? 1 : 0, mid = Object.keys(MOVES).find(k => MOVES[k] === opts.move) || "";
+    const grip = (m.gear && m.gear[0] !== "sled") || m.hold ? 1 : 0, mid = Object.keys(MOVES).find(k => MOVES[k] === opts.move) || "";
     const lowest = () => { real.root.updateMatrixWorld(true); let lo = 1e9;
       for (const i of probe) { tv.fromBufferAttribute(P0, i); real.mesh.applyBoneTransform(i, tv); tv.applyMatrix4(real.mesh.matrixWorld); if (tv.y < lo) lo = tv.y; } return lo; };
     if (m.stat && !footHome) real.setLift(0);   // on equipment the body stays where the move puts it next to the bench, bar or pad
     baseLift = footHome ? 0 : real.offset.y;
     // face-down and side moves rest on two supports (toes and hands or forearm): pivot the whole body a few degrees about the
     // toes until the hands touch too, the way a real body settles, so neither end hovers
-    if (["pushup", "plank", "mountain", "shouldertap", "sideplank", "pike", "bearcrawl", "birddog", "donkey", "catcow", "childpose", "inchworm", "burpee"].includes(mid)) {
+    // on equipment: the decline push-up pivots about the feet on the bench until the hands reach the floor; the inverted row
+    // pivots about the hands on the bar until the heels rest on the floor
+    const onKit = { declinepush: "hands", invrow: "feet" }[mid];
+    if (onKit || ["pushup", "plank", "mountain", "shouldertap", "sideplank", "pike", "bearcrawl", "birddog", "donkey", "catcow", "childpose", "inchworm", "burpee"].includes(mid)) {
       const kneel = ["birddog", "donkey", "catcow", "childpose"].includes(mid), bn = real.mesh.skeleton.bones.map(b => b.name), SI = real.mesh.geometry.attributes.skinIndex, SW = real.mesh.geometry.attributes.skinWeight;
       const part = probe.map(i => { let bw = 0, bi = 0; for (let j = 0; j < 4; j++) { const w = SW.getComponent(i, j); if (w > bw) { bw = w; bi = SI.getComponent(i, j); } }
-        const n = bn[bi] || ""; return /^(foot|toe)/.test(n) || (kneel && /^lowerleg01/.test(n)) ? (/\.R$/.test(n) ? 3 : 1) : /^(lowerarm|wrist|metacarpal|finger|thumb)/.test(n) ? 2 : 0; });
+        const n = bn[bi] || ""; return /^(foot|toe)/.test(n) || (kneel && /^lowerleg01/.test(n)) ? (/\.R$/.test(n) ? 3 : 1) : /^(lowerarm|wrist|metacarpal|finger|thumb)/.test(n) ? (/\.R$/.test(n) ? 4 : 2) : 0; });
       const lowOf = (want) => { real.root.updateMatrixWorld(true); let best = null;
         probe.forEach((i, k) => { if (part[k] !== want) return; tv.fromBufferAttribute(P0, i); real.mesh.applyBoneTransform(i, tv); tv.applyMatrix4(real.mesh.matrixWorld); if (!best || tv.y < best.y) best = tv.clone(); }); return best; };
       for (let i = 0; i < tiltTab.length; i++) { if (opts.at != null && i !== Math.floor(opts.at * 24) % 24 && i !== (Math.floor(opts.at * 24) + 1) % 24) continue; const s = A.skel(m, i / tiltTab.length); tNow = i / tiltTab.length; poseReal(s, grip, handleDirs(s));
-        const hand = lowOf(2), fl = lowOf(1), fr = lowOf(3); if (!hand || !fl || !fr) continue;
-        const far = (q) => Math.hypot(q.x - hand.x, q.z - hand.z), foot = Math.abs(fl.y - fr.y) > 0.04 ? (fl.y < fr.y ? fl : fr) : far(fl) >= far(fr) ? fl : fr;   // a raised leg is no support   // pivot on the back foot, the one farthest from the hands
-        const u = new V3(hand.x - foot.x, 0, hand.z - foot.z), d = u.length(); if (d < 0.3) continue;
-        const ang = Math.atan2(hand.y - foot.y, d); if (Math.abs(ang) > 0.26) continue;          // more than 15°: not resting on both, leave it
-        tiltTab[i] = { ang, axis: new V3(0, 1, 0).cross(u).normalize(), pivot: foot }; }
+        // both hands and both feet: tilt along the body's middle line (from between the feet to between the hands), so it settles
+        // straight and neither hand is left hovering; a hand or foot lifted on purpose (shoulder taps, bird dog) isn't a support
+        const hl = lowOf(2), hr = lowOf(4), fl = lowOf(1), fr = lowOf(3); if (!(hl || hr) || !fl || !fr) continue;
+        const pair = (a, b) => !a ? b : !b ? a : Math.abs(a.y - b.y) > 0.015 ? (a.y < b.y ? a : b) : a.clone().add(b).multiplyScalar(0.5);
+        const hand = pair(hl, hr);
+        if (onKit) {   // bring the free end down to the floor (y = 0), turning about the end held by the bench (the feet) or the bar (the wrists)
+          const heel = fl.y < fr.y ? fl : fr, wr = real.joint("wrist.L").clone().add(real.joint("wrist.R")).multiplyScalar(0.5);
+          const pv = onKit === "hands" ? heel : wr, q0 = onKit === "hands" ? hand : heel, u = new V3(q0.x - pv.x, 0, q0.z - pv.z), d = u.length(); if (d < 0.3) continue;
+          const axis = new V3(0, 1, 0).cross(u).normalize(), r = Math.hypot(d, q0.y - pv.y); let ang = 0;
+          // the lowest point of the free end changes as the body turns, so measure again after each turn and correct
+          for (let it = 0; it < 4; it++) { tiltTab[i] = { ang, axis, pivot: pv }; tiltOn = true; poseReal(s, grip, handleDirs(s));
+            const q = onKit === "hands" ? lowOf(2) : (() => { const a = lowOf(1), b = lowOf(3); return a.y < b.y ? a : b; })(); ang += q.y / r; }
+          tiltOn = false; if (Math.abs(ang) > 0.12) tiltTab[i] = null; continue; }
+        // pivot on the foot that's down (a raised leg is no support), but always turn along the body's middle line
+        // the back foot (farther from the hands) carries the body, unless it's clearly lifted (bird dog's leg raised behind); a foot
+        // driving forward (mountain climbers) is never the pivot
+        // which foot carries the body: try each (and both together when level), turn the hands down to the floor, and keep the
+        // choice that leaves the other foot on or above the floor, preferring the one that leaves it lowest (both feet down)
+        const mid = fl.clone().add(fr).multiplyScalar(0.5), u = new V3(hand.x - mid.x, 0, hand.z - mid.z); if (u.length() < 0.3) continue;
+        u.normalize(); const axis = new V3(0, 1, 0).cross(u).normalize();
+        let best = null;
+        for (const [pv, other] of (Math.abs(fl.y - fr.y) < 0.015 ? [[mid, null]] : []).concat([[fl, fr], [fr, fl]])) {
+          const d = (hand.x - pv.x) * u.x + (hand.z - pv.z) * u.z; if (d < 0.3) continue;
+          const ang = Math.atan2(hand.y - pv.y, d); if (Math.abs(ang) > 0.26) continue;          // more than 15°: not resting on both
+          const oy = other ? other.clone().sub(pv).applyAxisAngle(axis, ang).y + pv.y : pv.y;    // the other foot after the turn
+          if (oy < pv.y - 0.006) continue;                                                         // it would sink: wrong pivot
+          if (!best || oy < best.oy) best = { ang, pv, oy }; }
+        if (best) tiltTab[i] = { ang: best.ang, axis, pivot: best.pv }; }
       tiltOn = tiltTab.some(Boolean);
     }
     const need = (i) => opts.at == null || m.stat || ["jump", "highknee", "cardio"].includes(mid) || i === Math.floor(opts.at * 24) % 24 || i === (Math.floor(opts.at * 24) + 1) % 24;
     const lows = []; for (let i = 0; i < groundTab.length; i++) { if (!need(i)) { lows.push(null); continue; } const s = A.skel(m, i / groundTab.length); tNow = i / groundTab.length; poseReal(s, grip, handleDirs(s)); lows.push(lowest()); }
     const minLow = Math.min(...lows.filter(x => x != null)), each = !m.stat && !["jump", "highknee", "cardio"].includes(mid);
     // on a bench, bars or a machine the equipment holds the body up: only lift it out of the floor, never pull it down to it
-    if (m.stat) { if (minLow < 0) groundTab.fill(-minLow); }
+    if (m.stat) { if (minLow < 0 && !(onKit && minLow > -0.025)) groundTab.fill(-minLow); }   // a pivoted move is placed exactly: allow its last 2 cm
     else if (minLow < 0.3) lows.forEach((lo, i) => { if (lo != null) groundTab[i] = -(each ? lo : minLow); });
     gReady = true; tNow = 0;
   }
@@ -8002,7 +8038,7 @@ function fp3dExercise(THREE, OrbitControls, el, opts) {
     return M.muscle;
   };
   function draw(s) {
-    if (real) poseReal(s, m.gear && m.gear[0] !== "sled" ? 1 : 0, handleDirs(s));
+    if (real) poseReal(s, (m.gear && m.gear[0] !== "sled") || m.hold ? 1 : 0, handleDirs(s));
     const body = real ? [] : A.body(s, hi), items = body.concat(A.gear(m, s, opts.kg || 0));
     let nShell = 0;
     items.forEach((o, i) => {

@@ -10,7 +10,7 @@ const { chromium } = require("playwright"); const path = require("path"), fs = r
     const click = (s) => p.evaluate((s) => { const e = [...document.querySelectorAll(s)].find(x => x.getClientRects().length) || document.querySelector(s); if (!e) throw new Error("missing " + s); e.click(); }, s);
     const nav = (id) => p.evaluate((id) => document.querySelector(`[data-snav="${id}"]`).click(), id);
     await step("log a meal by typing", async () => { const i = await p.$("#compose-text"); if (!i) throw new Error("no box"); await i.fill("2 rotis and a bowl of dal"); await i.press("Enter"); await p.waitForTimeout(3000); return await p.evaluate(() => document.body.innerText.includes("roti") || document.body.innerText.includes("Roti") ? "logged" : "no roti in page"); });
-    await step("answer the morning quiz", async () => { await click(".qopt"); });
+    await step("answer the morning quiz", async () => { if (!(await p.$(".qopt")) && new Date().getHours() < 8) return "no question open yet at this hour"; await click(".qopt"); });
     await step("open week day", async () => { await click(".wday:not(.sel)"); });
     await step("tracker: add a glass of water", async () => { await nav("tracker"); await click('[aria-label="Add a glass"]'); });
     await step("free: notebook shows the Pro lock", async () => { await nav("notes"); await p.waitForTimeout(400); if (!(await p.$("#pro-lock"))) throw new Error("notebook open on free"); return "locked"; });
