@@ -2762,9 +2762,9 @@ const WXFX = (() => {
     drops = []; flakes = []; stars = []; clouds = []; leaves = []; splashes = []; bulbs = []; swags = []; sparks = []; xmas = christmas;
     if (wet && !home) { const n = Math.min(420, Math.round(area * ({ drizzle: 16, rain: 26, showers: 32, storm: 40 })[kind]));
       for (let i = 0; i < n; i++) { const z = R(.45, 1); drops.push({ x: R(0, W * 1.15), y: R(-H, H), z, l: (kind === "drizzle" ? R(6, 10) : R(14, 24)) * z, v: (kind === "drizzle" ? R(260, 340) : R(560, 760)) * (.6 + .4 * z), a: R(.22, .4) + .25 * z, end: R(.38, .95) * H }); } }
-    let nSnow = kind === "snow" ? 32 : christmas && !wet && kind !== "fog" ? 14 : season === "winter" && cold && !wet && kind !== "fog" ? 4 : 0;   // December always gets a gentle snowfall
-    if (home) nSnow = Math.max(nSnow, 26);   // the home page always has a snowfall of real snowflakes
-    for (let i = 0, n = Math.min(380, Math.max(home ? 28 : 0, Math.round(area * nSnow))); i < n; i++) { const z = R(.35, 1), cr = z > .58;   // near flakes are crystals, far ones soft specks
+    let nSnow = kind === "snow" ? 32 : christmas && !wet && kind !== "fog" ? 7 : season === "winter" && cold && !wet && kind !== "fog" ? 4 : 0;   // December always gets a gentle snowfall
+    if (home) nSnow = 8;   // the home page always has a light snowfall of real snowflakes
+    for (let i = 0, n = Math.min(home ? 45 : 380, Math.max(home ? 14 : 0, Math.round(area * nSnow))); i < n; i++) { const z = R(.35, 1), cr = z > .58;   // near flakes are crystals, far ones soft specks
       flakes.push({ x0: R(0, W), y: R(-H, H), z, r: cr ? 6 + z * 10 : 1 + z * 2.4, v: 12 + z * 40, s: R(0, 6.3), sw: R(8, 30) * z, a: cr ? .55 + z * .4 : .4 + z * .5, cr, img: i % 3, rot: R(0, 6.3), vr: R(-.6, .6) }); }
     if (phase === "night" && open) for (let i = 0, n = Math.round(area * 20); i < n; i++) stars.push({ x: R(0, W), y: R(0, H * .5), r: R(.4, 1.3), tw: R(0, 6.3), sp: R(.6, 1.6) });
     const nCloud = ({ clear: lit ? 2 : 0, cloudy: 6, overcast: 9, fog: 4, drizzle: 8, rain: 8, showers: 8, storm: 10, snow: 7 })[kind] || 0;
