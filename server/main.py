@@ -546,6 +546,65 @@ def engine(task: dict, prompt):
     return r
 
 
+# ---------------------------------------------------------------- screen translations for languages the app doesn't ship with
+LANG_NAMES = {"bn": "Bengali", "mr": "Marathi", "te": "Telugu", "ta": "Tamil", "gu": "Gujarati", "kn": "Kannada", "ml": "Malayalam", "pa": "Punjabi", "or": "Odia",
+              "as": "Assamese", "ur": "Urdu", "ne": "Nepali", "si": "Sinhala", "ar": "Arabic", "fr": "French", "de": "German", "pt": "Portuguese (Brazil)",
+              "pt-PT": "Portuguese (Portugal)", "it": "Italian", "ru": "Russian", "ja": "Japanese", "ko": "Korean", "zh-TW": "Chinese (Traditional)",
+              "id": "Indonesian", "ms": "Malay", "vi": "Vietnamese", "th": "Thai", "fil": "Filipino", "tr": "Turkish", "fa": "Persian", "he": "Hebrew",
+              "nl": "Dutch", "pl": "Polish", "uk": "Ukrainian", "ro": "Romanian", "el": "Greek", "cs": "Czech", "hu": "Hungarian", "sv": "Swedish",
+              "da": "Danish", "no": "Norwegian", "fi": "Finnish", "sw": "Swahili", "am": "Amharic", "ha": "Hausa", "yo": "Yoruba", "zu": "Zulu", "af": "Afrikaans"}
+MT_DIR = os.path.join(HERE, "mtcache")
+MT_CACHE: dict[str, dict] = {}
+MT_LOCK = threading.Lock()
+
+
+def mt_load(lang: str) -> dict:
+    with MT_LOCK:
+        if lang not in MT_CACHE:
+            try:
+                with open(os.path.join(MT_DIR, lang + ".json"), encoding="utf-8") as f:
+                    MT_CACHE[lang] = json.load(f)
+            except Exception:
+                MT_CACHE[lang] = {}
+        return MT_CACHE[lang]
+
+
+def holes(x: str) -> str:
+    return ",".join(sorted(re.findall(r"\{\d+\}", x)))
+
+
+def translate(body: dict, ip: str) -> dict:
+    lang, strings = str(body.get("lang") or ""), body.get("strings")
+    if lang not in LANG_NAMES or not isinstance(strings, list):
+        raise Err(400, "bad_request", "Unknown language.")
+    strings = [x for x in strings if isinstance(x, str) and 0 < len(x) <= 400][:80]
+    cache = mt_load(lang)
+    out = {k: cache[k] for k in strings if k in cache}
+    todo = [k for k in strings if k not in out]
+    if todo:
+        if bump("mt:" + ip) > 400:
+            raise Err(429, "rate_limited", "Too many translations from this network today.")
+        prompt = (f"Translate these screen texts from FitPilot, a fitness and nutrition app, into {LANG_NAMES[lang]}. Rules: keep placeholders like {{0}} and {{1}} exactly; "
+                  "keep \"FitPilot\", \"Pro\" and units (kg, g, kcal, cm, lb) as they are; keep exercise names in English; short, natural app wording.\n"
+                  "Reply with one JSON object only, mapping each original text (exactly as given) to its translation.\nTexts: " + json.dumps(todo, ensure_ascii=False))
+        got = ask_ai(prompt, True, [], True).get("value")
+        if isinstance(got, dict):
+            new = {k: v.strip() for k, v in got.items() if k in todo and isinstance(v, str) and v.strip() and len(v) < 900 and holes(v) == holes(k)}
+            out.update(new)
+            if new:
+                with MT_LOCK:
+                    cache.update(new)
+                    try:
+                        os.makedirs(MT_DIR, exist_ok=True)
+                        tmp = os.path.join(MT_DIR, lang + ".tmp")
+                        with open(tmp, "w", encoding="utf-8") as f:
+                            json.dump(cache, f, ensure_ascii=False)
+                        os.replace(tmp, os.path.join(MT_DIR, lang + ".json"))
+                    except OSError:
+                        pass
+    return {"map": out}
+
+
 # ---------------------------------------------------------------- who is asking: Pro, trial or free
 def tier(h: dict) -> str:
     lic = unsign("FP1", h.get("x-fp-license", ""))
@@ -751,6 +810,8 @@ class H(BaseHTTPRequestHandler):
             return engine(body.get("task") or {}, body.get("prompt"))
         if u == "/api/ai":
             return self.ai(body, h, ip)
+        if u == "/api/translate":
+            return translate(body, ip)
         raise Err(404, "not_found", "Unknown request.")
 
     def ai(self, body: dict, h: dict, ip: str):

@@ -2670,6 +2670,19 @@ a.sh-t { color: inherit; text-decoration: none; }
 .prolock-list { list-style: none; margin: 4px 0 8px; padding: 0; display: grid; gap: 8px; }
 .prolock-list li { display: flex; gap: 8px; align-items: center; font-size: 15px; }
 .prolock-list svg { width: 18px; height: 18px; color: #08805F; flex: none; }
+.plancard .planbadge { display: grid; gap: 2px; padding: 12px 14px; border-radius: 14px; background: var(--surface-2, rgba(8,128,95,.07)); }
+.plancard .planbadge strong { font-size: 18px; }
+.plancard .planbadge span { font-size: 14px; color: var(--muted, #56636B); }
+.plancard .planbadge.free { background: rgba(179,107,0,.09); }
+.propitch { display: grid; gap: 8px; padding: 14px; border-radius: 14px; border: 1.5px solid #08805F; background: rgba(8,128,95,.05); }
+.langbox { display: grid; gap: 8px; }
+.langfind { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line, #d5ddd8); background: var(--card, #fff); color: inherit; font: inherit; }
+.langlist { max-height: 300px; overflow-y: auto; overscroll-behavior: contain; display: grid; gap: 2px; border: 1px solid var(--line, #d5ddd8); border-radius: 14px; padding: 4px; -webkit-overflow-scrolling: touch; }
+.langrow { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 12px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.langrow .caption { flex: none; max-width: 45%; text-align: end; }
+.langrow[aria-selected="true"] { background: rgba(8,128,95,.12); }
+.langrow .langtick { width: 18px; height: 18px; color: #08805F; flex: none; }
+.langrow[hidden] { display: none; }
 </style>
 
 </head>
@@ -11345,12 +11358,27 @@ function useFreePrompt() { if (Number.isFinite(promptMax())) LSX.set("fp:free", 
 // The screens are written in English; a translator swaps each piece of text the app shows for the chosen language
 // (dictionaries in the i18n-* blocks above the script), so every screen, sheet and message follows without changes
 // elsewhere. Numbers stay as they are: "{0} kcal left" matches "1,400 kcal left". People's own words are never touched.
+// en, en-US, hi, es and zh ship with full translations in this file. Every other language is translated by the AI the first time
+// a screen shows a sentence, then kept on the phone (and on the server for everyone), so it gets faster as people use it.
 const LANGS = [
-  { id: "en", name: "English", loc: "en-IN" },
-  { id: "en-US", name: "US English", loc: "en-US" },
-  { id: "hi", name: "हिन्दी", loc: "hi-IN" },
-  { id: "es", name: "Español", loc: "es-ES" },
-  { id: "zh", name: "中文", loc: "zh-CN" },
+  { id: "en", name: "English", en: "English (UK and India)", loc: "en-IN" },
+  { id: "en-US", name: "US English", en: "English (United States)", loc: "en-US" },
+  { id: "hi", name: "हिन्दी", en: "Hindi", loc: "hi-IN" },
+  { id: "es", name: "Español", en: "Spanish", loc: "es-ES" },
+  { id: "zh", name: "简体中文", en: "Chinese (Simplified)", loc: "zh-CN" },
+  ...[["bn", "বাংলা", "Bengali", "bn-IN"], ["mr", "मराठी", "Marathi", "mr-IN"], ["te", "తెలుగు", "Telugu", "te-IN"], ["ta", "தமிழ்", "Tamil", "ta-IN"],
+    ["gu", "ગુજરાતી", "Gujarati", "gu-IN"], ["kn", "ಕನ್ನಡ", "Kannada", "kn-IN"], ["ml", "മലയാളം", "Malayalam", "ml-IN"], ["pa", "ਪੰਜਾਬੀ", "Punjabi", "pa-IN"],
+    ["or", "ଓଡ଼ିଆ", "Odia", "or-IN"], ["as", "অসমীয়া", "Assamese", "as-IN"], ["ur", "اردو", "Urdu", "ur-PK"], ["ne", "नेपाली", "Nepali", "ne-NP"], ["si", "සිංහල", "Sinhala", "si-LK"],
+    ["ar", "العربية", "Arabic", "ar-SA"], ["fr", "Français", "French", "fr-FR"], ["de", "Deutsch", "German", "de-DE"], ["pt", "Português", "Portuguese (Brazil)", "pt-BR"],
+    ["pt-PT", "Português (Portugal)", "Portuguese (Portugal)", "pt-PT"], ["it", "Italiano", "Italian", "it-IT"], ["ru", "Русский", "Russian", "ru-RU"],
+    ["ja", "日本語", "Japanese", "ja-JP"], ["ko", "한국어", "Korean", "ko-KR"], ["zh-TW", "繁體中文", "Chinese (Traditional)", "zh-TW"], ["id", "Bahasa Indonesia", "Indonesian", "id-ID"],
+    ["ms", "Bahasa Melayu", "Malay", "ms-MY"], ["vi", "Tiếng Việt", "Vietnamese", "vi-VN"], ["th", "ไทย", "Thai", "th-TH"], ["fil", "Filipino", "Filipino", "fil-PH"],
+    ["tr", "Türkçe", "Turkish", "tr-TR"], ["fa", "فارسی", "Persian", "fa-IR"], ["he", "עברית", "Hebrew", "he-IL"], ["nl", "Nederlands", "Dutch", "nl-NL"],
+    ["pl", "Polski", "Polish", "pl-PL"], ["uk", "Українська", "Ukrainian", "uk-UA"], ["ro", "Română", "Romanian", "ro-RO"], ["el", "Ελληνικά", "Greek", "el-GR"],
+    ["cs", "Čeština", "Czech", "cs-CZ"], ["hu", "Magyar", "Hungarian", "hu-HU"], ["sv", "Svenska", "Swedish", "sv-SE"], ["da", "Dansk", "Danish", "da-DK"],
+    ["no", "Norsk", "Norwegian", "nb-NO"], ["fi", "Suomi", "Finnish", "fi-FI"], ["sw", "Kiswahili", "Swahili", "sw-KE"], ["am", "አማርኛ", "Amharic", "am-ET"],
+    ["ha", "Hausa", "Hausa", "ha-NG"], ["yo", "Yorùbá", "Yoruba", "yo-NG"], ["zu", "isiZulu", "Zulu", "zu-ZA"], ["af", "Afrikaans", "Afrikaans", "af-ZA"]]
+    .map(([id, name, en, loc]) => ({ id, name, en, loc, mt: true })),
 ];
 // many phones outside the US are set to "English (United States)": US units only when the phone is also in American time
 function usZone() { try { return /^(America\/|US\/|Pacific\/Honolulu)/.test(Intl.DateTimeFormat().resolvedOptions().timeZone || ""); } catch { return false; } }
@@ -11358,7 +11386,10 @@ function pickLang() {
   const saved = window.__I18N_LANG || LSX.get("fp:lang");
   if (LANGS.some(l => l.id === saved)) return saved;
   let list = []; try { list = (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || "en"]).map(x => String(x).toLowerCase()); } catch {}
-  for (const x of list) { if (x.startsWith("hi")) return "hi"; if (x.startsWith("es")) return "es"; if (x.startsWith("zh")) return "zh"; if (x.startsWith("en")) return x === "en-us" && usZone() ? "en-US" : "en"; }
+  for (const x of list) { if (x.startsWith("hi")) return "hi"; if (x.startsWith("es")) return "es";
+    if (x.startsWith("zh")) return /tw|hk|mo|hant/.test(x) ? "zh-TW" : "zh"; if (x.startsWith("en")) return x === "en-us" && usZone() ? "en-US" : "en";
+    if (x === "pt-pt") return "pt-PT"; const base = x.split("-")[0] === "nb" || x.split("-")[0] === "nn" ? "no" : x.split("-")[0] === "tl" ? "fil" : x.split("-")[0];
+    if (LANGS.some(l => l.id === base)) return base; }
   return "en";
 }
 let LANG = pickLang();
@@ -11367,7 +11398,7 @@ const US = () => LANG === "en-US";
 const I18N = { dicts: {}, pats: {}, missing: new Set(), collect: !!window.__I18N_COLLECT };
 function dictFor(id) {
   if (!(id in I18N.dicts)) {
-    let d = {}; try { const el = document.getElementById("i18n-" + id); if (el) d = JSON.parse(el.textContent || "{}"); } catch {}
+    let d = {}; try { const el = document.getElementById("i18n-" + id); if (el) d = JSON.parse(el.textContent || "{}"); else d = LSX.get("fp:mt:" + id) || {}; } catch {}
     I18N.dicts[id] = new Map(Object.entries(d));
     // keys with {s} stand for any words (a name, a food, a date): "Good evening, {s}", "Renews {s} · paid with {s}"
     I18N.pats[id] = Object.keys(d).filter(k => k.includes("{s}")).map(k => {
@@ -11418,6 +11449,7 @@ function tr(s) {
     let j = 0; out = val.replace(/\{s\}/g, () => { const x = ss[j++] ?? ""; return exact(x) ?? x; }).replace(/\{(\d+)\}/g, (_, i) => ns[i] ?? "");
     break;
   }
+  if (out == null && MT.on()) { const key = core.replace(NUM_RE, (() => { let n = 0; return () => `{${n++}}`; })()); MT.want(key); return s; }
   if (out == null) { if (I18N.collect) { const key = core.replace(NUM_RE, (() => { let n = 0; return () => `{${n++}}`; })()); if (!I18N.missing.has(key)) { I18N.missing.add(key); console.log("I18NKEY::" + key); } } return s; }
   return I18N.collect ? s : lead + out + tail;   // collect mode (QA only) lists what's missing and leaves the screens in English
 }
@@ -11464,6 +11496,40 @@ function i18nStart() {
     }
   }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: I18N_ATTRS });
 }
+// ---------- languages without a built-in translation: the AI translates what's on screen, in small batches, kept on the phone
+let mtSampleRaw = null;
+const MT = { q: new Set(), tried: new Set(), busy: false, t: 0, fail: 0, told: null,
+  on: () => !!(LANGS.find(l => l.id === LANG) || {}).mt,
+  want(k) { if (k.length > 400 || this.tried.has(k) || this.q.size > 3000) return; this.q.add(k); clearTimeout(this.t); this.t = setTimeout(() => mtFlush(), 300); },
+};
+const mtHoles = (x) => (String(x).match(/\{\d+\}/g) || []).sort().join();
+async function mtAsk(lang, keys) {
+  const name = (LANGS.find(l => l.id === lang) || {}).en || lang;
+  if (window.__FP_SITE) {   // the website: the server translates once for everyone and keeps it
+    const r = await fetch("/api/translate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lang, strings: keys }) });
+    if (!r.ok) throw new Error("translate " + r.status); return (await r.json()).map;
+  }
+  const s = mtSampleRaw; if (!s) throw new Error("no AI");
+  const prompt = `Translate these screen texts from FitPilot, a fitness and nutrition app, into ${name}. Rules: keep placeholders like {0} and {1} exactly; keep "FitPilot", "Pro" and units (kg, g, kcal, cm, lb) as they are; keep exercise names in English; short, natural app wording; same meaning and tone.
+Reply with one JSON object only, mapping each original text (exactly as given) to its translation.
+Texts: ${JSON.stringify(keys)}`;
+  return await (s.json ? s.json(prompt) : s(prompt).then(r => JSON.parse(String(r.text || "").replace(/^```(json)?|```$/g, ""))));
+}
+async function mtFlush() {
+  if (MT.busy || !MT.q.size || !MT.on()) return;
+  MT.busy = true; const lang = LANG, batch = [...MT.q].slice(0, 60); batch.forEach(k => { MT.q.delete(k); MT.tried.add(k); });
+  if (MT.told !== lang) { MT.told = lang; toast(`Translating FitPilot into ${(LANGS.find(l => l.id === lang) || {}).name}…`); }
+  try {
+    const map = await mtAsk(lang, batch);
+    if (lang === LANG && map && typeof map === "object") {
+      const d = dictFor(lang); let n = 0;
+      for (const k of batch) { const v = map[k]; if (typeof v === "string" && v.trim() && v.length < 900 && mtHoles(v) === mtHoles(k)) { d.set(k, v.trim()); n++; } }
+      if (n) { LSX.set("fp:mt:" + lang, Object.fromEntries(d)); trTree(document.body); }
+    }
+    MT.fail = 0;
+  } catch (e) { MT.fail++; setTimeout(() => batch.forEach(k => MT.tried.delete(k)), 60000); }
+  finally { MT.busy = false; if (MT.q.size && MT.fail < 3 && lang === LANG) setTimeout(mtFlush, MT.fail ? 5000 : 60); }
+}
 function setLang(id) {
   if (!LANGS.some(l => l.id === id) || id === LANG) return;
   LANG = id; LSX.set("fp:lang", id);
@@ -11473,15 +11539,21 @@ function setLang(id) {
   render(); renderLayer();
 }
 function langPickerHtml(label) {
-  return `<div class="col" style="gap:8px">${label ? `<span class="label">${label}</span>` : ""}<div class="row wrap lang-pick" role="group" aria-label="Language" data-noi18n>${LANGS.map(l =>
-    `<button type="button" class="chip" data-lang="${l.id}" lang="${l.id}" aria-pressed="${LANG === l.id}">${l.name}</button>`).join("")}</div></div>`;
+  const cur = LANGS.find(l => l.id === LANG) || LANGS[0];
+  return `<div class="col" style="gap:8px">${label ? `<span class="label">${label}</span>` : ""}
+    <div class="langbox" data-noi18n><input type="search" class="langfind" placeholder="Search ${LANGS.length} languages" aria-label="Search languages" autocomplete="off">
+    <div class="langlist" role="listbox" aria-label="Language">${LANGS.map(l =>
+      `<button type="button" class="langrow" role="option" data-lang="${l.id}" data-find="${esc((l.name + " " + l.en).toLowerCase())}" aria-selected="${LANG === l.id}"><span lang="${l.id}" class="grow strong">${l.name}</span><span class="caption">${l.en}</span>${LANG === l.id ? ic("check", "langtick") : ""}</button>`).join("")}</div></div>
+    <p class="caption" style="margin:0" data-noi18n>${esc(cur.name)}${cur.mt ? " · " + esc(tr("translated by AI as you go")) : ""}</p></div>`;
 }
+document.addEventListener("input", (e) => { const f = e.target && e.target.closest && e.target.closest(".langfind"); if (!f) return;
+  const q = f.value.trim().toLowerCase(); f.closest(".langbox").querySelectorAll(".langrow").forEach(r => { r.hidden = !!q && !r.dataset.find.includes(q); }); });
 document.addEventListener("click", (e) => { const b = e.target && e.target.closest && e.target.closest("[data-lang]"); if (b) { e.preventDefault(); buzz(8); setLang(b.dataset.lang); } });
 // The AI answers in the chosen language (exercise names stay in English, as gyms use them, so the exercise guides still match)
 function langRule() {
   if (LANG === "en") return "";
   if (LANG === "en-US") return "\n\nLanguage: use US English spelling. When text mentions body weight or loads, give pounds (lb); for height, feet and inches. Keep any JSON numbers in the units the format asks for.";
-  const n = { hi: "Hindi (Devanagari script)", es: "Spanish", zh: "Simplified Chinese" }[LANG];
+  const n = { hi: "Hindi (Devanagari script)", es: "Spanish", zh: "Simplified Chinese" }[LANG] || (LANGS.find(l => l.id === LANG) || {}).en || "English";
   return `\n\nLanguage: write every piece of text meant for the person in ${n}: answers, notes, titles, food names, meal names and tips. Keep exercise names in English as gyms use them. Keep JSON keys, enum values and numbers exactly as the format asks.`;
 }
 function withLang(input) {
@@ -11840,11 +11912,15 @@ function bindPaywall() {
     BILL.slide = (BILL.slide + 1) % n; tr.scrollTo({ left: BILL.slide * tr.clientWidth, behavior: "smooth" }); $$("[data-slide]").forEach((x, j) => x.setAttribute("aria-current", String(BILL.slide === j)));
   }, 4500);
 }
+const PRO_HIGHLIGHTS = ["Workout plans with 3D and picture guides", "AI Coach for any question", "Notebook", "Nutrition Guide and Budget Diet Plan", "Strength & PRs, Autopilot and Smart Insights", "Many more AI chats a day, with photo logging", "No ads"];
+function proPitchHtml(title) {
+  return `<div class="propitch"><span class="strong">${title}</span><ul class="prolock-list">${PRO_HIGHLIGHTS.map(t => `<li>${ic("check")}${t}</li>`).join("")}</ul>
+    <button class="btn full" data-wk-pro>${ic("bolt")}Go Pro (Premium)</button></div>`;
+}
 function subscriptionHtml() {
-  if (!BILL.ready) return "";
   const a = access(), l = a.lic;
   const when = (t) => new Date(t * 1000).toLocaleDateString(LOC(), { day: "numeric", month: "short", year: "numeric" });
-  return `<section class="card" style="gap:10px"><span class="label">Subscription</span>
+  return `<section class="card plancard" style="gap:10px"><span class="label">Your plan</span>
     ${l && l.paused_until > Date.now() / 1000 ? pausedHtml(l)
     : a.mode === "pro" && l.gift ? `<p style="margin:0"><strong>FitPilot Pro · Free week from an invite</strong><br><span class="caption"><span>Pro until</span> <span>${when(l.exp)}</span></span></p>${canBuy() ? `<button class="btn sm" data-go-upgrade style="align-self:flex-start">${ic("bolt")}See Pro plans</button>` : ""}`
     : a.mode === "pro" && l.prepaid ? `<p style="margin:0"><strong>FitPilot Pro · ${PASS_NAMES[l.plan] || "Pass"}</strong><br><span class="caption"><span>Pro until</span> <span>${when(l.ends || l.exp)}</span> · <span>paid once, doesn't renew</span></span></p>
@@ -11855,8 +11931,9 @@ function subscriptionHtml() {
       ${["past_due", "halted"].includes(l.state) ? `<div class="alert" style="--a: var(--bad, #B3261E)"><p class="grow">Your last payment didn't go through. Update your payment method to keep Pro.</p></div>` : ""}
       <div class="row wrap"><button class="btn ghost sm" id="lic-copy">Copy licence code</button>${payHistBtn()}${window.fpBilling && window.fpBilling.manage ? `<button class="btn ghost sm" data-pay-manage>Update payment method</button>` : ""}${l.cancelled ? "" : ui.confirmCancel ? `<button class="btn danger sm" id="sub-cancel-yes">Yes, stop renewing</button><button class="btn ghost sm" id="sub-cancel-no">Keep Pro</button>` : `<button class="btn ghost sm" id="sub-cancel">Cancel subscription</button>`}${pauseBtnHtml(l)}</div>${pausePanelHtml(l)}`
     : BILL.lic && BILL.lic.paused_until > Date.now() / 1000 ? pausedHtml(BILL.lic)
-    : a.mode === "trial" ? `<p style="margin:0"><strong>Free trial</strong> · ${a.left} day${a.left === 1 ? "" : "s"} left</p>${canBuy() ? `<button class="btn sm" data-go-upgrade style="align-self:flex-start">${ic("bolt")}See Pro plans</button>` : ""}`
-    : a.mode === "free" ? `<p style="margin:0"><strong>Free version</strong> · ${freeMax()} AI prompts a day, with ads</p>${canBuy() ? `<button class="btn sm" data-go-upgrade style="align-self:flex-start">${ic("bolt")}Go Pro</button>` : ""}`
+    : a.mode === "trial" ? `<div class="planbadge trial"><strong>Free trial</strong><span>${a.left} day${a.left === 1 ? "" : "s"} left · everything unlocked</span></div>${proPitchHtml("Keep it all after your trial with Pro")}`
+    : a.mode === "free" ? `<div class="planbadge free"><strong>Free version</strong><span>${freeMax()} AI prompts a day, with ads · workouts, coach, notebook and nutrition guide locked</span></div>${proPitchHtml("Unlock everything with Pro")}`
+    : a.mode === "open" ? `<div class="planbadge pro"><strong>Everything unlocked</strong><span>Payments aren't switched on yet, so all of FitPilot is open</span></div>`
     : `<p style="margin:0"><strong>No active plan</strong></p>${canBuy() ? `<button class="btn sm" data-go-upgrade style="align-self:flex-start">${ic("bolt")}Subscribe</button>` : ""}`}
     ${BILL.smsg ? (BILL.smsg.done ? `<p class="caption" role="status" style="margin:0;color:var(--ink)" data-noi18n>${esc(BILL.smsg.text)}</p>` : statusHtml(BILL.smsg)) : ""}</section>${adsPrivacyHtml()}`;
 }
@@ -12258,7 +12335,7 @@ async function boot() {
     render();
   }
   const [s, db, user] = await Promise.all([use("sample"), use("db"), use("user")]);
-  realSample = s ? gateSample(s) : null;
+  realSample = s ? gateSample(s) : null; mtSampleRaw = s || null; if (MT.on() && MT.q.size) mtFlush();
   const [lim, id] = await Promise.all([s ? s.limits().catch(() => null) : null, user ? user.id() : null]);
   canImages = !!(lim && lim.images);
   const fp = (x) => JSON.stringify(x);
