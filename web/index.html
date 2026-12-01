@@ -3799,7 +3799,7 @@ function renderJournal() {
       <div class="railslot" aria-hidden="true"></div>
     </div>
   </header>
-  <main class="feed pad" id="feed" aria-live="polite">${greetingHtml(s, t)}${quoteHtml()}${trialBannerHtml()}${proBannerHtml()}${alertsHtml()}${feed}${persistent ? "" : `<p class="caption" style="text-align:center">This browser can't save (private browsing may be on). Open FitPilot in a normal window to keep your journal.</p>`}</main>
+  <main class="feed pad" id="feed" aria-live="polite">${greetingHtml(s, t)}${quoteHtml()}${trialBannerHtml()}${proBannerHtml()}${remAskHtml()}${alertsHtml()}${feed}${persistent ? "" : `<p class="caption" style="text-align:center">This browser can't save (private browsing may be on). Open FitPilot in a normal window to keep your journal.</p>`}</main>
   <div class="composer"><div>
     ${usualHtml()}
     ${ui.pickHelp ? `<div class="pickhelp" role="status">${ic("camera")}<div class="grow caption" style="color:var(--ink)">${ui.pickHelp === "camera" ? (liveCamOk() ? "Camera didn't open? Use the camera inside FitPilot instead, or take the photo with your camera app and upload it." : "Camera didn't open? Try the gallery button, or take the photo with your camera app first and then upload it.") : "Photo picker didn't open? Open FitPilot in your phone's browser to add photos, or copy a photo and paste it into the message box."}</div>${ui.pickHelp === "camera" && liveCamOk() ? `<button type="button" class="btn sm" id="pickhelp-live">Use the camera</button>` : ""}<button type="button" class="ib sm" id="pickhelp-x" aria-label="Dismiss">${ic("close")}</button></div>` : ""}
@@ -5120,6 +5120,7 @@ function renderSettings() {
   return `${hdr("Settings")}<div class="pad screen">
     ${previewToolsHtml()}
     ${subscriptionHtml()}
+    ${remindersHtml("card apsec")}
     <section class="card" style="gap:10px">${langPickerHtml("Language")}<p class="caption">Changes every screen, and the AI answers in this language too.${US() ? " Weights in lb, heights in feet and inches." : ""}</p></section>
     <section class="card" style="gap:10px"><span class="label">Your details</span>${P.text ? `<p class="caption" data-noi18n>${esc(P.text)}</p>` : `<p class="caption">Entered by hand.</p>`}
       <button class="btn ghost sm" id="edit" style="align-self:flex-start">Edit my details and rebuild my plan</button></section>
@@ -5163,6 +5164,7 @@ async function exportMyData(btn) {
   finally { if (btn) btn.disabled = false; }
 }
 function bindSettings() {
+  if ($("#reminders")) bindReminders(() => render());
   bindSubscription();
   $$("[data-rv-plan]").forEach(b => b.onclick = () => window.__REVIEW_TOOLS.set({ plan: b.dataset.rvPlan }));
   $$("[data-rv-view]").forEach(b => b.onclick = () => window.__REVIEW_TOOLS.set({ view: b.dataset.rvView }));
@@ -8347,8 +8349,9 @@ function customSectionHtml(minsOf) {
 // Every Monday: runs the weekly check-in (adjusts calories within the usual ±150 kcal) and writes a week-review page.
 // Reminders: in the Android and iPhone apps they're scheduled on the phone, so they arrive even with the app closed;
 // on the website they arrive while FitPilot is open (a tab or the installed app). Everything it does is listed, with Undo.
-const AP_REM = { meals: { on: false, b: "08:30", l: "13:30", d: "20:30" }, water: { on: false, every: 2, from: "09:00", to: "21:00" }, workout: { on: false, time: "18:00" },
-  weigh: { on: false, day: 0, time: "07:30" }, bed: { on: false, time: "22:30" }, streak: { on: false, time: "21:00" } };
+// every reminder is on from the start (people switch off what they don't want); they reach the phone once notifications are allowed
+const AP_REM = { meals: { on: true, b: "08:30", l: "13:30", d: "20:30" }, water: { on: true, every: 2, from: "09:00", to: "21:00" }, workout: { on: true, time: "18:00" },
+  weigh: { on: true, day: 0, time: "07:30" }, bed: { on: true, time: "22:30" }, streak: { on: true, time: "21:00" } };
 const AP_DEF = { daily: true, carry: true, checkin: true, review: true, meals: [] };
 const AP = { log: null, busy: false, again: false, picking: false, armed: null };
 function apCfg() {
@@ -8383,9 +8386,10 @@ async function apRun() {
   try {
     const a = apCfg(), today = dayKey(), now = new Date(), nm = now.getHours() * 60 + now.getMinutes();
     await apLoadLog(); let changed = false;
-    if (a.daily && apOnce("daily:" + today)) changed = (await apDailyLog(a, today)) || changed;
-    for (const m of a.meals) if (m.on !== false && (m.days || [0, 1, 2, 3, 4, 5, 6]).includes(weekdayIdx(today)) && nm >= apHm(m.time)) changed = (await apMeal(m, today)) || changed;
-    if (a.checkin || a.review) changed = (await apWeekly(a, today)) || changed;
+    const pro = !workoutsLocked();
+    if (pro && a.daily && apOnce("daily:" + today)) changed = (await apDailyLog(a, today)) || changed;
+    if (pro) for (const m of a.meals) if (m.on !== false && (m.days || [0, 1, 2, 3, 4, 5, 6]).includes(weekdayIdx(today)) && nm >= apHm(m.time)) changed = (await apMeal(m, today)) || changed;
+    if (pro && (a.checkin || a.review)) changed = (await apWeekly(a, today)) || changed;
     apWebReminders(a, nm, today);
     if (apLN() && (apOnce("sync:" + today) || (loggedDays.has(today) && apOnce("synclog:" + today)))) apNativeSync();
     if (changed) { if (screen === "autopilot") renderAutopilot(); else if (!screen && !S.day && !ui.busy) render(); }
@@ -8471,7 +8475,7 @@ function apReminderList(a) {
   const add = (id, title, body, t, wd, streak) => { const [h, m] = hm(t); out.push({ id, title, body, h, m, wd: wd == null ? null : wd, streak: !!streak }); };
   if (r.meals.on) { add("rb", "Breakfast time", "Log what you ate so today's numbers stay right.", r.meals.b); add("rl", "Lunch time", "Log your lunch in FitPilot.", r.meals.l); add("rd", "Dinner time", "Log your dinner to close the day.", r.meals.d); }
   if (r.water.on) { const every = Math.max(1, Math.min(6, Number(r.water.every) || 2)) * 60; for (let t = apHm(r.water.from), n = 0; t <= apHm(r.water.to) && n < 12; t += every, n++) add("rw" + n, "Drink some water", "A glass now keeps you on track for your water goal.", `${Math.floor(t / 60)}:${t % 60}`); }
-  if (r.workout.on && P.plan && P.plan.days) P.plan.days.forEach((x, i) => { const wd = WEEK.indexOf(x.day); if (wd >= 0) add("rk" + i, `Workout today: ${x.title}`, `${x.exercises.length} exercises are waiting in your Workout Plan.`, r.workout.time, wd); });
+  if (r.workout.on && P.plan && P.plan.days && !workoutsLocked()) P.plan.days.forEach((x, i) => { const wd = WEEK.indexOf(x.day); if (wd >= 0) add("rk" + i, `Workout today: ${x.title}`, `${x.exercises.length} exercises are waiting in your Workout Plan.`, r.workout.time, wd); });
   if (r.weigh.on) add("rg", "Weigh-in day", "Step on the scale before breakfast and add it to your Weight Tracker.", r.weigh.time, Number(r.weigh.day) || 0);
   if (r.bed.on) add("rs", "Time to wind down", "Bed soon helps recovery. Log last night's sleep in the morning.", r.bed.time);
   if (r.streak.on) add("rx", "Keep your streak going", "You haven't logged anything today. Even one meal keeps the streak.", r.streak.time, null, true);
@@ -8491,7 +8495,7 @@ function apWebReminders(a, nm, today) {
 async function apFire(title, body) {
   const T = tr(title), B = tr(body);
   if (typeof Notification !== "undefined" && Notification.permission === "granted") {
-    try { const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if (reg) await reg.showNotification(T, { body: B, tag: "fp-" + title, icon: "icon-192.png" }); else new Notification(T, { body: B }); } catch { try { new Notification(T, { body: B }); } catch {} }
+    try { const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if (reg) await reg.showNotification(T, { body: B, tag: "fp-" + title, icon: "icons/icon-192.png", badge: "icons/favicon-48.png", data: { url: location.origin + location.pathname } }); else new Notification(T, { body: B }); } catch { try { new Notification(T, { body: B }); } catch {} }
   }
   if (!document.hidden) toast(`${T}. ${B}`);
 }
@@ -8554,6 +8558,37 @@ function apRow(id, on, title, sub, extra) {
   return `<div class="aprow"><div class="aprow-t"><span class="strong">${title}</span>${sub ? `<span class="caption">${sub}</span>` : ""}${extra && on ? `<div class="aprow-x">${extra}</div>` : ""}</div>${apSwitch(id, on, title)}</div>`;
 }
 const apTimeIn = (key, v, label) => `<label class="aptime"><span class="caption">${label}</span><input type="time" data-ap-time="${key}" value="${esc(v)}" step="300"></label>`;
+function remPermLine() {
+  const r = apCfg().rem, perm = apPermState(), native = !!apLN(), anyRem = Object.values(r).some(x => x.on);
+  return !anyRem ? "" : perm === "granted" ? `<p class="apperm ok">${ic("check")}<span>Notifications are allowed.</span></p>`
+    : perm === "denied" ? `<p class="apperm">${ic("bell")}<span>Notifications are blocked for FitPilot. Allow them in your ${native ? "phone's Settings" : "browser's site settings"}; until then reminders show inside the app.</span></p>`
+    : perm === "unsupported" ? `<p class="apperm">${ic("bell")}<span>This browser can't show notifications; reminders show inside the app.</span></p>`
+    : `<p class="apperm">${ic("bell")}<span>Allow notifications so reminders reach you.</span><button class="btn sm" id="ap-perm">Allow notifications</button></p>`;
+}
+function remindersHtml(cls) {
+  const a = apCfg(), r = a.rem, native = !!apLN(), permLine = remPermLine();
+  const wdName = (i) => new Date(2024, 0, 1 + i).toLocaleDateString(LOC(), { weekday: "short" });
+  return `<section class="${cls}" id="reminders"><h3 class="apsec-h">${ic("bell")}<span>Reminders</span></h3>
+      ${permLine}
+      ${apRow("ap-r-meals", r.meals.on, "Log my meals", "Three nudges a day.", `${apTimeIn("rem:meals:b", r.meals.b, "Breakfast")}${apTimeIn("rem:meals:l", r.meals.l, "Lunch")}${apTimeIn("rem:meals:d", r.meals.d, "Dinner")}`)}
+      ${apRow("ap-r-water", r.water.on, "Drink water", "Through the day, between the times you choose.", `<label class="aptime"><span class="caption">Every</span><select data-ap-sel="rem:water:every">${[1, 2, 3, 4].map(h => `<option value="${h}" ${Number(r.water.every) === h ? "selected" : ""}>${h} h</option>`).join("")}</select></label>${apTimeIn("rem:water:from", r.water.from, "From")}${apTimeIn("rem:water:to", r.water.to, "To")}`)}
+      ${apRow("ap-r-workout", r.workout.on, "Workout days", P.plan ? "On the days your Workout Plan trains." : "Make a Workout Plan first; then this reminds you on its days.", apTimeIn("rem:workout:time", r.workout.time, "At"))}
+      ${apRow("ap-r-weigh", r.weigh.on, "Weekly weigh-in", "Once a week, before breakfast.", `<label class="aptime"><span class="caption">Day</span><select data-ap-sel="rem:weigh:day">${[0, 1, 2, 3, 4, 5, 6].map(d => `<option value="${d}" ${Number(r.weigh.day) === d ? "selected" : ""}>${esc(wdName(d))}</option>`).join("")}</select></label>${apTimeIn("rem:weigh:time", r.weigh.time, "At")}`)}
+      ${apRow("ap-r-bed", r.bed.on, "Bedtime", "A nudge to wind down.", apTimeIn("rem:bed:time", r.bed.time, "At"))}
+      ${apRow("ap-r-streak", r.streak.on, "Streak saver", "Only on days you haven't logged anything yet.", apTimeIn("rem:streak:time", r.streak.time, "If nothing's logged by"))}
+      <p class="caption apnote">${native ? "Reminders are set on this phone, so they arrive even when FitPilot is closed." : "On the website, reminders arrive while FitPilot is open in a tab or installed as an app. The Android and iPhone apps get them even when closed."}</p>
+    </section>`;
+}
+// the reminder switches and times, wherever they're shown (Autopilot, Settings); rerender redraws that screen
+function bindReminders(rerender) {
+  const a = apCfg(), r = a.rem;
+  const save = async () => { await saveProfile(); apNativeSync(); apRun(); };
+  ["meals", "water", "workout", "weigh", "bed", "streak"].forEach(k => { const b = $("#ap-r-" + k); if (b) b.onclick = async () => {
+    r[k].on = !r[k].on; buzz(6); if (r[k].on && apPermState() === "default") await apAskPermission(); await save(); rerender(); }; });
+  $$("#reminders [data-ap-time]").forEach(inp => inp.onchange = async () => { if (!inp.value) return; const [, x, y] = inp.dataset.apTime.split(":"); r[x][y] = inp.value; await save(); });
+  $$("#reminders [data-ap-sel]").forEach(sel => sel.onchange = async () => { const [, x, y] = sel.dataset.apSel.split(":"); r[x][y] = Number(sel.value); await save(); });
+  const pm = $("#ap-perm"); if (pm) pm.onclick = async () => { await apAskPermission(); rerender(); };
+}
 async function renderAutopilot() {
   if (screen !== "autopilot") return;
   await apLoadLog(); if (screen !== "autopilot") return;
@@ -8587,16 +8622,7 @@ async function renderAutopilot() {
       <p class="caption">Meals you eat most days, added to your journal at their time. Undo removes it for that day.</p>
       ${meals}${picker}${AP.picking ? "" : `<button class="btn ghost full" id="ap-add-meal">${ic("plus")}Add a meal</button>`}
     </section>
-    <section class="card apsec apsec-wide"><h3 class="apsec-h">${ic("bell")}<span>Reminders</span></h3>
-      ${permLine}
-      ${apRow("ap-r-meals", r.meals.on, "Log my meals", "Three nudges a day.", `${apTimeIn("rem:meals:b", r.meals.b, "Breakfast")}${apTimeIn("rem:meals:l", r.meals.l, "Lunch")}${apTimeIn("rem:meals:d", r.meals.d, "Dinner")}`)}
-      ${apRow("ap-r-water", r.water.on, "Drink water", "Through the day, between the times you choose.", `<label class="aptime"><span class="caption">Every</span><select data-ap-sel="rem:water:every">${[1, 2, 3, 4].map(h => `<option value="${h}" ${Number(r.water.every) === h ? "selected" : ""}>${h} h</option>`).join("")}</select></label>${apTimeIn("rem:water:from", r.water.from, "From")}${apTimeIn("rem:water:to", r.water.to, "To")}`)}
-      ${apRow("ap-r-workout", r.workout.on, "Workout days", P.plan ? "On the days your Workout Plan trains." : "Make a Workout Plan first; then this reminds you on its days.", apTimeIn("rem:workout:time", r.workout.time, "At"))}
-      ${apRow("ap-r-weigh", r.weigh.on, "Weekly weigh-in", "Once a week, before breakfast.", `<label class="aptime"><span class="caption">Day</span><select data-ap-sel="rem:weigh:day">${[0, 1, 2, 3, 4, 5, 6].map(d => `<option value="${d}" ${Number(r.weigh.day) === d ? "selected" : ""}>${esc(wdName(d))}</option>`).join("")}</select></label>${apTimeIn("rem:weigh:time", r.weigh.time, "At")}`)}
-      ${apRow("ap-r-bed", r.bed.on, "Bedtime", "A nudge to wind down.", apTimeIn("rem:bed:time", r.bed.time, "At"))}
-      ${apRow("ap-r-streak", r.streak.on, "Streak saver", "Only on days you haven't logged anything yet.", apTimeIn("rem:streak:time", r.streak.time, "If nothing's logged by"))}
-      <p class="caption apnote">${native ? "Reminders are set on this phone, so they arrive even when FitPilot is closed." : "On the website, reminders arrive while FitPilot is open in a tab or installed as an app. The Android and iPhone apps get them even when closed."}</p>
-    </section>
+    ${remindersHtml("card apsec apsec-wide")}
     <section class="card apsec apsec-wide"><h3 class="apsec-h">${ic("list")}<span>What Autopilot did</span></h3>
       ${items.length ? `<div class="aplog">${items.map(x => `<div class="aplog-i ${x.undone ? "undone" : ""}"><span class="caption num aplog-w" data-noi18n>${esc(when(x.at))}</span><span class="grow">${esc(x.text)}</span>${x.undone ? `<span class="caption">Undone</span>` : x.undo ? `<button class="btn ghost sm" data-ap-undo="${esc(x.id)}">Undo</button>` : x.ref ? `<button class="btn ghost sm" data-ap-open="${esc(x.ref)}">Open</button>` : ""}</div>`).join("")}</div>`
         : `<p class="caption">Nothing yet. Autopilot runs when you open FitPilot and every minute while it's open.</p>`}
@@ -8611,11 +8637,8 @@ function bindAutopilot() {
   const sw = (id, get, set) => { const b = $("#" + id); if (b) b.onclick = async () => { set(!get()); buzz(6); await save(); renderAutopilot(); }; };
   sw("ap-daily", () => a.daily, v => a.daily = v); sw("ap-carry", () => a.carry, v => a.carry = v);
   sw("ap-checkin", () => a.checkin, v => a.checkin = v); sw("ap-review", () => a.review, v => a.review = v);
-  ["meals", "water", "workout", "weigh", "bed", "streak"].forEach(k => { const b = $("#ap-r-" + k); if (b) b.onclick = async () => {
-    r[k].on = !r[k].on; buzz(6); if (r[k].on && apPermState() === "default") await apAskPermission(); await save(); renderAutopilot(); }; });
-  $$("[data-ap-time]").forEach(inp => inp.onchange = async () => { if (!inp.value) return; const [kind, x, y] = inp.dataset.apTime.split(":");
-    if (kind === "meal") a.meals[Number(x)].time = inp.value; else r[x][y] = inp.value; await save(); });
-  $$("[data-ap-sel]").forEach(s => s.onchange = async () => { const [, x, y] = s.dataset.apSel.split(":"); r[x][y] = Number(s.value); await save(); });
+  bindReminders(renderAutopilot);
+  $$("[data-ap-time^='meal:']").forEach(inp => inp.onchange = async () => { if (!inp.value) return; a.meals[Number(inp.dataset.apTime.split(":")[1])].time = inp.value; await save(); });
   a.meals.forEach((m, i) => { const b = $("#ap-meal-on-" + i); if (b) b.onclick = async () => { m.on = m.on === false; await save(false); renderAutopilot(); }; });
   $$("[data-ap-mday]").forEach(b => b.onclick = async () => { const [i, d] = b.dataset.apMday.split(":").map(Number), m = a.meals[i], ds = new Set(m.days || [0, 1, 2, 3, 4, 5, 6]);
     if (ds.has(d)) { if (ds.size > 1) ds.delete(d); } else ds.add(d); m.days = [...ds].sort(); await save(false); renderAutopilot(); });
@@ -8628,7 +8651,6 @@ function bindAutopilot() {
     const def = { Breakfast: "08:30", Lunch: "13:30", Snacks: "17:00", Dinner: "20:30" }[f.meal] || "08:30";
     a.meals.push({ id: "m" + uid(), name: f.name, qty: f.qty, type: f.type, kcal: f.kcal, p: f.p, c: f.c, f: f.f, time: def, days: [0, 1, 2, 3, 4, 5, 6], on: true });
     AP.picking = false; await save(false); toast(`${f.name} is on autopilot`); renderAutopilot(); });
-  const pm = $("#ap-perm"); if (pm) pm.onclick = async () => { await apAskPermission(); renderAutopilot(); };
   $("#ap-all").onclick = async () => {
     a.daily = a.carry = a.checkin = a.review = true; Object.keys(r).forEach(k => { if (k !== "workout" || P.plan) r[k].on = true; });
     a.meals.forEach(m => m.on = true); await apAskPermission(); await save(); toast("Autopilot is on"); buzz([10, 30, 10]); renderAutopilot(); };
@@ -12089,6 +12111,18 @@ document.addEventListener("click", async (e) => {
 }, true);
 
 function payHistBtn() { return window.fpBilling && window.fpBilling.history ? `<button class="btn ghost sm" data-pay-history>Payment history</button>` : ""; }
+// Today asks once to allow notifications, so meal, water, workout and streak reminders reach the phone (a browser only asks after a tap)
+function remAskHtml() {
+  if (sel !== dayKey() || !P || apPermState() !== "default" || LSX.get("fp:remAsk") || !Object.values(apCfg().rem).some(x => x.on)) return "";
+  return `<div class="alert remask" style="--a: var(--brand)"><span class="ai">${ic("bell")}</span><p class="grow"><strong>Get reminders on this phone.</strong> Meals, water, workouts and your streak, at the times you choose in Settings.</p>
+    <div class="row" style="gap:6px;flex:none"><button class="btn sm" data-rem-allow>Allow</button><button class="ib sm" data-rem-later aria-label="Not now">${ic("close")}</button></div></div>`;
+}
+document.addEventListener("click", async (e) => {
+  const t = e.target.closest && e.target.closest("[data-rem-allow],[data-rem-later]"); if (!t) return;
+  e.preventDefault(); LSX.set("fp:remAsk", 1);
+  if (t.matches("[data-rem-allow]")) { const ok = await apAskPermission(); toast(ok ? "Reminders are on. Change them in Settings." : "Notifications stay off. You can allow them later in Settings."); apNativeSync(); }
+  render();
+});
 // Reminders on Today: a pass about to end, a renewal coming up, or a renewal payment that failed.
 function proBannerHtml() {
   const a = access(); if (a.mode !== "pro" || sel !== dayKey()) return ""; const l = a.lic, now = Date.now() / 1000;

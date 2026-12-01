@@ -226,6 +226,8 @@
   lock("fpBilling", function () { return billing; });
   lock("fpAds", function () { return ads; });
   window.__FP_SITE = true;
+  // phone browsers show notifications (FitPilot's reminders) only through a service worker
+  if ("serviceWorker" in navigator) window.addEventListener("load", function () { navigator.serviceWorker.register("/sw.js").catch(function () {}); });
   // food search: FitPilot's food table on the server, packaged foods from Open Food Facts (the page's own search adds those)
   var pageFoods = null;
   lock("fpFoods", function () { return function (q) {
