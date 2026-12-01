@@ -6975,7 +6975,7 @@ function fp3dBody(THREE, B, k = 0.02, look = {}) {
   if (look.sculpt !== false) {
     // a golden-era bodybuilder: a thick, square chest pushed forward (handled apart, below), wide shoulders and lats, big arms
     // and legs, a tight waist
-    const BULK = { pec: 0, deltF: .34, deltS: .4, deltR: .3, bi: .2, tri: .21, fore: .3, lat: .36, trap: .28, quad: .44, ham: .27, glute: .18, calf: .38, abs: .1, obl: -.08, midback: .24, erector: .16, hipflex: .02 };   // balanced: round shoulders, full forearms, legs that match the upper body
+    const BULK = { pec: 0, deltF: .34, deltS: .4, deltR: .3, bi: .1, tri: .21, fore: .3, lat: .36, trap: .28, quad: .44, ham: .27, glute: .18, calf: .38, abs: .1, obl: -.08, midback: .24, erector: .16, hipflex: .02 };   // balanced: round shoulders, full forearms, legs that match the upper body
     const gPec = m.groups.indexOf("pec"), pecF = new Float32Array(nv);
     const nrm0 = geo.attributes.normal.array, disp = new Float32Array(nv), cutAmt = new Float32Array(nv);
     const gAbs = m.groups.indexOf("abs");
@@ -6988,11 +6988,11 @@ function fp3dBody(THREE, B, k = 0.02, look = {}) {
       // the chest: a natural, well-built men's chest, broad and fairly flat in front, full from the collarbone down, with a clear
       // lower edge curving up to the armpit; no extra pump
       const pm = A.M[v * 20 + gPec] / 255, zc = pos[v * 3 + 2];
-      pecF[v] = 0.13 * Math.min(1, pm * 1.4) * (0.9 + 0.15 * Math.exp(-(((zc - 6.7) / 0.8) ** 2)));
+      pecF[v] = 0.075 * Math.min(1, pm * 1.4) * (0.9 + 0.15 * Math.exp(-(((zc - 6.7) / 0.8) ** 2)));
       const ab = A.M[v * 20 + gAbs] / 255, px = pos[v * 3], pz = pos[v * 3 + 2];
       let grid = Math.exp(-((px / 0.07) ** 2)); for (const zl of lines) grid = Math.max(grid, Math.exp(-(((pz - zl) / 0.075) ** 2)));
       const cut = Math.min(1, edge * 2.6) * 0.14 + ab * grid * 0.1;
-      disp[v] = bulk - cut + 0.15 * Math.abs(biPeak[v]); cutAmt[v] = Math.min(1, cut / 0.08);   // + the biceps' peak
+      disp[v] = bulk - cut + 0.07 * Math.abs(biPeak[v]); cutAmt[v] = Math.min(1, cut / 0.08);   // + the biceps' peak
     }
     // smooth the field over the mesh twice, so the cuts are soft valleys rather than steps
     const nb = Array.from({ length: nv }, () => []); for (let t = 0; t < A.T.length; t += 3) { const a = A.T[t], b = A.T[t + 1], c = A.T[t + 2]; nb[a].push(b, c); nb[b].push(a, c); nb[c].push(a, b); }
@@ -7056,7 +7056,7 @@ function fp3dBody(THREE, B, k = 0.02, look = {}) {
   const uGlow = { value: 1 };
   const uFlex = { value: new THREE.Vector2() };
   mat.onBeforeCompile = (sh) => { sh.uniforms.uGlow = uGlow; sh.uniforms.uAnat = uAnat; sh.uniforms.uFlex = uFlex; sh.uniforms.uWork = uWork;
-    sh.vertexShader = "uniform vec4 uWork;\nattribute vec3 aZone;\nvarying vec3 vZone;\nuniform vec2 uFlex;\nattribute float aBic;\nattribute float aAO;\nvarying float vAO;\nattribute vec3 aAn;\nattribute vec3 aFx;\nvarying vec3 vAn;\nvarying vec3 vFx;\nattribute float aGlow;\nattribute float aMus;\nattribute vec4 aCut;\nattribute vec2 aCut2;\nvarying float vGlow;\nvarying float vMus;\nvarying vec3 vRest;\nvarying vec4 vCut;\nvarying vec2 vCut2;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\ntransformed += objectNormal * abs(aBic) * (aBic > 0.0 ? uFlex.x : uFlex.y) * 0.3;\ntransformed += objectNormal * aZone.y * uWork.z * 0.07;\nvZone = aZone;\nvAO = aAO; vAn = aAn; vFx = aFx;\nvGlow = aGlow; vMus = aMus; vRest = position; vCut = aCut; vCut2 = aCut2;");
+    sh.vertexShader = "uniform vec4 uWork;\nattribute vec3 aZone;\nvarying vec3 vZone;\nuniform vec2 uFlex;\nattribute float aBic;\nattribute float aAO;\nvarying float vAO;\nattribute vec3 aAn;\nattribute vec3 aFx;\nvarying vec3 vAn;\nvarying vec3 vFx;\nattribute float aGlow;\nattribute float aMus;\nattribute vec4 aCut;\nattribute vec2 aCut2;\nvarying float vGlow;\nvarying float vMus;\nvarying vec3 vRest;\nvarying vec4 vCut;\nvarying vec2 vCut2;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\ntransformed += objectNormal * abs(aBic) * (aBic > 0.0 ? uFlex.x : uFlex.y) * 0.16;\ntransformed += objectNormal * aZone.y * uWork.z * 0.07;\nvZone = aZone;\nvAO = aAO; vAn = aAn; vFx = aFx;\nvGlow = aGlow; vMus = aMus; vRest = position; vCut = aCut; vCut2 = aCut2;");
     // fibres run mostly along the limbs (up and down the rest pose), about 1 cm apart, broken up so they don't read as stripes
     sh.fragmentShader = "uniform vec4 uWork;\nvarying vec3 vZone;\n" + FP3D_SKIN_GLSL + "varying float vAO;\nuniform float uGlow;\nuniform float uAnat;\nvarying vec3 vAn;\nvarying vec3 vFx;\nvarying float vGlow;\nvarying float vMus;\nvarying vec3 vRest;\nvarying vec4 vCut;\nvarying vec2 vCut2;\n" + CUT_GLSL + "\n" + sh.fragmentShader
       .replace("#include <color_fragment>", `#include <color_fragment>
@@ -8225,7 +8225,7 @@ let fp3dTries = 0;
 
 // ---- 3D snapshots: the exercise list, a workout's banner and the workout tiles show a still of the 3D athlete at the hardest
 // point of the rep, made once offscreen (one at a time) and kept on the phone; the line drawing shows until it's ready
-const SNAP_V = 9, snapMem = new Map(); let snapQ = Promise.resolve(), snapOff = false;
+const SNAP_V = 10, snapMem = new Map(); let snapQ = Promise.resolve(), snapOff = false;
 function fp3dSnap(name, px, load = 0) {
   const mo = moveFor(name), m = MOVES[mo.id] || MOVES.stand, eq = fp3dEquip(name, m, load), key = `fp:snap${SNAP_V}:${fp3dAnatPref() ? "m" : "s"}:${px}:${mo.id}:${eq || ""}:${(mo.main || [])[0] || ""}`;
   if (snapMem.has(key)) return snapMem.get(key);
