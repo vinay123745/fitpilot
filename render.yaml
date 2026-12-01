@@ -1,0 +1,45 @@
+# FitPilot on Render: one web service serves the app, the payment checks and the AI.
+# Secrets are NOT in this file: add them in Render → your service → Environment (sync: false below means "ask me").
+services:
+  - type: web
+    name: fitpilot
+    runtime: python
+    plan: starter            # always on; the free plan sleeps after 15 minutes, which breaks payment returns
+    region: singapore        # closest Render region to India
+    buildCommand: sh server/build.sh
+    startCommand: python3 server/main.py
+    healthCheckPath: /health
+    domains:
+      - fitpilotcoach.com
+      - www.fitpilotcoach.com
+    envVars:
+      - key: PUBLIC_URL
+        value: https://fitpilotcoach.com
+      - key: LICENSE_SECRET
+        generateValue: true
+      - key: ADMIN_KEY
+        generateValue: true
+      - key: CLIENT_IP_HEADER
+        value: auto
+      - key: TRIAL_DAYS
+        value: "7"
+      - key: FREE_PROMPTS
+        value: "3"
+      - key: BUSINESS_NAME
+        sync: false
+      - key: BUSINESS_EMAIL
+        sync: false
+      - key: BUSINESS_ADDRESS
+        sync: false
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: ADSENSE_CLIENT
+        sync: false

@@ -1,0 +1,784 @@
+"""FitPilot server: the website, secure payments (Razorpay UPI/cards, Stripe cards), Pro licences, the AI chain and ads settings.
+
+Standard library only (Python 3.10+). Every secret comes from environment variables set on the host (Render, GoDaddy, ...),
+never from files in this folder. Run:  python3 main.py   (PORT defaults to 8000)
+
+There are no accounts and no database: after a payment the server signs a licence code that the phone keeps. The server never
+trusts the phone about money: it asks Razorpay or Stripe for the payment's status and amount with your secret keys first.
+"""
+from __future__ import annotations
+
+import base64, hashlib, hmac, json, mimetypes, os, re, secrets, sys, threading, time, urllib.error, urllib.parse, urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+WEB = os.path.abspath(os.environ.get("WEB_DIR") or os.path.join(HERE, "web"))     # the app's files
+EXTRA = os.path.join(HERE, "public")                                             # standalone.js, config.js, legal pages
+
+
+def env(name: str, default: str = "") -> str:
+    return (os.environ.get(name) or default).strip()
+
+
+def env_int(name: str, default: int) -> int:
+    try:
+        return int(float(env(name, str(default))))
+    except ValueError:
+        return default
+
+
+def env_bool(name: str, default: bool) -> bool:
+    v = env(name).lower()
+    return default if not v else v in ("1", "true", "yes", "on")
+
+
+def log(*a):
+    print(time.strftime("%Y-%m-%d %H:%M:%S"), *a, flush=True)
+
+
+# ---------------------------------------------------------------- settings
+PUBLIC_URL = env("PUBLIC_URL").rstrip("/")
+LICENSE_SECRET = env("LICENSE_SECRET")
+SIGNING_OK = len(LICENSE_SECRET) >= 24 and "example" not in LICENSE_SECRET.lower()
+RZP_ID, RZP_SECRET = env("RAZORPAY_KEY_ID"), env("RAZORPAY_KEY_SECRET")
+STRIPE_KEY = env("STRIPE_SECRET_KEY")
+TRIAL_DAYS = env_int("TRIAL_DAYS", 7)
+FREE_TIER = env_bool("FREE_TIER_ENABLED", True)
+FREE_PROMPTS = env_int("FREE_PROMPTS", 3)
+PRO_PROMPTS = env_int("PRO_PROMPTS", 100)
+DAILY_AI_LIMIT = env_int("DAILY_AI_LIMIT", 150)
+IP_DAILY_AI_LIMIT = env_int("IP_DAILY_AI_LIMIT", 1000)
+IP_RATE_PER_MIN = env_int("IP_RATE_LIMIT_PER_MIN", 90)
+BILLING_RATE_PER_MIN = env_int("BILLING_RATE_PER_MIN", 30)
+TRIALS_PER_IP = env_int("TRIALS_PER_IP_PER_DAY", 20)
+PAID_AI_DAILY = env_int("PAID_AI_DAILY_LIMIT", 500)
+CLIENT_IP_HEADER = env("CLIENT_IP_HEADER", "auto").lower()
+ADMIN_KEY = env("ADMIN_KEY")
+
+with open(os.path.join(HERE, "prices.json"), encoding="utf-8") as f:
+    PRICE_TABLE = json.load(f)
+for cur, plans in PRICE_TABLE["prices"].items():          # PRICE_INR_MONTHLY=399 fixes one local price by hand
+    for plan in list(plans):
+        v = env(f"PRICE_{cur}_{plan.upper()}")
+        if v:
+            try:
+                plans[plan] = float(v)
+            except ValueError:
+                pass
+for k, p in PRICE_TABLE["passes"].items():
+    p["price"] = PRICE_TABLE["prices"]["INR"][k]
+PLAN_DAYS = {"monthly": 30, "yearly": 365, "pass1": 31, "pass3": 92, "pass12": 366}
+ZERO_DEC = {"JPY", "KRW", "IDR", "VND", "CLP"}
+
+
+def promo_codes() -> dict:
+    """PROMO_CODES=LAUNCH20=20,FRIENDS=50@2026-12-31"""
+    out = {}
+    for part in env("PROMO_CODES").split(","):
+        m = re.fullmatch(r"\s*([A-Za-z0-9_-]{2,24})\s*=\s*(\d{1,2})\s*(?:@\s*(\d{4}-\d{2}-\d{2}))?\s*", part)
+        if m and 1 <= int(m.group(2)) <= 90:
+            until = m.group(3)
+            if until and time.strftime("%Y-%m-%d") > until:
+                continue
+            out[m.group(1).upper()] = {"percent": int(m.group(2)), "until": until}
+    return out
+
+
+def price_of(cur: str, plan: str, promo: str | None) -> float:
+    v = float(PRICE_TABLE["prices"][cur][plan])
+    pc = promo_codes().get(str(promo or "").upper())
+    if pc:
+        dec = 0 if cur in ZERO_DEC or cur == "INR" else 2
+        f = 10 ** dec
+        v = max(round(v * (100 - pc["percent"]) / 100 * f) / f, 1 if not dec else 0.5)
+    return v
+
+
+def minor(cur: str, v: float) -> int:
+    return int(round(v)) if cur in ZERO_DEC else int(round(v * 100))
+
+
+def providers() -> list[str]:
+    if not SIGNING_OK:
+        return []
+    out = []
+    if RZP_ID and RZP_SECRET:
+        out.append("razorpay")
+    if STRIPE_KEY:
+        out.append("stripe")
+    return out
+
+
+# ---------------------------------------------------------------- signing (licences and trials)
+def b64e(b: bytes) -> str:
+    return base64.urlsafe_b64encode(b).decode().rstrip("=")
+
+
+def b64d(s: str) -> bytes:
+    return base64.urlsafe_b64decode(s + "=" * (-len(s) % 4))
+
+
+def sign(kind: str, payload: dict) -> str:
+    body = b64e(json.dumps(payload, separators=(",", ":"), sort_keys=True).encode())
+    mac = hmac.new(LICENSE_SECRET.encode(), f"{kind}.{body}".encode(), hashlib.sha256).digest()
+    return f"{kind}.{body}.{b64e(mac)}"
+
+
+def unsign(kind: str, token: str) -> dict | None:
+    if not SIGNING_OK or not isinstance(token, str) or len(token) > 4096:
+        return None
+    parts = token.strip().split(".")
+    if len(parts) != 3 or parts[0] != kind:
+        return None
+    want = hmac.new(LICENSE_SECRET.encode(), f"{kind}.{parts[1]}".encode(), hashlib.sha256).digest()
+    try:
+        if not hmac.compare_digest(want, b64d(parts[2])):
+            return None
+        return json.loads(b64d(parts[1]))
+    except Exception:
+        return None
+
+
+def licence(p: dict) -> dict:
+    """The licence object the app keeps: the signed code plus readable fields."""
+    p = dict(p)
+    p["iat"] = int(time.time())
+    code = sign("FP1", p)
+    out = {k: p.get(k) for k in ("plan", "provider", "exp", "renews", "ends", "prepaid", "cancelled", "paid", "state")}
+    out.update(license=code, active=p.get("exp", 0) > time.time() and p.get("state") != "refunded")
+    return out
+
+
+# ---------------------------------------------------------------- outbound HTTP
+class Upstream(Exception):
+    def __init__(self, status: int, body):
+        super().__init__(f"upstream {status}")
+        self.status, self.body = status, body
+
+
+def http(method: str, url: str, *, headers=None, form=None, data=None, timeout=25):
+    h = dict(headers or {})
+    body = None
+    if form is not None:
+        body = urllib.parse.urlencode(form).encode()
+        h["Content-Type"] = "application/x-www-form-urlencoded"
+    elif data is not None:
+        body = json.dumps(data).encode()
+        h["Content-Type"] = "application/json"
+    req = urllib.request.Request(url, data=body, method=method, headers=h)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            raw = r.read()
+            return json.loads(raw or b"{}")
+    except urllib.error.HTTPError as e:
+        raw = e.read()
+        try:
+            j = json.loads(raw)
+        except Exception:
+            j = {"raw": raw[:300].decode("utf-8", "replace")}
+        raise Upstream(e.code, j)
+
+
+def rzp(method: str, path: str, data=None):
+    auth = base64.b64encode(f"{RZP_ID}:{RZP_SECRET}".encode()).decode()
+    return http(method, "https://api.razorpay.com/v1" + path, headers={"Authorization": "Basic " + auth}, data=data)
+
+
+def stripe(method: str, path: str, form=None):
+    return http(method, "https://api.stripe.com/v1" + path, headers={"Authorization": "Bearer " + STRIPE_KEY}, form=form)
+
+
+# ---------------------------------------------------------------- errors the app understands
+class Err(Exception):
+    def __init__(self, status: int, code: str, message: str):
+        super().__init__(message)
+        self.status, self.code, self.message = status, code, message
+
+
+PAY_FAIL = "We couldn't confirm that payment with the payment service. If money left your account, it will be refunded automatically."
+
+
+# ---------------------------------------------------------------- Razorpay: UPI (Google Pay, PhonePe, Amazon Pay, any UPI app) and cards
+RZP_PLANS: dict[str, str] = {}
+RZP_LOCK = threading.Lock()
+
+
+def rzp_plan(plan: str, amount: int) -> str:
+    pinned = env(f"RAZORPAY_PLAN_{plan.upper()}")
+    if pinned and amount == minor("INR", PRICE_TABLE["prices"]["INR"][plan]):
+        return pinned
+    key = f"{plan}:{amount}"
+    with RZP_LOCK:
+        if key not in RZP_PLANS:
+            p = rzp("POST", "/plans", {"period": "monthly" if plan == "monthly" else "yearly", "interval": 1,
+                                        "item": {"name": f"FitPilot Pro {plan}", "amount": amount, "currency": "INR"}})
+            RZP_PLANS[key] = p["id"]
+            log(f"Razorpay plan created: {plan} {amount} paise = {p['id']} (set RAZORPAY_PLAN_{plan.upper()} to keep it)")
+        return RZP_PLANS[key]
+
+
+def rzp_start(body: dict) -> dict:
+    plan, promo = body.get("plan"), body.get("promo")
+    if plan not in PLAN_DAYS:
+        raise Err(400, "bad_plan", "Pick a plan first.")
+    amount = minor("INR", price_of("INR", plan, promo))
+    notes = {"plan": plan, "promo": str(promo or "")[:24]}
+    if plan in ("monthly", "yearly"):
+        sub = rzp("POST", "/subscriptions", {"plan_id": rzp_plan(plan, amount), "total_count": 120 if plan == "monthly" else 10,
+                                              "customer_notify": 1, "notes": notes})
+        return {"key": RZP_ID, "subscription_id": sub["id"], "amount": amount, "currency": "INR"}
+    order = rzp("POST", "/orders", {"amount": amount, "currency": "INR", "receipt": "fp_" + secrets.token_hex(6), "notes": notes})
+    return {"key": RZP_ID, "order_id": order["id"], "amount": amount, "currency": "INR"}
+
+
+def rzp_pass_licence(order: dict, pay: dict) -> dict:
+    plan = (order.get("notes") or {}).get("plan")
+    if plan not in ("pass1", "pass3", "pass12"):
+        raise Err(402, "failed", PAY_FAIL)
+    if pay.get("order_id") != order["id"] or int(pay.get("amount", -1)) != int(order["amount"]) or pay.get("currency") != "INR":
+        raise Err(402, "failed", PAY_FAIL)
+    if pay.get("status") == "authorized":                       # automatic capture is off: capture it ourselves
+        pay = rzp("POST", f"/payments/{pay['id']}/capture", {"amount": order["amount"], "currency": "INR"})
+    if pay.get("status") != "captured":
+        raise Err(402, "failed", PAY_FAIL)
+    now = int(time.time())
+    days = PLAN_DAYS[plan]
+    log("licence issued: razorpay pass", plan, pay["id"][-6:])
+    return licence({"plan": plan, "provider": "razorpay_pass", "pid": pay["id"], "prepaid": True, "ends": now + days * 86400,
+                    "exp": now + (days + 3) * 86400, "paid": {"at": now, "amount": order["amount"] / 100, "cur": "INR"}})
+
+
+def rzp_sub_licence(sub: dict) -> dict:
+    plan = (sub.get("notes") or {}).get("plan") or "monthly"
+    if sub.get("status") not in ("active", "authenticated", "pending"):
+        raise Err(402, "failed", PAY_FAIL)
+    now = int(time.time())
+    end = int(sub.get("current_end") or 0) or now + PLAN_DAYS[plan] * 86400
+    return licence({"plan": plan, "provider": "razorpay", "sid": sub["id"], "renews": end, "exp": end + 3 * 86400,
+                    "cancelled": bool(sub.get("ended_at")) or sub.get("status") == "cancelled"})
+
+
+def rzp_verify(body: dict) -> dict:
+    pid, sig = str(body.get("payment_id") or ""), str(body.get("signature") or "")
+    oid, sid = str(body.get("order_id") or ""), str(body.get("subscription_id") or "")
+    if not re.fullmatch(r"pay_\w{6,40}", pid) or not sig:
+        raise Err(400, "failed", PAY_FAIL)
+    msg = f"{oid}|{pid}" if oid else f"{pid}|{sid}"
+    want = hmac.new(RZP_SECRET.encode(), msg.encode(), hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(want, sig):
+        log("razorpay signature mismatch")
+        raise Err(402, "failed", PAY_FAIL)
+    if oid:
+        return rzp_pass_licence(rzp("GET", f"/orders/{urllib.parse.quote(oid)}"), rzp("GET", f"/payments/{urllib.parse.quote(pid)}"))
+    if not re.fullmatch(r"sub_\w{6,40}", sid):
+        raise Err(400, "failed", PAY_FAIL)
+    return rzp_sub_licence(rzp("GET", f"/subscriptions/{urllib.parse.quote(sid)}"))
+
+
+def rzp_status(body: dict) -> dict:
+    """The person paid in their UPI app and the page closed before it came back: ask Razorpay directly."""
+    oid, sid = str(body.get("order_id") or ""), str(body.get("subscription_id") or "")
+    if re.fullmatch(r"order_\w{6,40}", oid):
+        order = rzp("GET", f"/orders/{oid}")
+        for pay in rzp("GET", f"/orders/{oid}/payments").get("items", []):
+            if pay.get("status") in ("captured", "authorized"):
+                return {"license": rzp_pass_licence(order, pay)}
+        return {"pending": order.get("status") != "paid"}
+    if re.fullmatch(r"sub_\w{6,40}", sid):
+        sub = rzp("GET", f"/subscriptions/{sid}")
+        if sub.get("status") == "active":
+            return {"license": rzp_sub_licence(sub)}
+        return {"pending": sub.get("status") in ("created", "authenticated", "pending")}
+    raise Err(400, "bad_request", "Nothing to check.")
+
+
+# ---------------------------------------------------------------- Stripe: cards, Google Pay, Apple Pay (every other country)
+def stripe_start(body: dict) -> dict:
+    plan, cur, promo = body.get("plan"), str(body.get("currency") or "USD").upper(), body.get("promo")
+    if plan not in ("monthly", "yearly") or cur not in PRICE_TABLE["prices"] or "stripe" not in PRICE_TABLE["pay_with"].get(cur, []):
+        raise Err(400, "bad_plan", "That plan or currency isn't available.")
+    base = PUBLIC_URL or body.get("_origin") or ""
+    form = {
+        "mode": "subscription",
+        "line_items[0][quantity]": "1",
+        "line_items[0][price_data][currency]": cur.lower(),
+        "line_items[0][price_data][unit_amount]": str(minor(cur, price_of(cur, plan, promo))),
+        "line_items[0][price_data][recurring][interval]": "month" if plan == "monthly" else "year",
+        "line_items[0][price_data][product_data][name]": "FitPilot Pro " + ("Monthly" if plan == "monthly" else "Yearly"),
+        "metadata[plan]": plan, "subscription_data[metadata][plan]": plan,
+        "success_url": base + "/?fp_stripe={CHECKOUT_SESSION_ID}",
+        "cancel_url": base + "/?fp_stripe_cancel=1",
+    }
+    if env_bool("STRIPE_AUTOMATIC_TAX", False):
+        form["automatic_tax[enabled]"] = "true"
+    s = stripe("POST", "/checkout/sessions", form)
+    return {"url": s["url"], "session_id": s["id"]}
+
+
+def stripe_sub_licence(sub: dict, plan: str | None = None) -> dict:
+    plan = plan or (sub.get("metadata") or {}).get("plan") or "monthly"
+    item = ((sub.get("items") or {}).get("data") or [{}])[0]
+    end = int(sub.get("current_period_end") or item.get("current_period_end") or 0) or int(time.time()) + PLAN_DAYS[plan] * 86400
+    ok = sub.get("status") in ("active", "trialing", "past_due")
+    return licence({"plan": plan, "provider": "stripe", "sid": sub["id"], "renews": end, "exp": end + 3 * 86400 if ok else int(time.time()) - 1,
+                    "cancelled": bool(sub.get("cancel_at_period_end")) or sub.get("status") == "canceled", "state": sub.get("status")})
+
+
+def stripe_verify(body: dict) -> dict:
+    sid = str(body.get("session_id") or "")
+    if not re.fullmatch(r"cs_\w{10,120}", sid):
+        raise Err(400, "failed", PAY_FAIL)
+    s = stripe("GET", f"/checkout/sessions/{sid}?expand[]=subscription")
+    if s.get("status") != "complete" or s.get("payment_status") not in ("paid", "no_payment_required"):
+        return {"pending": True}
+    sub = s.get("subscription")
+    if not isinstance(sub, dict):
+        raise Err(402, "failed", PAY_FAIL)
+    log("licence issued: stripe", (s.get("metadata") or {}).get("plan"))
+    return {"license": stripe_sub_licence(sub, (s.get("metadata") or {}).get("plan"))}
+
+
+# ---------------------------------------------------------------- licence upkeep: refresh, cancel, history
+def refresh(code: str) -> dict:
+    p = unsign("FP1", code)
+    if not p:
+        raise Err(400, "bad_license", "That licence code isn't valid.")
+    try:
+        if p.get("provider") == "razorpay" and p.get("sid") and RZP_SECRET:
+            return rzp_sub_licence(rzp("GET", f"/subscriptions/{p['sid']}"))
+        if p.get("provider") == "stripe" and p.get("sid") and STRIPE_KEY:
+            return stripe_sub_licence(stripe("GET", f"/subscriptions/{p['sid']}"), p.get("plan"))
+        if p.get("provider") == "razorpay_pass" and p.get("pid") and RZP_SECRET:
+            pay = rzp("GET", f"/payments/{p['pid']}")
+            if pay.get("status") == "refunded" or pay.get("amount_refunded"):
+                p.update(state="refunded", exp=int(time.time()) - 1)
+            return licence(p)
+    except Upstream as e:
+        log("licence check failed upstream", e.status)
+    except Err:
+        p.update(exp=int(time.time()) - 1)
+        return licence(p)
+    return licence(p)          # the provider can't be reached: keep the signed licence as it was
+
+
+def cancel(code: str) -> dict:
+    p = unsign("FP1", code)
+    if not p:
+        raise Err(400, "bad_license", "That licence code isn't valid.")
+    if p.get("provider") == "razorpay" and p.get("sid"):
+        rzp("POST", f"/subscriptions/{p['sid']}/cancel", {"cancel_at_cycle_end": 1})
+    elif p.get("provider") == "stripe" and p.get("sid"):
+        stripe("POST", f"/subscriptions/{p['sid']}", {"cancel_at_period_end": "true"})
+    else:
+        raise Err(400, "none", "A pass is paid once, so there's nothing to cancel. It simply ends.")
+    p["cancelled"] = True
+    return licence(p)
+
+
+def history(code: str) -> dict:
+    p = unsign("FP1", code)
+    if not p:
+        raise Err(400, "none", "No purchase on this device.")
+    rows = []
+    try:
+        if p.get("provider") == "razorpay_pass" and p.get("pid"):
+            x = rzp("GET", f"/payments/{p['pid']}")
+            rows.append({"id": x["id"], "date": x.get("created_at"), "amount": x.get("amount", 0) / 100, "currency": x.get("currency"), "status": x.get("status"), "receipt": None, "pdf": None})
+        elif p.get("provider") == "razorpay" and p.get("sid"):
+            for x in rzp("GET", f"/invoices?subscription_id={p['sid']}").get("items", []):
+                rows.append({"id": x["id"], "date": x.get("paid_at") or x.get("date"), "amount": x.get("amount_paid", 0) / 100, "currency": x.get("currency"), "status": x.get("status"), "receipt": x.get("short_url"), "pdf": None})
+        elif p.get("provider") == "stripe" and p.get("sid"):
+            for x in stripe("GET", f"/invoices?subscription={p['sid']}&limit=24").get("data", []):
+                cur = str(x.get("currency", "usd")).upper()
+                rows.append({"id": x["id"], "date": x.get("created"), "amount": x.get("amount_paid", 0) / (1 if cur in ZERO_DEC else 100), "currency": cur, "status": x.get("status"), "receipt": x.get("hosted_invoice_url"), "pdf": x.get("invoice_pdf")})
+    except Upstream as e:
+        log("history upstream", e.status)
+    return {"provider": p.get("provider"), "plan": p.get("plan"), "payments": rows,
+            "business": {"name": env("BUSINESS_NAME", "FitPilot"), "address": env("BUSINESS_ADDRESS"), "tax_id": env("BUSINESS_TAX_ID"), "product": "FitPilot Pro", "url": PUBLIC_URL or None}}
+
+
+def manage(code: str) -> dict:
+    p = unsign("FP1", code)
+    if not p or p.get("prepaid"):
+        raise Err(400, "none", "A pass is paid once, so there's no payment method to change.")
+    if p.get("provider") == "stripe" and p.get("sid"):
+        sub = stripe("GET", f"/subscriptions/{p['sid']}")
+        s = stripe("POST", "/billing_portal/sessions", {"customer": sub["customer"], "return_url": PUBLIC_URL or "/"})
+        return {"url": s["url"]}
+    if p.get("provider") == "razorpay" and p.get("sid"):
+        sub = rzp("GET", f"/subscriptions/{p['sid']}")
+        return {"url": sub.get("short_url")}
+    raise Err(400, "none", "Nothing to manage.")
+
+
+# ---------------------------------------------------------------- AI: free keys first, paid backups after, FitPilot's own engine last
+def _p(name, url, model, vision=False, paid=False, key_env=None):
+    return {"name": name, "url": url, "model": env(f"{name.upper()}_MODEL", model), "vision": vision, "paid": paid,
+            "key": env(key_env or f"{name.upper()}_API_KEY")}
+
+
+def ai_chain() -> list[dict]:
+    cf_acct = env("CLOUDFLARE_ACCOUNT_ID")
+    chain = [
+        _p("gemini", "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", "gemini-2.5-flash", True),
+        _p("groq", "https://api.groq.com/openai/v1/chat/completions", "llama-3.3-70b-versatile"),
+        _p("mistral", "https://api.mistral.ai/v1/chat/completions", "mistral-small-latest", True),
+        _p("cloudflare", f"https://api.cloudflare.com/client/v4/accounts/{cf_acct}/ai/v1/chat/completions", "@cf/meta/llama-3.3-70b-instruct-fp8-fast", key_env="CLOUDFLARE_API_TOKEN"),
+        _p("zai", "https://api.z.ai/api/paas/v4/chat/completions", "glm-4.5-flash"),
+        _p("nvidia", "https://integrate.api.nvidia.com/v1/chat/completions", "meta/llama-3.3-70b-instruct"),
+        _p("llm7", "https://api.llm7.io/v1/chat/completions", "default"),
+        _p("openrouter", "https://openrouter.ai/api/v1/chat/completions", "meta-llama/llama-3.3-70b-instruct:free"),
+        _p("modelscope", "https://api-inference.modelscope.cn/v1/chat/completions", "Qwen/Qwen2.5-72B-Instruct"),
+        _p("glm", "https://open.bigmodel.cn/api/paas/v4/chat/completions", "glm-4-flash"),
+        _p("ollama", "https://ollama.com/v1/chat/completions", "gpt-oss:120b"),
+        _p("cerebras", "https://api.cerebras.ai/v1/chat/completions", "llama-3.3-70b"),
+        _p("sambanova", "https://api.sambanova.ai/v1/chat/completions", "Meta-Llama-3.3-70B-Instruct"),
+        _p("deepseek", "https://api.deepseek.com/chat/completions", "deepseek-chat", paid=True),
+        _p("openai", "https://api.openai.com/v1/chat/completions", "gpt-5.4-mini", True, paid=True),
+        _p("xai", "https://api.x.ai/v1/chat/completions", "grok-4.3", True, paid=True),
+    ]
+    if cf_acct == "":
+        chain = [c for c in chain if c["name"] != "cloudflare"]
+    for i in range(1, 6):
+        if env(f"AI_EXTRA_{i}_URL") and env(f"AI_EXTRA_{i}_MODEL"):
+            u = env(f"AI_EXTRA_{i}_URL").rstrip("/")
+            chain.append({"name": f"extra{i}", "url": u if u.endswith("/chat/completions") else u + "/chat/completions", "model": env(f"AI_EXTRA_{i}_MODEL"),
+                          "vision": env_bool(f"AI_EXTRA_{i}_VISION", False), "paid": False, "key": env(f"AI_EXTRA_{i}_KEY")})
+    order = [x.strip() for x in env("AI_CHAIN").split(",") if x.strip()]
+    if order:
+        chain = [c for n in order for c in chain if c["name"] == n] + [c for c in chain if c["name"].startswith("extra")]
+    return [c for c in chain if c["key"] or c["name"].startswith("extra")]
+
+
+REST: dict[str, float] = {}          # provider -> resting until (epoch)
+COUNTS: dict[str, int] = {}          # per-day counters: "ai:<device>", "ip:<ip>", "trial:<ip>", "paid"
+COUNT_DAY = [time.strftime("%Y-%m-%d")]
+LOCK = threading.Lock()
+
+
+def bump(key: str, n: int = 1) -> int:
+    with LOCK:
+        today = time.strftime("%Y-%m-%d")
+        if COUNT_DAY[0] != today:
+            COUNTS.clear(); COUNT_DAY[0] = today
+        COUNTS[key] = COUNTS.get(key, 0) + n
+        return COUNTS[key]
+
+
+def count(key: str) -> int:
+    with LOCK:
+        return COUNTS.get(key, 0) if COUNT_DAY[0] == time.strftime("%Y-%m-%d") else 0
+
+
+def to_messages(prompt, as_json: bool, images: list[str]) -> list[dict]:
+    turns = [{"role": "user", "content": prompt}] if isinstance(prompt, str) else [
+        {"role": "assistant" if t.get("role") == "assistant" else "user", "content": str(t.get("content", ""))} for t in prompt if isinstance(t, dict)]
+    if not turns:
+        raise Err(400, "bad_request", "Nothing to answer.")
+    if images:
+        last = turns[-1]
+        last["content"] = [{"type": "text", "text": last["content"]}] + [{"type": "image_url", "image_url": {"url": u}} for u in images]
+    sys_msg = "You are FitPilot's assistant. Be accurate, brief and practical. General fitness guidance only, never medical advice."
+    if as_json:
+        sys_msg += " Reply with one valid JSON value only: no prose, no code fences."
+    return [{"role": "system", "content": sys_msg}] + turns
+
+
+def parse_json(text: str):
+    t = text.strip()
+    t = re.sub(r"^```(?:json)?\s*|\s*```$", "", t)
+    try:
+        return json.loads(t)
+    except Exception:
+        m = re.search(r"(\{.*\}|\[.*\])", t, re.S)
+        if m:
+            return json.loads(m.group(1))
+        raise
+
+
+def ask_ai(prompt, as_json: bool, images: list[str], fast: bool):
+    msgs = to_messages(prompt, as_json, images)
+    last_err = "unavailable"
+    for p in ai_chain():
+        if REST.get(p["name"], 0) > time.time() or (images and not p["vision"]):
+            continue
+        if p["paid"] and (PAID_AI_DAILY <= 0 or count("paid") >= PAID_AI_DAILY):
+            continue
+        headers = {"Authorization": "Bearer " + p["key"]} if p["key"] else {}
+        if p["name"] == "openrouter":
+            headers.update({"HTTP-Referer": PUBLIC_URL or "https://fitpilot.app", "X-Title": "FitPilot"})
+        try:
+            r = http("POST", p["url"], headers=headers, data={"model": p["model"], "messages": msgs, "temperature": 0.4, "max_tokens": 1800}, timeout=45)
+            text = (((r.get("choices") or [{}])[0].get("message") or {}).get("content") or "")
+            if isinstance(text, list):
+                text = "".join(x.get("text", "") for x in text if isinstance(x, dict))
+            text = re.sub(r"<think>.*?</think>", "", text, flags=re.S).strip()
+            if not text:
+                continue
+            if p["paid"]:
+                bump("paid")
+            if as_json:
+                try:
+                    return {"value": parse_json(text), "via": p["name"]}
+                except Exception:
+                    continue
+            return {"text": text, "via": p["name"]}
+        except Upstream as e:
+            rest = {429: 60, 401: 3600, 403: 3600, 402: 6 * 3600, 404: 6 * 3600}.get(e.status, 30)
+            REST[p["name"]] = time.time() + rest
+            last_err = "busy"
+            log(f"ai {p['name']} -> {e.status}, resting {rest}s")
+        except Exception as e:
+            REST[p["name"]] = time.time() + 30
+            log(f"ai {p['name']} failed: {type(e).__name__}")
+    raise Err(503, last_err, "The online AI is busy right now.")
+
+
+def engine(task: dict, prompt):
+    """FitPilot's own engine (food tables, planner, coach): no AI provider needed."""
+    from app import brain   # imported lazily: it loads its food tables on first use
+    kind = str((task or {}).get("kind") or "")
+    turns = [{"role": "user", "content": prompt}] if isinstance(prompt, str) else [t for t in (prompt or []) if isinstance(t, dict)]
+    r = brain.run(kind, (task or {}).get("data") or {}, turns, str((task or {}).get("lang") or "en")[:2], force=True)
+    if not r:
+        raise Err(503, "unavailable", "The engine can't answer that one.")
+    return r
+
+
+# ---------------------------------------------------------------- who is asking: Pro, trial or free
+def tier(h: dict) -> str:
+    lic = unsign("FP1", h.get("x-fp-license", ""))
+    if lic and lic.get("exp", 0) > time.time() and lic.get("state") != "refunded":
+        return "pro"
+    t = unsign("FPT", h.get("x-fp-trial", ""))
+    if t and t.get("start", 0) + TRIAL_DAYS * 86400 > time.time():
+        return "trial"
+    return "free"
+
+
+# ---------------------------------------------------------------- the web server
+SEC_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "X-Frame-Options": "SAMEORIGIN",
+    "Permissions-Policy": "camera=(self), microphone=(), geolocation=(self), payment=(self \"https://checkout.razorpay.com\")",
+    "Cross-Origin-Opener-Policy": "same-origin-allow-popups",
+}
+RATE: dict[str, list[float]] = {}
+
+
+def rate_ok(key: str, per_min: int) -> bool:
+    now = time.time()
+    with LOCK:
+        q = [t for t in RATE.get(key, []) if now - t < 60]
+        if len(q) >= per_min:
+            RATE[key] = q
+            return False
+        q.append(now)
+        RATE[key] = q
+        if len(RATE) > 50000:
+            RATE.clear()
+        return True
+
+
+def config() -> dict:
+    ps = providers()
+    pay_with = {c: [p for p in v if p in ps] for c, v in PRICE_TABLE["pay_with"].items()}
+    ads_client = env("ADSENSE_CLIENT")
+    slots = {k: env(f"ADSENSE_SLOT_{k.upper()}") for k in ("banner", "side", "big", "rail", "under")}
+    return {
+        "enabled": bool(ps), "providers": ps, "currencies": {"razorpay": "INR", "stripe": "USD"},
+        "prices": PRICE_TABLE["prices"], "pay_with": pay_with, "passes": PRICE_TABLE["passes"] if "razorpay" in ps else {},
+        "countries": PRICE_TABLE["countries"], "base": "USD", "trial_days": TRIAL_DAYS, "promos": bool(promo_codes()),
+        "razorpay_key": RZP_ID if "razorpay" in ps else None,
+        "ads": {"free_tier": FREE_TIER, "free_prompts": FREE_PROMPTS, "pro_prompts": PRO_PROMPTS,
+                "ads": {"enabled": FREE_TIER, "house": not ads_client, "free_every": 1, "trial_every": 1, "banner_seconds": 30,
+                        "adsense": {"client": ads_client, "slots": slots} if ads_client else None}},
+    }
+
+
+class H(BaseHTTPRequestHandler):
+    server_version = "FitPilot"
+    sys_version = ""
+
+    def log_message(self, fmt, *a):
+        pass
+
+    def ip(self) -> str:
+        ip = self.client_address[0]
+        hdr = None if CLIENT_IP_HEADER == "none" else ("cf-connecting-ip" if CLIENT_IP_HEADER == "auto" else CLIENT_IP_HEADER)
+        if hdr and self.headers.get(hdr):
+            ip = self.headers.get(hdr).split(",")[0].strip()
+        elif CLIENT_IP_HEADER == "auto" and self.headers.get("x-forwarded-for"):
+            ip = self.headers.get("x-forwarded-for").split(",")[0].strip()
+        if ":" in ip:                         # IPv6: count by /64
+            ip = ":".join(ip.split(":")[:4])
+        return ip[:64]
+
+    def send(self, status: int, body, ctype="application/json; charset=utf-8", extra=None):
+        raw = body if isinstance(body, bytes) else json.dumps(body).encode()
+        self.send_response(status)
+        for k, v in {**SEC_HEADERS, **(extra or {})}.items():
+            self.send_header(k, v)
+        if self.headers.get("x-forwarded-proto", "") == "https" or PUBLIC_URL.startswith("https"):
+            self.send_header("Strict-Transport-Security", "max-age=31536000")
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(raw)
+
+    # ---- static files
+    def do_HEAD(self):
+        self.do_GET()
+
+    def do_GET(self):
+        u = urllib.parse.urlsplit(self.path)
+        if not rate_ok("ip:" + self.ip(), IP_RATE_PER_MIN * 4):
+            return self.send(429, {"code": "rate_limited", "message": "Too many requests. Try again in a minute."})
+        if u.path == "/api/config":
+            return self.send(200, config(), extra={"Cache-Control": "no-store"})
+        if u.path == "/api/foods":
+            q = urllib.parse.parse_qs(u.query).get("q", [""])[0][:80]
+            from app import foodlite
+            return self.send(200, {"results": foodlite.search(q, 25) if q.strip() else [], "credit": None})
+        if u.path == "/health":
+            ch = ai_chain()
+            return self.send(200, {"ok": True, "payments": providers(), "signing": SIGNING_OK, "free_ai": [c["name"] for c in ch if not c["paid"]],
+                                   "paid_ai": [c["name"] for c in ch if c["paid"]], "photo_ai": [c["name"] for c in ch if c["vision"]],
+                                   "resting": sorted(k for k, t in REST.items() if t > time.time()), "ads": bool(env("ADSENSE_CLIENT"))})
+        path = urllib.parse.unquote(u.path)
+        if path in ("", "/"):
+            path = "/index.html"
+        for root in (EXTRA, WEB):
+            full = os.path.realpath(os.path.join(root, path.lstrip("/")))
+            if not full.startswith(os.path.realpath(root) + os.sep) or "/." in path:
+                continue
+            if os.path.isdir(full):
+                full = os.path.join(full, "index.html")
+            if os.path.isfile(full):
+                ctype = mimetypes.guess_type(full)[0] or "application/octet-stream"
+                if ctype.startswith("text/") or ctype in ("application/javascript", "application/json", "image/svg+xml", "application/manifest+json"):
+                    ctype += "; charset=utf-8"
+                if full.endswith(".webmanifest"):
+                    ctype = "application/manifest+json; charset=utf-8"
+                with open(full, "rb") as f:
+                    data = f.read()
+                if root == EXTRA and full.endswith(".html"):      # the info pages: your business details from the host's settings
+                    import html as _h
+                    addr = env("BUSINESS_ADDRESS")
+                    for k, v in {"BUSINESS_NAME": env("BUSINESS_NAME", "FitPilot"), "BUSINESS_EMAIL": env("BUSINESS_EMAIL", "support@fitpilotcoach.com"),
+                                 "BUSINESS_ADDRESS": addr or "India", "BUSINESS_ADDRESS_LINE": (", " + addr) if addr else "",
+                                 "UPDATED": env("LEGAL_UPDATED", "1 December 2026")}.items():
+                        data = data.replace(("{{" + k + "}}").encode(), _h.escape(v).encode())
+                cache = "no-cache" if full.endswith((".html", "standalone.js", "config.js")) else "public, max-age=86400"
+                return self.send(200, data, ctype, {"Cache-Control": cache})
+        return self.send(404, b"Not found", "text/plain; charset=utf-8")
+
+    # ---- the API
+    def do_POST(self):
+        u = urllib.parse.urlsplit(self.path).path
+        ip = self.ip()
+        if self.headers.get("origin") and PUBLIC_URL and self.headers.get("origin").rstrip("/") != PUBLIC_URL:
+            return self.send(403, {"code": "forbidden", "message": "Not allowed from this site."})
+        limit = 30 * 1024 * 1024 if u == "/api/ai" else 256 * 1024
+        try:
+            n = int(self.headers.get("content-length") or 0)
+        except ValueError:
+            n = -1
+        if n < 0 or n > limit:
+            return self.send(413, {"code": "too_large", "message": "That request is too big."})
+        try:
+            body = json.loads(self.rfile.read(n) or b"{}") if n else {}
+            if not isinstance(body, dict):
+                raise ValueError
+        except Exception:
+            return self.send(400, {"code": "bad_request", "message": "That request wasn't understood."})
+        h = {k.lower(): v for k, v in self.headers.items()}
+        try:
+            if u.startswith("/api/pay/") or u.startswith("/api/license/") or u in ("/api/trial", "/api/promo"):
+                if not rate_ok("bill:" + ip, BILLING_RATE_PER_MIN):
+                    raise Err(429, "rate_limited", "Too many tries. Wait a minute and try again.")
+            if not rate_ok("ip:" + ip, IP_RATE_PER_MIN):
+                raise Err(429, "rate_limited", "Too many requests. Try again in a minute.")
+            return self.send(200, self.route(u, body, h, ip))
+        except Err as e:
+            return self.send(e.status, {"code": e.code, "message": e.message})
+        except Upstream as e:
+            log("upstream error", u, e.status, str(e.body)[:200])
+            return self.send(502, {"code": "failed", "message": PAY_FAIL if "/pay/" in u else "Something went wrong on our side. Try again."})
+        except Exception as e:
+            log("error", u, type(e).__name__, str(e)[:200])
+            return self.send(500, {"code": "server_error", "message": "Something went wrong on our side. Try again."})
+
+    def route(self, u: str, body: dict, h: dict, ip: str):
+        need_pay = lambda p: (_ for _ in ()).throw(Err(503, "payments_off", "Payments aren't switched on yet.")) if p not in providers() else None
+        if u == "/api/trial":
+            old = unsign("FPT", str(body.get("token") or ""))
+            if old:
+                return {"token": body["token"], "start": old["start"], "days": TRIAL_DAYS}
+            if not SIGNING_OK:
+                return {"token": None, "start": int(time.time()), "days": TRIAL_DAYS}
+            if bump("trial:" + ip) > TRIALS_PER_IP:
+                raise Err(429, "rate_limited", "Too many new trials from this network today.")
+            start = int(time.time())
+            return {"token": sign("FPT", {"start": start, "d": secrets.token_hex(4)}), "start": start, "days": TRIAL_DAYS}
+        if u == "/api/promo":
+            pc = promo_codes().get(str(body.get("code") or "").strip().upper())
+            if not pc:
+                raise Err(400, "bad_promo", "That code isn't valid or has expired.")
+            return {"code": str(body["code"]).strip().upper(), "percent": pc["percent"], "until": pc["until"]}
+        if u == "/api/pay/razorpay/start":
+            need_pay("razorpay"); return rzp_start(body)
+        if u == "/api/pay/razorpay/verify":
+            need_pay("razorpay"); return {"license": rzp_verify(body)}
+        if u == "/api/pay/razorpay/status":
+            need_pay("razorpay"); return rzp_status(body)
+        if u == "/api/pay/stripe/start":
+            need_pay("stripe"); body["_origin"] = h.get("origin", ""); return stripe_start(body)
+        if u == "/api/pay/stripe/verify":
+            need_pay("stripe"); return stripe_verify(body)
+        if u == "/api/license/refresh":
+            return {"license": refresh(str(body.get("license") or ""))}
+        if u == "/api/license/cancel":
+            return {"license": cancel(str(body.get("license") or ""))}
+        if u == "/api/license/history":
+            return history(str(body.get("license") or ""))
+        if u == "/api/license/manage":
+            return manage(str(body.get("license") or ""))
+        if u == "/api/engine":
+            return engine(body.get("task") or {}, body.get("prompt"))
+        if u == "/api/ai":
+            return self.ai(body, h, ip)
+        raise Err(404, "not_found", "Unknown request.")
+
+    def ai(self, body: dict, h: dict, ip: str):
+        who = tier(h)
+        dev = re.sub(r"[^\w-]", "", h.get("x-fp-device", ""))[:64] or "ip-" + ip
+        cap = FREE_PROMPTS if who == "free" else min(PRO_PROMPTS, DAILY_AI_LIMIT)
+        if who == "free" and not FREE_TIER:
+            raise Err(402, "payment_required", "Your free trial has ended. Upgrade to FitPilot Pro to keep using the AI.")
+        if count("ai:" + dev) >= cap or (who == "free" and count("aifree:" + ip) >= FREE_PROMPTS * 10):
+            code = "free_limit" if who == "free" else "pro_limit"
+            raise Err(429, code, "You've used today's free AI prompts. They come back at midnight." if who == "free" else "You've reached today's AI limit. It resets tomorrow.")
+        if count("aiip:" + ip) >= IP_DAILY_AI_LIMIT:
+            raise Err(429, "daily_limit", "Too many AI requests from this network today.")
+        images = [u for u in (body.get("images") or []) if isinstance(u, str) and u.startswith("data:image/")][:4]
+        out = ask_ai(body.get("prompt"), bool(body.get("json")), images, body.get("modelTier") == "quick")
+        bump("ai:" + dev); bump("aiip:" + ip)
+        if who == "free":
+            bump("aifree:" + ip)
+        return out
+
+
+def main():
+    port = env_int("PORT", 8000)
+    if not SIGNING_OK:
+        log("LICENSE_SECRET is missing or shorter than 24 characters: payments stay OFF (FitPilot is free for everyone).")
+    log(f"FitPilot on :{port} · payments: {providers() or 'off'} · AI providers: {[c['name'] for c in ai_chain()] or 'none (FitPilot engine only)'}")
+    ThreadingHTTPServer(("0.0.0.0", port), H).serve_forever()
+
+
+if __name__ == "__main__":
+    main()
