@@ -5,7 +5,7 @@ const { chromium } = require("playwright"); const fs = require("fs"), path = req
 // the mark: an AI fitness coach in one letter F. A polished-brass italic F whose top arm ends in a swept wing tip (the pilot),
 // whose middle arm is a heartbeat line (training, the body being read) and, where the beat ends, a glowing four-point spark (the AI coach)
 const F_PATH = "M380 772 L380 252 L688 252 C730 252 766 236 800 196 C786 290 742 352 680 352 L484 352 L484 772 Z";
-const PULSE = "M470 516 L538 516 L574 420 L626 612 L664 516 L716 516";
+const PULSE = "M470 516 L548 516 L580 470 L620 562 L652 516 L716 516";
 const spark = (cx, cy, r, fill) => `<path d="M${cx} ${cy - r} C${cx + r * .14} ${cy - r * .14} ${cx + r * .14} ${cy - r * .14} ${cx + r} ${cy} C${cx + r * .14} ${cy + r * .14} ${cx + r * .14} ${cy + r * .14} ${cx} ${cy + r} C${cx - r * .14} ${cy + r * .14} ${cx - r * .14} ${cy + r * .14} ${cx - r} ${cy} C${cx - r * .14} ${cy - r * .14} ${cx - r * .14} ${cy - r * .14} ${cx} ${cy - r} Z" fill="${fill}"/>`;
 const mark = (s) => `<g transform="translate(512 512) scale(${s * 1.04}) translate(-590 -490)">
   <g transform="translate(560 484) skewX(-9) translate(-560 -484)">
@@ -14,7 +14,7 @@ const mark = (s) => `<g transform="translate(512 512) scale(${s * 1.04}) transla
     <g clip-path="url(#fclip)"><path d="${F_PATH}" fill="none" stroke="url(#bevel)" stroke-width="26"/><path d="${F_PATH}" fill="url(#gloss)"/></g>
     <path d="${F_PATH}" fill="none" stroke="#5E4518" stroke-opacity=".55" stroke-width="3"/>
     <path d="${PULSE}" stroke="url(#metalU)" stroke-width="48" fill="none" stroke-linecap="round" stroke-linejoin="miter"/>
-    <path d="M484 508 L536 508 L568 424" stroke="#FFF6DA" stroke-opacity=".5" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
+    <path d="M484 508 L546 508 L574 470" stroke="#FFF6DA" stroke-opacity=".5" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
   <circle cx="800" cy="516" r="120" fill="url(#aiglow)"/>
   ${spark(800, 516, 74, "url(#ai)")}${spark(800, 516, 30, "#FFFFFF")}
   ${spark(872, 430, 26, "url(#ai)")}</g>`;

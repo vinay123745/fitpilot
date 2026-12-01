@@ -16,12 +16,12 @@
   <radialGradient id="msheen" cx="50%" cy="0%" r="70%"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".16"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></radialGradient></defs>
   <rect width="1024" height="1024" rx="512" fill="url(#mbg)"/><rect width="1024" height="1024" rx="512" fill="url(#msheen)"/><g transform="translate(512 512) scale(1.0088) translate(-590 -490)">
   <g transform="translate(560 484) skewX(-9) translate(-560 -484)">
-    <g transform="translate(14 26)" opacity=".5" filter="url(#msoft)"><path d="M380 772 L380 252 L688 252 C730 252 766 236 800 196 C786 290 742 352 680 352 L484 352 L484 772 Z" fill="#020F09"/><path d="M470 516 L538 516 L574 420 L626 612 L664 516 L716 516" stroke="#020F09" stroke-width="48" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
+    <g transform="translate(14 26)" opacity=".5" filter="url(#msoft)"><path d="M380 772 L380 252 L688 252 C730 252 766 236 800 196 C786 290 742 352 680 352 L484 352 L484 772 Z" fill="#020F09"/><path d="M470 516 L548 516 L580 470 L620 562 L652 516 L716 516" stroke="#020F09" stroke-width="48" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
     <path d="M380 772 L380 252 L688 252 C730 252 766 236 800 196 C786 290 742 352 680 352 L484 352 L484 772 Z" fill="url(#mmetal)"/>
     <g clip-path="url(#mfclip)"><path d="M380 772 L380 252 L688 252 C730 252 766 236 800 196 C786 290 742 352 680 352 L484 352 L484 772 Z" fill="none" stroke="url(#mbevel)" stroke-width="26"/><path d="M380 772 L380 252 L688 252 C730 252 766 236 800 196 C786 290 742 352 680 352 L484 352 L484 772 Z" fill="url(#mgloss)"/></g>
     <path d="M380 772 L380 252 L688 252 C730 252 766 236 800 196 C786 290 742 352 680 352 L484 352 L484 772 Z" fill="none" stroke="#5E4518" stroke-opacity=".55" stroke-width="3"/>
-    <path d="M470 516 L538 516 L574 420 L626 612 L664 516 L716 516" stroke="url(#mmetalU)" stroke-width="48" fill="none" stroke-linecap="round" stroke-linejoin="miter"/>
-    <path d="M484 508 L536 508 L568 424" stroke="#FFF6DA" stroke-opacity=".5" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
+    <path d="M470 516 L548 516 L580 470 L620 562 L652 516 L716 516" stroke="url(#mmetalU)" stroke-width="48" fill="none" stroke-linecap="round" stroke-linejoin="miter"/>
+    <path d="M484 508 L546 508 L574 470" stroke="#FFF6DA" stroke-opacity=".5" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
   <circle cx="800" cy="516" r="120" fill="url(#maiglow)"/>
   <path d="M800 442 C810.36 505.64 810.36 505.64 874 516 C810.36 526.36 810.36 526.36 800 590 C789.64 526.36 789.64 526.36 726 516 C789.64 505.64 789.64 505.64 800 442 Z" fill="url(#mai)"/><path d="M800 486 C804.2 511.8 804.2 511.8 830 516 C804.2 520.2 804.2 520.2 800 546 C795.8 520.2 795.8 520.2 770 516 C795.8 511.8 795.8 511.8 800 486 Z" fill="#FFFFFF"/>
   <path d="M872 404 C875.64 426.36 875.64 426.36 898 430 C875.64 433.64 875.64 433.64 872 456 C868.36 433.64 868.36 433.64 846 430 C868.36 426.36 868.36 426.36 872 404 Z" fill="url(#mai)"/></g></svg><g transform="translate(1220 -60) scale(1)">
