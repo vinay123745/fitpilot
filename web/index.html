@@ -2683,6 +2683,47 @@ a.sh-t { color: inherit; text-decoration: none; }
 .langrow[aria-selected="true"] { background: rgba(8,128,95,.12); }
 .langrow .langtick { width: 18px; height: 18px; color: #08805F; flex: none; }
 .langrow[hidden] { display: none; }
+/* the exercise guide: a page from a coaching book (illustrated plates, numbered figures, a muscle map, a checklist) */
+.gbook { padding-bottom: 14px; }
+.gplate { position: relative; align-self: stretch; box-sizing: border-box; width: 100%; max-width: 560px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; padding: 12px; border-radius: 18px; background: #F7F3EA; box-shadow: 0 10px 28px -16px rgba(0,0,0,.45); }
+.gfig { margin: 0; display: grid; gap: 6px; }
+.gfig img, .gfig .gsvg { width: 100%; aspect-ratio: 1; object-fit: contain; display: block; border-radius: 12px; background: radial-gradient(circle at 50% 65%, #fff 0, #F2EDE2 70%); }
+.gfig .gsvg { display: grid; place-items: center; color: #33413a; }
+.gfig figcaption { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 650; color: #3c4741; }
+.gnum { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 10px; background: #0E3B2E; color: #fff; font-size: 12px; font-weight: 750; }
+.gplate .prkg { position: absolute; top: 18px; right: 18px; padding: 3px 9px; border-radius: 99px; background: #0E3B2E; color: #fff; font-size: 12px; font-weight: 750; }
+.gpage { display: grid; gap: 14px; }
+.gsec { display: grid; gap: 8px; }
+.gh { margin: 6px 0 0; font-family: Georgia, "Times New Roman", serif; font-size: 21px; font-weight: 700; letter-spacing: -.01em; padding-bottom: 6px; border-bottom: 1px solid var(--line, #d9e1dc); }
+.gh3 { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 15px; }
+.gh3 .icon { width: 17px; height: 17px; color: var(--brand, #0E7A55); }
+.gmap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; padding: 10px; border-radius: 16px; background: #F7F3EA; }
+.gmap figure { margin: 0; display: grid; gap: 4px; justify-items: center; }
+.gmap img { width: 100%; aspect-ratio: 1; object-fit: contain; }
+.gmap figcaption { font-size: 12px; font-weight: 650; color: #5a645f; }
+.glegend { display: grid; gap: 6px; margin: 0; }
+.glegend div { display: grid; grid-template-columns: 76px 1fr; gap: 8px; align-items: baseline; }
+.glegend dt { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 14px; }
+.glegend dd { margin: 0; font-size: 15px; }
+.gsw { width: 12px; height: 12px; border-radius: 3px; background: #7FBF6A; }
+.gsw.also { background: #C9E3BC; }
+.gsteps { margin: 0; padding: 0; list-style: none; counter-reset: g; display: grid; gap: 10px; }
+.gsteps li { counter-increment: g; display: grid; grid-template-columns: 28px 1fr; gap: 10px; line-height: 1.5; }
+.gsteps li::before { content: counter(g); display: grid; place-items: center; width: 26px; height: 26px; border-radius: 13px; background: #0E3B2E; color: #fff; font-weight: 750; font-size: 13px; }
+.gtable { width: 100%; border-collapse: collapse; font-size: 15px; }
+.gtable th { width: 34%; text-align: left; vertical-align: top; padding: 9px 10px 9px 0; font-weight: 700; color: var(--ink, #14231C); }
+.gtable td { padding: 9px 0; line-height: 1.45; }
+.gtable tr + tr th, .gtable tr + tr td { border-top: 1px solid var(--line, #e1e7e3); }
+.gtwo { grid-template-columns: 1fr 1fr; gap: 12px; }
+.gtwo p { margin: 4px 0 0; line-height: 1.45; font-size: 15px; }
+.gmist { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.gmist li { display: flex; gap: 8px; align-items: flex-start; line-height: 1.45; }
+.gmist .icon { flex: none; width: 18px; height: 18px; margin-top: 2px; padding: 2px; border-radius: 9px; background: #F9E1DC; color: #B03A2E; }
+.gvar { padding: 10px 12px; border-radius: 14px; background: rgba(14,122,85,.08); }
+.gvar.hard { background: rgba(176,58,46,.08); }
+.gsafe { display: flex; gap: 8px; align-items: flex-start; margin: 2px 0 0; padding: 12px 14px; border-radius: 14px; background: #FFF6DB; color: #4a3b06; line-height: 1.45; }
+.gsafe .icon { flex: none; width: 18px; height: 18px; margin-top: 2px; }
+@media (max-width: 360px) { .gtwo { grid-template-columns: 1fr; } }
 </style>
 
 </head>
@@ -6056,6 +6097,82 @@ const MOVE_INFO = [
   ["cardio", ["Heart and lungs"], ["Legs"]], ["stretch", ["Flexibility"], []],
 ];
 const MOVE_GENERIC = ["stand", [], []];
+// The exercise guide, written like a coaching book: for each family of movement, the body position to check (head to feet), the
+// mistakes people make most, and a safety note; for each movement, an easier and a harder version.
+const GUIDE_FAM = {
+  squat: { posture: [["Head", "Eyes ahead, neck in line with your back."], ["Back", "Chest up and back flat from start to finish; brace your stomach before you go down."], ["Hips", "Sit back and down between your heels, as if onto a low chair."], ["Knees", "Track over your toes, never caving inward."], ["Feet", "Flat, about shoulder-width, weight through the whole foot, heels down."]],
+    mistakes: ["Knees falling inward on the way up", "Heels lifting so the weight goes onto the toes", "Rounding the lower back at the bottom"], safety: "Go only as deep as you can keep your back flat and heels down. Stop if you feel a sharp pain in the knee." },
+  hinge: { posture: [["Head", "Neck long, eyes a few steps ahead of you on the floor."], ["Back", "Flat and braced, like a tabletop; it never rounds."], ["Hips", "Push them back to bend, and drive them forward to stand. The movement comes from here."], ["Knees", "Soft and slightly bent; they don't travel forward."], ["Weight", "Close to your legs, over the middle of your feet."]],
+    mistakes: ["Rounding the back to reach lower", "Squatting the weight up instead of hinging at the hips", "Leaning back at the top instead of just standing tall"], safety: "Lower only as far as your back stays flat. Start light: this movement loads the lower back." },
+  lunge: { posture: [["Head", "Tall, eyes ahead."], ["Torso", "Upright over your hips, stomach braced."], ["Front knee", "Over the middle of the foot, in line with your toes."], ["Back knee", "Drops straight down toward the floor."], ["Feet", "Hip-width apart, like on two rails, not one tightrope."]],
+    mistakes: ["Front knee caving inward", "Taking too short a step so the heel lifts", "Pushing off the back leg instead of the front heel"], safety: "Hold onto a wall or chair if your balance wobbles. Keep the front heel down." },
+  pushH: { posture: [["Head", "In line with your body; don't drop or crane the neck."], ["Shoulders", "Pulled down and slightly back, away from your ears."], ["Elbows", "About 45 degrees from your sides, not flared straight out."], ["Wrists", "Stacked under or just inside the elbows."], ["Body", "Brace your stomach and glutes so nothing sags."]],
+    mistakes: ["Elbows flaring out to the sides", "Half reps that stop well above the bottom", "Shrugging the shoulders up toward the ears"], safety: "Lower under control. If a shoulder pinches, narrow your hands and tuck your elbows a little more." },
+  pushV: { posture: [["Head", "Move it back slightly as the weight passes, then forward under it at the top."], ["Back", "Ribs down and stomach braced; don't lean back."], ["Elbows", "Under the wrists, slightly in front of the bar or weights."], ["Wrists", "Straight, stacked over the forearms."], ["Feet", "Hip-width, glutes squeezed for a steady base."]],
+    mistakes: ["Arching the lower back to push the weight up", "Pressing forward instead of straight up", "Flaring the elbows wide"], safety: "Use a weight you can press without leaning back. Stop if the shoulder pinches." },
+  pullV: { posture: [["Head", "Neutral; look straight ahead, chin not jutting."], ["Shoulders", "Start each rep by pulling the shoulder blades down."], ["Elbows", "Drive down toward your back pockets."], ["Chest", "Lifts to meet the bar or handle."], ["Body", "Stomach braced, no swinging."]],
+    mistakes: ["Swinging or kicking to get up", "Shrugging so the shoulders end near the ears", "Not going all the way down to straight arms"], safety: "Control the way down. Use a band or the machine's assist until you can do full reps." },
+  pullH: { posture: [["Head", "In line with your back."], ["Back", "Flat and still; only the arms and shoulder blades move."], ["Shoulder blades", "Squeeze them together at the end of each pull."], ["Elbows", "Pull back close to your sides."], ["Wrists", "Straight; the hands are hooks."]],
+    mistakes: ["Jerking the weight with the lower back", "Shrugging instead of pulling the blades back", "Cutting the stretch short at the front"], safety: "Keep your back flat. Lighten the weight if your torso starts rocking." },
+  shoulder: { posture: [["Head", "Tall and still."], ["Shoulders", "Down and relaxed, away from the ears."], ["Elbows", "Slightly bent and leading the movement."], ["Wrists", "Straight, in line with the forearm."], ["Body", "Still; no swinging to move the weight."]],
+    mistakes: ["Using a weight so heavy you swing it", "Shrugging the traps instead of using the shoulder", "Lifting above shoulder height when it pinches"], safety: "These muscles are small: go light and slow. Stop if the shoulder clicks with pain." },
+  biceps: { posture: [["Upper arms", "Pinned to your sides; only the forearms move."], ["Wrists", "Straight, not curled back."], ["Shoulders", "Down and back."], ["Back", "Tall and still, no leaning back."], ["Feet", "Hip-width, knees soft."]],
+    mistakes: ["Swinging the body to lift the weight", "Elbows drifting forward at the top", "Dropping the weight fast instead of lowering it"], safety: "Lower slowly. A lighter weight with strict form works the arm better." },
+  triceps: { posture: [["Upper arms", "Still; only the elbow bends and straightens."], ["Elbows", "Pointing the same way the whole rep, not flaring."], ["Wrists", "Straight and firm."], ["Shoulders", "Down, away from the ears."], ["Back", "Ribs down, stomach braced."]],
+    mistakes: ["Elbows flaring out", "Moving the shoulders to help", "Locking out with a snap"], safety: "Straighten the arm fully but smoothly. Go lighter if the elbow aches." },
+  legIso: { posture: [["Seat", "Adjusted so the knee lines up with the machine's pivot."], ["Back", "Pressed into the pad."], ["Hips", "Stay down on the seat."], ["Ankles", "Under the pad, just above the foot."], ["Hands", "Hold the handles lightly to stay in place."]],
+    mistakes: ["Swinging the weight up fast", "Lifting the hips off the seat", "Short range of movement"], safety: "Set the machine to your body before you start. Move slowly through the whole range." },
+  calves: { posture: [["Body", "Tall, weight over the balls of the feet."], ["Knees", "Straight but not locked (bent when seated)."], ["Ankles", "Roll straight up, not out to the little toes."], ["Top", "Pause high on your toes."], ["Bottom", "Lower the heels for a full stretch."]],
+    mistakes: ["Bouncing quickly with half the range", "Rolling onto the outside of the foot", "Bending the knees to cheat (standing)"], safety: "Hold a wall for balance. Slow down if the Achilles feels tight." },
+  coreFlex: { posture: [["Head", "Neck relaxed; leave a fist of space between chin and chest."], ["Lower back", "Pressed gently toward the floor or kept still."], ["Ribs", "Curl down toward the hips."], ["Hips", "Still unless the move lifts them."], ["Breath", "Breathe out on the effort."]],
+    mistakes: ["Pulling on the head and neck", "Using momentum instead of the stomach", "Letting the lower back arch off the floor"], safety: "Move slowly. Stop if you feel it in your lower back rather than your stomach." },
+  coreHold: { posture: [["Head", "In line with the spine, eyes on the floor."], ["Shoulders", "Stacked over elbows or hands, pushing the floor away."], ["Back", "Flat, no sag, no hump."], ["Hips", "Level with shoulders, glutes squeezed."], ["Legs", "Straight and strong, heels pushing back."]],
+    mistakes: ["Hips sagging toward the floor", "Hips pointing up to rest", "Holding the breath"], safety: "Stop the set when your hips start to sag. Quality over time." },
+  glute: { posture: [["Head", "Neutral, eyes down at the floor."], ["Back", "Flat; it doesn't arch as the leg moves."], ["Hips", "Square to the floor, not twisting open."], ["Working leg", "Drives from the glute."], ["Support", "Hands under shoulders, knees under hips."]],
+    mistakes: ["Arching the lower back to lift higher", "Twisting the hips open", "Swinging the leg fast"], safety: "Lift only as high as your back stays flat." },
+  cardio: { posture: [["Head", "Up, eyes forward."], ["Shoulders", "Relaxed and down."], ["Arms", "Swing naturally, elbows near 90 degrees."], ["Core", "Lightly braced, torso tall."], ["Feet", "Land softly under your hips."]],
+    mistakes: ["Starting too fast", "Landing hard on locked knees", "Holding the breath"], safety: "Warm up for 3 to 5 minutes first. Slow down if you can't speak a short sentence." },
+  mobility: { posture: [["Breath", "Slow and steady through the nose."], ["Spine", "Long; move gently."], ["Shoulders", "Relaxed, away from the ears."], ["Range", "Ease in to mild tension, never pain."], ["Pace", "Slow and controlled."]],
+    mistakes: ["Bouncing into the stretch", "Pushing into pain", "Holding the breath"], safety: "A stretch should feel like gentle tension. Back off if anything is sharp." },
+};
+// movement → [family, easier version, harder version]
+const GUIDE_MOVE = {
+  squat: ["squat", "Bodyweight squat to a chair", "Pause squat: hold 2 seconds at the bottom"], goblet: ["squat", "Lighter dumbbell, squat to a box", "Heavier weight with a 3-second lowering"],
+  airsquat: ["squat", "Squat to a chair and stand up", "Jump squat, landing softly"], thruster: ["squat", "Light dumbbells, squat and press separately", "Heavier weight, smooth and continuous"],
+  boxsquat: ["squat", "Higher box", "Lower box or add a weight"], legpress: ["squat", "Lighter weight, shorter range", "Single-leg press"], wallsit: ["squat", "Sit higher on the wall", "Hold a weight on your thighs, or longer"],
+  hinge: ["hinge", "Light dumbbells, to just below the knees", "Single-leg Romanian deadlift"], deadlift: ["hinge", "Kettlebell deadlift from a step", "Heavier bar, or a pause just off the floor"],
+  swing: ["hinge", "Kettlebell deadlift first", "Heavier bell, or one-arm swing"], hipthrust: ["hinge", "Glute bridge on the floor", "Heavier weight with a 2-second hold at the top"],
+  bridge: ["hinge", "Smaller range, both feet down", "Single-leg bridge"], backext: ["hinge", "Arms by your sides, smaller range", "Hold a plate to your chest"], superman: ["hinge", "Lift arms only, then legs only", "Hold the top for 3 seconds"],
+  lunge: ["lunge", "Hold a wall or chair; shorter range", "Walking lunges with dumbbells"], bulgarian: ["lunge", "Split squat with the back foot on the floor", "Dumbbells, or a 3-second lowering"],
+  stepup: ["lunge", "Lower step", "Higher box, or hold dumbbells"],
+  bench: ["pushH", "Dumbbell press with lighter weights", "Pause one second on the chest"], pushup: ["pushH", "Hands on a bench or knees down", "Feet raised, or a 3-second lowering"],
+  incline: ["pushH", "Lighter dumbbells", "Heavier weight, slower lowering"], inclinepush: ["pushH", "Hands on a higher surface", "Lower surface, then the floor"], declinepush: ["pushH", "Regular push-up", "Higher feet, or a pause at the bottom"],
+  fly: ["pushH", "Lighter weights, smaller arc", "Slow 3-second opening"], dip: ["pushH", "Bench dip, or assisted dip", "Add weight, or a slower lowering"], benchdip: ["pushH", "Bend your knees, feet closer", "Feet raised on a second bench"],
+  press: ["pushV", "Seated dumbbell press", "Standing barbell press, strict"], seatedpress: ["pushV", "Lighter dumbbells", "One arm at a time"], pike: ["pushV", "Hands on a bench, smaller range", "Feet raised on a box"],
+  pullup: ["pullV", "Band-assisted or negative pull-ups", "Add weight, or a pause at the top"], pulldown: ["pullV", "Lighter weight", "Slower 3-second return"], pullover: ["pullV", "Lighter dumbbell, smaller arc", "Slower lowering with a pause at the stretch"],
+  row: ["pullH", "Chest-supported dumbbell row", "Pause with the blades squeezed"], seatedrow: ["pullH", "Lighter weight", "Pause 2 seconds at the squeeze"], invrow: ["pullH", "Bar higher, body more upright", "Bar lower, or feet raised"],
+  facepull: ["pullH", "Lighter band or cable", "Pause with hands by your ears"],
+  lateral: ["shoulder", "Lighter dumbbells, bent elbows", "Slow 3-second lowering"], frontraise: ["shoulder", "One arm at a time, lighter", "Pause at shoulder height"], upright: ["shoulder", "Wider grip, lift to chest height", "Slower lowering"],
+  shrug: ["shoulder", "Lighter weight", "Pause 2 seconds at the top"], wallslide: ["shoulder", "Smaller range", "Slow it down and keep wrists on the wall"], armcircle: ["mobility", "Small circles", "Bigger, slower circles with light weights"],
+  curl: ["biceps", "Lighter dumbbells, one arm at a time", "Slow 3-second lowering"],
+  triceps: ["triceps", "Lighter cable or band", "Pause at the bottom"], skull: ["triceps", "Lighter EZ bar or dumbbells", "Slower lowering"], ohext: ["triceps", "Seated, lighter dumbbell", "Slower lowering with a stretch pause"], kickback: ["triceps", "Lighter dumbbell", "Hold the straight arm for 2 seconds"],
+  legext: ["legIso", "Lighter weight", "One leg at a time"], legcurl: ["legIso", "Lighter weight", "Slow 3-second return"], calf: ["calves", "Both feet on flat floor", "One leg at a time on a step"], seatedcalf: ["calves", "Lighter weight", "Pause at the top and bottom"],
+  crunch: ["coreFlex", "Smaller lift", "Hold a plate on your chest"], cablecrunch: ["coreFlex", "Lighter weight", "Pause at the bottom"], legraise: ["coreFlex", "Bent knees", "Straight legs, slower lowering"],
+  vup: ["coreFlex", "Tuck-ups with bent knees", "Hold the top for 2 seconds"], kneeraise: ["coreFlex", "Captain's chair knee raise", "Straight-leg raise"], twist: ["coreFlex", "Feet on the floor, no weight", "Feet up, holding a weight"],
+  sidebend: ["coreFlex", "No weight", "Heavier dumbbell, slower"],
+  plank: ["coreHold", "On your knees", "Lift one foot, or reach one arm forward"], sideplank: ["coreHold", "Bottom knee down", "Lift the top leg"], deadbug: ["coreHold", "Move arms only, then legs only", "Hold a light weight in your hands"],
+  birddog: ["coreHold", "Arm only, then leg only", "Hold 3 seconds at full reach"], bearcrawl: ["coreHold", "Hold the position without crawling", "Crawl backward too"], shouldertap: ["coreHold", "Feet wide, or knees down", "Feet together, slower taps"],
+  mountain: ["coreHold", "Hands on a bench, slower", "Faster, with knees to the opposite elbow"], donkey: ["glute", "Smaller range", "Add an ankle weight or band"],
+  cardio: ["cardio", "Walk at an easy pace", "Intervals: 30 seconds fast, 60 seconds easy"], bike: ["cardio", "Lower resistance", "Intervals with more resistance"], jump: ["cardio", "Step side to side", "Faster, or double-unders with a rope"],
+  highknee: ["cardio", "March in place", "Faster, knees to hip height"], burpee: ["cardio", "Step back instead of jumping", "Add a push-up and a tuck jump"], boxing: ["cardio", "Slower punches", "Faster combinations with light weights"],
+  carry: ["cardio", "Lighter weights, shorter walk", "Heavier, or one hand only"], inchworm: ["mobility", "Bend the knees more", "Add a push-up at the bottom"],
+  stretch: ["mobility", "Smaller range", "Longer hold with slow breaths"], catcow: ["mobility", "Smaller range", "Slower, one vertebra at a time"], childpose: ["mobility", "Knees wider, a pillow under the hips", "Reach the hands further forward"],
+  stand: ["mobility", "", ""],
+};
+function guideFor(id) {
+  const g = GUIDE_MOVE[id] || ["mobility", "", ""], fam = GUIDE_FAM[g[0]] || GUIDE_FAM.mobility;
+  return { posture: fam.posture, mistakes: fam.mistakes, safety: fam.safety, easier: g[1], harder: g[2] };
+}
 const MOVE_HOW = {   // breathing and tempo by kind of movement
   lift: ["Breathe in before the hard part, brace your stomach, and breathe out as you push or pull.", "About 1 second to lift, a short pause, then 2 to 3 seconds to lower."],
   hold: ["Breathe slowly and steadily the whole time. Don't hold your breath.", "Hold still. Stop when your form starts to slip."],
@@ -6125,8 +6242,9 @@ function bindExPhoto(root, onFail) {
 // Pro images: a real human body (MakeHuman, CC0) at the start and the finish of each movement, rendered in Blender, every target
 // muscle in red with its name. Shipped with the website and apps in exercise-images/; if they can't load, the photos or the drawing show.
 const EX_PRO = { has: (id) => !!MOVES[id] };   // every movement has its start and finish pictures
+function exArt(mv, part) { return `exercise-images/${encodeURIComponent(mv)}-${part}.webp`; }
 function exProSrcs(mv, k) {
-  const c = window.FITPILOT_CONFIG || {}, path = `exercise-images/${encodeURIComponent(mv)}-${k}.jpg`;
+  const c = window.FITPILOT_CONFIG || {}, path = exArt(mv, k ? "finish" : "start");
   return c.apiUrl ? [path, c.apiUrl.replace(/\/$/, "") + "/" + path] : [path];
 }
 function exProHtml(mv, kg, small) {
@@ -7915,7 +8033,7 @@ function fp3dExercise(THREE, OrbitControls, el, opts) {
     mat4.makeBasis(cx, cy, cz).setPosition(o.c[0] * k, o.c[1] * k, o.c[2] * k); mesh.matrix.copy(mat4); mesh.matrixWorldNeedsUpdate = true;
   };
   let real = null;
-  if (opts.body) { real = fp3dBody(THREE, opts.body, 0.02, { anat: fp3dAnatPref() }); fig.add(real.root);
+  if (opts.body) { real = fp3dBody(THREE, opts.body, 0.02, { anat: opts.skin ? opts.skin === "muscles" : fp3dAnatPref() }); fig.add(real.root);
     const groups = (labels) => [...new Set(labels.flatMap(nm => A.MAP[nm] || []))];
     const mainG = groups(opts.main || []); real.setGlow(mainG, groups(opts.also || []).filter(g => !mainG.includes(g))); }
   // feet: a move whose feet stay put (every key pose has the same ankles) keeps them pinned to where they start, on the floor;
@@ -8216,6 +8334,12 @@ async function fp3dLoadThree() {
   throw new Error("three.js unavailable");
 }
 window.__fp3dMoveFor = (n) => moveFor(n);   // review tools: which motion an exercise name gets
+// for the illustration renderer (tools/make_exercise_art.js): each movement's muscles, its start and its hardest moment, and a typical load
+window.__exInfo = () => { const out = {};
+  for (const id of Object.keys(MOVES)) { const i = MOVE_INFO.findIndex(x => x[0] === id), [, main, also] = i >= 0 ? MOVE_INFO[i] : [id, [], []], m = MOVES[id];
+    let lo = 0, hi = 0.5, el = 1e9, eh = -1; for (let k = 0; k < 24; k++) { const e = ANAT.skel(m, k / 24).effort; if (e == null) continue; if (e < el - 1e-3) { el = e; lo = k / 24; } if (e > eh + 1e-3) { eh = e; hi = k / 24; } }
+    const g = m.gear && m.gear[0]; out[id] = { main, also, start: lo, finish: hi, kg: g === "bar" ? 40 : g === "kb" ? 16 : g === "db" || g === "db1" ? 12 : 0 }; }
+  return out; };
 window.__fp3d = { anat: ANAT, moves: MOVES, equip: (n, m) => fp3dEquip(n, m), makeBody: (...a) => fp3dBody(...a), body: (u) => fp3dBodyData(u), load: () => fp3dLoadThree(), exercise: (...a) => fp3dExercise(...a), kind: (n) => fp3dFor(n) };   // used by the review tools
 function fp3dCleanup() { fp3dDropParked(); if (fp3dCur) { try { fp3dCur.dispose(); } catch {} fp3dCur = null; } fp3dAt = null; }
 // a redraw of the same exercise screen (a set added, a tab tapped) keeps the running model instead of loading it again:
@@ -8286,12 +8410,10 @@ function fp3dSnap(name, px, load = 0) {
   })();
   snapMem.set(key, p); p.catch(() => { snapMem.delete(key); snapOff = true; }); return p;
 }
-function fp3dThumbs() {
-  if (snapOff || !/^(https?|file|capacitor|ionic):/.test(document.baseURI) || !fp3dCan()) return;   // no address to load the model from (a pasted page)
+function fp3dThumbs() {   // exercise thumbnails: the start-position illustration (the drawing stays if the picture can't load)
   document.querySelectorAll("[data-snap]:not([data-snapping])").forEach(el => { el.dataset.snapping = "1";
-    fp3dSnap(el.dataset.snap, Number(el.dataset.px) || 120, Number(el.dataset.kg) || 0).then(url => { if (!el.isConnected) return;
-      const img = new Image(); img.alt = ""; img.className = "snap3d"; img.decoding = "async";
-      img.onload = () => { if (el.isConnected) { el.replaceChildren(img); el.classList.add("is3d"); } }; img.src = url; }).catch(() => {}); });
+    const img = new Image(); img.alt = ""; img.className = "snap3d"; img.decoding = "async";
+    img.onload = () => { if (el.isConnected) { el.replaceChildren(img); el.classList.add("is3d"); } }; img.src = exArt(moveFor(el.dataset.snap).id, "start"); });
 }
 { let t = 0; new MutationObserver(() => { clearTimeout(t); t = setTimeout(fp3dThumbs, 60); }).observe(document.documentElement, { childList: true, subtree: true }); }
 
@@ -9537,24 +9659,27 @@ function renderPlanDay(d) {
 }
 // one exercise: Animation or Video, the muscles, sets you can change, how to do it, previous and next
 function renderPlanEx(d, j) {
-  if (ui.ex3dFor !== d.exercises[j].name) { ui.ex3dFor = d.exercises[j].name; ui.ex3d = true; ui.ex3dFail = null; }
-  const x = d.exercises[j], mo = moveFor(x.name), f = formFor(x.name), isPlan = ui.pdv.kind === "plan", photo = exPhotoFor(x.name);
+  const x = d.exercises[j], mo = moveFor(x.name), f = formFor(x.name), isPlan = ui.pdv.kind === "plan", G = guideFor(mo.id), kg = exKg(x);
   const chip = (z, main) => `<span class="mchip ${main ? "main" : ""}">${esc(z)}</span>`;
-  return `<div class="pdhero pex" style="--wl:${ui.pdv.kind === "lib" ? (WORKOUT_LIB.find(z => z[0] === ui.pdv.id) || [])[2] : ui.pdv.kind === "custom" ? esc(d.col || "var(--brand-deep)") : "var(--brand-deep)"}">
+  const fig = (part, n, cap) => `<figure class="gfig"><img src="${exArt(mo.id, part)}" alt="${esc(x.name)}: ${esc(cap.toLowerCase())}" loading="${n > 1 ? "lazy" : "eager"}" data-gfallback="${mo.id}"><figcaption><span class="gnum">${n}</span>${cap}</figcaption></figure>`;
+  return `<div class="pdhero pex gbook" style="--wl:${ui.pdv.kind === "lib" ? (WORKOUT_LIB.find(z => z[0] === ui.pdv.id) || [])[2] : ui.pdv.kind === "custom" ? esc(d.col || "var(--brand-deep)") : "var(--brand-deep)"}">
       <button class="ib pdback" id="back" aria-label="Back">${ic("back")}</button>
-      ${fp3dFor(x.name) && fp3dCan() ? `<div class="seg pexviews" role="tablist" aria-label="View"><button role="tab" data-exview="3d" aria-selected="${ui.ex3d !== false && ui.ex3dFail !== x.name}">${ic("auto")}3D model</button><button role="tab" data-exview="pics" aria-selected="${ui.ex3d === false || ui.ex3dFail === x.name}">${ic("list")}Pictures</button></div>` : ""}
-      ${fp3dFor(x.name) && fp3dCan() && ui.ex3d !== false && ui.ex3dFail !== x.name ? `<div class="pexmedia pexmedia3d"><div class="pex3d" id="pex3d" data-ex="${esc(x.name)}" data-kg="${exKg(x) || 0}"><div class="pex3d-stage"><div class="status"><span class="spin"></span>Loading the 3D model…</div></div>
-        <button class="pex3d-reset" data-3d-reset aria-label="Reset the view">${ic("auto")}</button><span class="pex3d-hint">${nbTouch() ? "Drag to turn · Pinch to zoom" : "Drag to turn · Scroll to zoom"}</span></div></div>`
-        : `<div class="pexmedia" data-mv="${mo.id}">${EX_PRO.has(mo.id) && ui.noPro !== mo.id ? exProHtml(mo.id, exKg(x)) : photo ? exPhotoHtml(photo, exKg(x)) : `<div class="pexsvg">${moveSvg(mo.id, 250)}</div>`}</div>`}
+      <div class="gplate" role="group" aria-label="How the movement looks">${fig("start", 1, "Start position")}${fig("finish", 2, "Finish position")}${kg ? `<span class="prkg num">${esc(wtShow(kg))} ${wtUnit()}</span>` : ""}</div>
     </div>
-    <div class="pad screen" style="padding-bottom:130px">
+    <div class="pad screen gpage" style="padding-bottom:130px">
       <h1 class="display pexh" style="margin:0">${esc(x.name)}</h1>
       ${mo.main.length ? `<div class="row wrap" style="gap:6px">${mo.main.map(z => chip(z, true)).join("")}${mo.also.map(z => chip(z, false)).join("")}</div>` : ""}
       <div class="pexset card"><span class="grow"><span class="strong" style="display:block">Sets</span><span class="caption num"><span>${esc(x.reps)}</span> <span>each</span>${x.rest_sec ? ` · <span>${x.rest_sec} s rest</span>` : ""}</span></span>
         <button class="ib pexstep" data-pexset="-1" aria-label="One set fewer" ${x.sets <= 1 ? "disabled" : ""}>${ic("minus")}</button><span class="title num" id="pex-sets">${x.sets}</span><button class="ib pexstep" data-pexset="1" aria-label="One set more" ${x.sets >= 10 ? "disabled" : ""}>${ic("plus")}</button></div>
-      <div class="fsec"><span class="label">Perfect form, step by step</span><ol class="pexol">${f.steps.map(z => `<li>${esc(z)}</li>`).join("")}</ol></div>
-      <p class="fhow"><strong>Breathing:</strong> ${esc(mo.how[0])}</p><p class="fhow"><strong>Tempo:</strong> ${esc(mo.how[1])}</p>
-      <p class="avoid fhow"><strong>Avoid:</strong> ${esc(f.avoid)}</p>
+      <section class="gsec"><h2 class="gh">Target muscles</h2>
+        <div class="gmap"><figure><img src="${exArt(mo.id, "front")}" alt="Muscles worked, front" loading="lazy"><figcaption>Front</figcaption></figure><figure><img src="${exArt(mo.id, "back")}" alt="Muscles worked, back" loading="lazy"><figcaption>Back</figcaption></figure></div>
+        <dl class="glegend"><div><dt><span class="gsw main"></span>Main</dt><dd>${esc(mo.main.join(", ") || "Whole body")}</dd></div>${mo.also.length ? `<div><dt><span class="gsw also"></span>Also</dt><dd>${esc(mo.also.join(", "))}</dd></div>` : ""}</dl></section>
+      <section class="gsec"><h2 class="gh">How to do it</h2><ol class="gsteps">${f.steps.map(z => `<li>${esc(z)}</li>`).join("")}</ol></section>
+      <section class="gsec"><h2 class="gh">Body position</h2><table class="gtable"><tbody>${G.posture.map(([k, v]) => `<tr><th scope="row">${esc(k)}</th><td>${esc(v)}</td></tr>`).join("")}</tbody></table></section>
+      <section class="gsec gtwo"><div><h3 class="gh3">${ic("water")}Breathing</h3><p>${esc(mo.how[0])}</p></div><div><h3 class="gh3">${ic("timer")}Tempo</h3><p>${esc(mo.how[1])}</p></div></section>
+      <section class="gsec"><h2 class="gh">Common mistakes</h2><ul class="gmist">${[f.avoid].concat(G.mistakes).filter((z, k, a) => z && a.indexOf(z) === k).map(z => `<li>${ic("close")}<span>${esc(z)}</span></li>`).join("")}</ul></section>
+      ${G.easier || G.harder ? `<section class="gsec gtwo">${G.easier ? `<div class="gvar"><h3 class="gh3">Easier</h3><p>${esc(G.easier)}</p></div>` : ""}${G.harder ? `<div class="gvar hard"><h3 class="gh3">Harder</h3><p>${esc(G.harder)}</p></div>` : ""}</section>` : ""}
+      <p class="gsafe">${ic("info")}<span><strong>Safety.</strong> ${esc(G.safety)}</span></p>
       ${isPlan ? "" : `<p class="caption">Changes here only last for this workout.</p>`}
     </div>
     <div class="dock"><div class="pexnav"><button class="ib" data-pexgo="-1" aria-label="Previous exercise" ${j === 0 ? "disabled" : ""}>${ic("back")}</button><span class="label num">${j + 1}/${d.exercises.length}</span>
@@ -9824,8 +9949,7 @@ function bindPlan() {
       if (ui.pdv.kind === "plan") await saveProfile();
       if (ui.pdv.kind === "custom") { const c = customWorkouts().find(z => z.id === ui.pdv.id); if (c && c.exercises[ui.pex]) { c.exercises[ui.pex].sets = x.sets; await saveProfile(); } }
       render(); });
-    $$("[data-exview]").forEach(b => b.onclick = () => { ui.ex3d = b.dataset.exview === "3d"; if (ui.ex3d) ui.ex3dFail = null; buzz(6); render(); });
-    const p3 = $("#pex3d"); if (p3) fp3dMount(p3);
+    $$("img[data-gfallback]").forEach(im => im.onerror = () => { const fg = im.closest("figure"); if (fg) fg.innerHTML = `<div class="gsvg">${moveSvg(im.dataset.gfallback, 200)}</div>` + (fg.querySelector("figcaption") || { outerHTML: "" }).outerHTML; });
     bindExPhoto($(".pexmedia"), () => { const m = $(".pexmedia"); if (m) m.innerHTML = `<div class="pexsvg">${moveSvg(m.dataset.mv, 250)}</div>`; });
     bindExPro($(".pexmedia"), () => { const m = $(".pexmedia"); ui.noPro = m && m.dataset.mv; render(); });   // images unreachable: photos or the drawing
 

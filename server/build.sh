@@ -3,5 +3,5 @@
 set -e
 cd "$(dirname "$0")"
 rm -rf web && mkdir web
-cp -R ../web/index.html ../web/manifest.webmanifest ../web/3d ../web/icons ../web/brand ../web/vendor web/
+cp -R ../web/index.html ../web/manifest.webmanifest ../web/exercise-images ../web/icons ../web/brand web/
 echo "web/ ready: $(du -sh web | cut -f1)"
