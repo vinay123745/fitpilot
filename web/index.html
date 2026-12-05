@@ -2770,6 +2770,108 @@ html.pf .authscreen { left: var(--pfx); right: var(--pfx); }
 .authgo { margin-top: 2px; }
 .authnote { margin: 0; font-size: 12.5px; line-height: 1.5; color: rgba(12,20,24,.6); text-align: center; }
 .authnote a { color: inherit; }
+/* ===== Notebook: a Notion-style workspace (plain page, warm greys, system type, tree of pages) ===== */
+.nbwrap { --nn-bg: #FFFFFF; --nn-side: #FBFBFA; --nn-ink: #37352F; --nn-mut: rgba(55,53,47,.62); --nn-faint: rgba(55,53,47,.42); --nn-hov: rgba(55,53,47,.07); --nn-line: rgba(55,53,47,.1); --nn-sel: rgba(35,131,226,.14);
+  --nn-font: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, "Apple Color Emoji", Arial, sans-serif, "Segoe UI Emoji", "Segoe UI Symbol";
+  font-family: var(--nn-font); color: var(--nn-ink); padding: 0 0 120px; background: var(--nn-bg); min-height: calc(100vh - 56px); }
+:root[data-theme="dark"] .nbwrap { --nn-bg: #191919; --nn-side: #202020; --nn-ink: rgba(255,255,255,.86); --nn-mut: rgba(255,255,255,.52); --nn-faint: rgba(255,255,255,.34); --nn-hov: rgba(255,255,255,.06); --nn-line: rgba(255,255,255,.09); }
+.nbwrap .nbside.nbn { background: var(--nn-bg); border: 0; border-radius: 0; box-shadow: none; padding: 8px 10px 20px; gap: 2px; }
+.nbws { display: flex; align-items: center; gap: 8px; padding: 8px 6px 10px; }
+.nbws-av { width: 24px; height: 24px; border-radius: 5px; display: grid; place-items: center; background: var(--nn-hov); color: var(--nn-ink); font-weight: 600; font-size: 13px; flex: none; }
+.nbws-n { flex: 1; min-width: 0; font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nbws-b { width: 32px; height: 32px; display: grid; place-items: center; border: 0; background: none; color: var(--nn-mut); border-radius: 6px; }
+.nbws-b:hover, .nbws-b[aria-pressed="true"] { background: var(--nn-hov); color: var(--nn-ink); }
+.nbws-b .icon { width: 18px; height: 18px; }
+.nbn .nbsearch-w { margin: 2px 4px 8px; background: var(--nn-hov); border: 0; border-radius: 6px; }
+.nbn .nbsec { margin-top: 14px; }
+.nbsec-row { display: flex; align-items: center; }
+.nbn .nbsec-h { flex: 1; gap: 4px; padding: 4px 6px; font-size: 12px; font-weight: 600; color: var(--nn-faint); border-radius: 5px; letter-spacing: 0; }
+.nbn .nbsec-h:hover { background: var(--nn-hov); color: var(--nn-mut); }
+.nbn .nbsec-h .nbsec-c { opacity: 0; transition: opacity .12s; }
+.nbn .nbsec-h:hover .nbsec-c, .nbn .nbsec-h:focus-visible .nbsec-c { opacity: 1; }
+.nbsec-static { cursor: default; }
+.nbsec-static:hover { background: none !important; }
+.nbsec-add { width: 26px; height: 26px; display: grid; place-items: center; border: 0; background: none; color: var(--nn-faint); border-radius: 5px; }
+.nbsec-add:hover { background: var(--nn-hov); color: var(--nn-ink); }
+.nbsec-add .icon { width: 15px; height: 15px; }
+.nbn .nbitems { gap: 0; }
+.nbtr { display: flex; align-items: center; gap: 2px; min-height: 32px; padding-left: calc(var(--d) * 16px); border-radius: 6px; }
+.nbtr:hover, .nbtr.cur { background: var(--nn-hov); }
+.nbtr-c { width: 26px; height: 26px; flex: none; display: grid; place-items: center; border: 0; background: none; border-radius: 5px; padding: 0; position: relative; color: var(--nn-mut); }
+.nbtr-ico { font-size: 16px; line-height: 1; }
+.nbtr-chev { position: absolute; inset: 0; display: none; place-items: center; }
+.nbtr-chev .icon { width: 13px; height: 13px; transition: transform .12s; }
+.nbtr-c[aria-expanded="true"] .nbtr-chev .icon { transform: rotate(90deg); }
+.nbtr:hover .nbtr-c .nbtr-ico, .nbtr-c:focus-visible .nbtr-ico { visibility: hidden; }
+.nbtr:hover .nbtr-chev, .nbtr-c:focus-visible .nbtr-chev { display: grid; }
+@media (hover: none) { .nbtr-c .nbtr-ico { visibility: visible !important; } .nbtr-chev { display: none !important; } .nbtr-c[aria-expanded="true"] { background: var(--nn-hov); } }
+.nbtr-m { flex: 1; min-width: 0; text-align: left; border: 0; background: none; padding: 5px 4px; color: var(--nn-ink); font: inherit; font-size: 14.5px; font-weight: 500; }
+.nbtr-t { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nbtr-a { width: 26px; height: 26px; flex: none; display: grid; place-items: center; border: 0; background: none; color: var(--nn-mut); border-radius: 5px; opacity: 0; }
+.nbtr:hover .nbtr-a, .nbtr-a:focus-visible { opacity: 1; }
+@media (hover: none) { .nbtr-a { opacity: .7; } }
+.nbtr-a:hover { background: var(--nn-hov); }
+.nbtr-a .icon { width: 14px; height: 14px; }
+.nbtr-none { margin: 0; padding: 4px 0 4px calc(var(--d) * 16px + 32px); font-size: 13px; color: var(--nn-faint); }
+.nbtr-new { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; padding: 5px 6px; border: 0; background: none; border-radius: 6px; color: var(--nn-mut); font: inherit; font-size: 14.5px; text-align: left; }
+.nbtr-new:hover, .nbtr-new[aria-current="page"], .nbtr-new[aria-expanded="true"] { background: var(--nn-hov); color: var(--nn-ink); }
+.nbtr-new .icon { width: 16px; height: 16px; flex: none; }
+.nbtr-new.strong { color: var(--nn-ink); font-weight: 600; }
+.nbfootnav { margin-top: 16px; padding-top: 8px; border-top: 1px solid var(--nn-line); display: flex; flex-direction: column; gap: 2px; }
+.nbrecent { display: flex; gap: 10px; overflow-x: auto; padding: 4px 4px 8px; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.nbrecent::-webkit-scrollbar { display: none; }
+.nbrc { position: relative; flex: none; width: 132px; height: 128px; scroll-snap-align: start; border: 1px solid var(--nn-line); border-radius: 12px; background: var(--nn-bg); padding: 0; overflow: hidden; text-align: left; display: flex; flex-direction: column; color: var(--nn-ink); font: inherit; box-shadow: 0 1px 2px rgba(15,15,15,.04); }
+.nbrc:hover { background: var(--nn-hov); }
+.nbrc-cov { height: 42px; background: linear-gradient(120deg, var(--c1, var(--nn-hov)), var(--c2, var(--nn-hov))); flex: none; }
+.nbrc-i { font-size: 24px; line-height: 1; margin: -13px 0 0 12px; }
+.nbrc-t { margin: 8px 12px 0; font-weight: 600; font-size: 13.5px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.nbrc-d { margin: auto 12px 9px; font-size: 11.5px; color: var(--nn-faint); }
+.nbn .nbitem { border-radius: 6px; padding: 6px; }
+.nbn .nbitem:hover, .nbn .nbitem[aria-current="page"] { background: var(--nn-hov); }
+.nbn .nbspark, .nbn .nbcal { margin: 6px 0; box-shadow: none; }
+.nbn .nbnewmenu { margin: 2px 0 6px; }
+/* the page itself: a plain sheet, like a Notion page */
+.nbwrap .nbmain { background: var(--nn-bg); }
+.nbwrap .nbdoc { background: var(--nn-bg); border: 0; border-radius: 0; box-shadow: none; max-width: 708px; color: var(--nn-ink); }
+.nbwrap .nbdoc.full { max-width: none; }
+.nbwrap .nbbar { background: color-mix(in srgb, var(--nn-bg) 92%, transparent); border-bottom: 1px solid transparent; padding: 6px 8px 6px 12px; }
+.nbwrap .nbcrumb { color: var(--nn-mut); gap: 2px; font-size: 13.5px; }
+.nbcrumb-l { border: 0; background: none; color: var(--nn-mut); font: inherit; padding: 2px 5px; border-radius: 5px; white-space: nowrap; max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
+.nbcrumb-l:hover { background: var(--nn-hov); color: var(--nn-ink); }
+.nbwrap .nbcrumb-t { color: var(--nn-ink); font-weight: 500; padding: 2px 5px; }
+.nbwrap .nbcover { height: 190px; margin-bottom: -34px; }
+.nbwrap .nbicon { font-size: 70px; }
+.nbwrap .nbicon:hover { background: var(--nn-hov); }
+.nbwrap .nbtitle { font-family: var(--nn-font); font-weight: 700; font-size: 34px; letter-spacing: -.01em; line-height: 1.2; color: var(--nn-ink); }
+.nbwrap .nbx, .nbwrap .nbx2 { font-family: var(--nn-font); font-size: 16px; line-height: 1.5; color: var(--nn-ink); }
+.nbwrap .nbx.h1 { font-size: 28px; font-weight: 700; letter-spacing: -.005em; margin-top: 18px; }
+.nbwrap .nbx.h2 { font-size: 22px; font-weight: 650; margin-top: 12px; }
+.nbwrap .nbx.h3 { font-size: 18px; font-weight: 650; margin-top: 8px; }
+.nbwrap .nbx:empty::before, .nbwrap .nbx2:empty::before { color: var(--nn-faint); }
+.nbwrap .nbcallout { background: var(--nn-hov); border: 0; border-radius: 4px; }
+.nbwrap .nbcode { background: rgba(135,131,120,.1); border-radius: 4px; }
+.nbwrap .nbhr { border: 0; border-top: 1px solid var(--nn-line); }
+.nbwrap .nbprop-l, .nbwrap .nbfoot { color: var(--nn-faint); }
+.nbwrap .nbadd { color: var(--nn-faint); }
+.nbsub { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: none; padding: 3px 2px; border-radius: 4px; font: inherit; color: var(--nn-ink); text-align: left; }
+.nbsub:hover { background: var(--nn-hov); }
+.nbsub-i { font-size: 18px; line-height: 1; }
+.nbsub-t { font-weight: 500; text-decoration: underline; text-decoration-color: var(--nn-line); text-underline-offset: 4px; text-decoration-thickness: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nbsub.gone { color: var(--nn-faint); }
+.nbsub.gone .nbsub-t { text-decoration: none; font-style: italic; }
+/* journal widgets, flattened to the workspace's quiet look */
+.nbn .nbspark { background: none; border: 1px solid var(--nn-line); border-radius: 8px; padding: 12px; color: var(--nn-ink); }
+.nbn .nbsp-flame { width: 36px; height: 36px; font-size: 22px; border-radius: 6px; background: var(--nn-hov); box-shadow: none; animation: none; }
+.nbn .nbsp-d i { border-radius: 4px; background: var(--nn-hov); border: 0; max-width: 26px; }
+.nbn .nbsp-d.on i { background: #2383E2; color: #fff; }
+.nbn .nbsp-d.td:not(.on) i { border: 1.5px solid var(--nn-faint); background: transparent; }
+.nbn .nbsp-q { background: var(--nn-hov); border-radius: 6px; }
+.nbn .nbsp-qt { font-family: var(--nn-font); font-style: normal; font-size: 15px; }
+.nbn .nbspark .btn { background: var(--nn-bg); color: var(--nn-ink); border: 1px solid var(--nn-line); box-shadow: none; }
+.nbn .nbcal { max-width: none; background: none; border: 1px solid var(--nn-line); border-radius: 8px; box-shadow: none; padding: 12px 10px 8px; }
+.nbn .nbcal-rings { display: none; }
+.nbn .nbcal .nbcal-d { border-radius: 4px; }
+.nbn .nbcal .nbcal-d.nbtd { background: #2383E2; color: #fff; box-shadow: none; }
 .zoomv { position: fixed; inset: 0; z-index: 2147483000; background: #0c0e0d; display: grid; grid-template-rows: 1fr auto; touch-action: none; }
 .zoomstage { overflow: hidden; display: grid; place-items: center; touch-action: none; }
 .zoomstage img { max-width: 100%; max-height: 100%; object-fit: contain; transform-origin: center; user-select: none; -webkit-user-drag: none; transition: transform .05s linear; }
@@ -8963,11 +9065,11 @@ const NB_SECTIONS = [["daily", "Daily logs"], ["workout", "Workouts"], ["page", 
 const NB_ICONS = ["📝", "☀️", "🏋️", "🍽️", "💧", "😴", "🎯", "📊", "✅", "🔥", "💪", "🧠", "❤️", "⭐", "📌", "🌱", "🏃", "🧘", "🥗", "📚"];
 const NB_COVERS = [["#1F5A43", "#5FA37F"], ["#8A4B2A", "#D29A62"], ["#2E3A78", "#6F86D6"], ["#5B3E86", "#B08AD9"], ["#1F5566", "#5DB3C2"], ["#7A3B4F", "#D9849B"], ["#4F5B2A", "#A9B85E"], ["#2F3A40", "#7E8D96"]];
 const NB_MOODS = [["😣", "Rough"], ["🙁", "Low"], ["😐", "Okay"], ["🙂", "Good"], ["😄", "Great"]];
-const NB_TYPES = [["p", "Text", "Just start writing"], ["h1", "Heading 1", "Big section heading"], ["h2", "Heading 2", "Medium heading"], ["h3", "Heading 3", "Small heading"],
+const NB_TYPES = [["p", "Text", "Just start writing"], ["page", "Page", "Embed a sub-page inside this page"], ["h1", "Heading 1", "Big section heading"], ["h2", "Heading 2", "Medium heading"], ["h3", "Heading 3", "Small heading"],
   ["todo", "To-do list", "Track tasks with a checkbox"], ["ul", "Bulleted list", "A simple list"], ["ol", "Numbered list", "A list with numbers"], ["toggle", "Toggle", "Hide details inside"],
   ["quote", "Quote", "Capture a quote"], ["callout", "Callout", "Make something stand out"], ["code", "Code", "Monospaced text"], ["divider", "Divider", "Separate sections"], ["table", "Table", "Rows and columns"],
   ["stats", "Day's numbers", "Calories, macros, water, steps, sleep"], ["workout", "Day's workout", "Sessions and lifts from that day"], ["dbview", "All-days table", "Every day's numbers in one table"]];
-const NB_TYPE_IC = { p: "T", h1: "H1", h2: "H2", h3: "H3", todo: "☑", ul: "•", ol: "1.", toggle: "▸", quote: "❝", callout: "💡", code: "</>", divider: "—", table: "▦", stats: "◔", workout: "🏋", dbview: "▤" };
+const NB_TYPE_IC = { p: "T", page: "📄", h1: "H1", h2: "H2", h3: "H3", todo: "☑", ul: "•", ol: "1.", toggle: "▸", quote: "❝", callout: "💡", code: "</>", divider: "—", table: "▦", stats: "◔", workout: "🏋", dbview: "▤" };
 const NB_START = [["daily", "☀️", "Daily log", "Today's numbers, workout, to-dos and notes"], ["workout", "🏋️", "Workout log", "Today's sessions and lifts, how it went"],
   ["gratitude", "🌱", "Three good things", "A one-minute page that lifts the day"], ["week", "🎯", "Week plan", "A goal, your sessions and meals to prep"],
   ["checkin", "💪", "Progress check-in", "Weight, waist, energy and what to change"], ["goal", "⭐", "Goal page", "Why it matters and the steps to get there"],
@@ -9024,7 +9126,28 @@ function nbTemplate(kind, date) {
   if (kind === "tracker") return { title: "All days", icon: "📊", cover: 2, blocks: [nbB("callout", "Every day's numbers, filled in by FitPilot. Tap a date to open that day's log.", { e: "📊" }), nbB("dbview", "", { n: 14 })] };
   return { title: "", icon: "📝", cover: null, blocks: [nbB("p")] };
 }
-const nbMeta = (p) => ({ id: p.id, kind: p.kind, date: p.date, title: p.title, icon: p.icon, updated: p.updated, fav: !!p.fav, tags: p.tags || [], cover: p.cover == null ? null : p.cover, deleted: p.deleted || null, mood: p.mood || null });
+const nbMeta = (p) => ({ id: p.id, kind: p.kind, date: p.date, title: p.title, icon: p.icon, updated: p.updated, fav: !!p.fav, tags: p.tags || [], cover: p.cover == null ? null : p.cover, deleted: p.deleted || null, mood: p.mood || null, parent: p.parent || null });
+// pages inside pages: a page's children, its chain of parents, and every page under it
+const nbKids = (id) => nbLive().filter(x => x.parent === id).reverse();
+const nbParentOk = (m) => m.parent && nbLive().some(x => x.id === m.parent);
+function nbChain(m) { const out = []; let c = m, n = 0; while (c && c.parent && n++ < 20) { c = nbLive().find(x => x.id === c.parent); if (c) out.unshift(c); } return out; }
+function nbDescendants(id) { const all = NB.index.pages, out = []; const walk = (pid) => all.filter(x => x.parent === pid).forEach(x => { out.push(x); walk(x.id); }); walk(id); return out; }
+async function nbNewSub(parentId, afterBlockId, reuseBlock) {   // a new page inside another: the parent gets a link block to it, then the new page opens
+  await nbLoadIndex();
+  const sub = { id: "n" + uid(), kind: "page", date: null, parent: parentId, title: "", icon: "📄", cover: null, tags: [], blocks: [nbB("p")], created: Date.now(), updated: Date.now() };
+  let par = NB.page && NB.page.id === parentId ? NB.page : null;
+  if (!par) { try { par = await store.get("note-" + parentId); } catch {} }
+  if (par && Array.isArray(par.blocks)) {
+    const at = par.blocks.findIndex(x => x.id === afterBlockId);
+    if (reuseBlock && at >= 0) Object.assign(par.blocks[at], { t: "page", x: "", pid: sub.id });
+    else par.blocks.splice(at >= 0 ? at + 1 : par.blocks.length, 0, nbB("page", "", { pid: sub.id }));
+    par.updated = Date.now(); const pm = NB.index.pages.find(x => x.id === par.id); if (pm) Object.assign(pm, nbMeta(par));
+    try { await store.set("note-" + par.id, par); } catch {}
+  }
+  NB.index.pages.unshift(nbMeta(sub)); NB.exp = NB.exp || new Set(LSX.get("fp:nbExp") || []); NB.exp.add(parentId); LSX.set("fp:nbExp", [...NB.exp]);
+  NB.page = sub; NB.open = sub.id; NB.view = null; NB.menu = null; NB.closed = false; LSX.set("fp:nbLast", sub.id);
+  await nbSave(true); await renderNotes(); window.scrollTo(0, 0); setTimeout(() => { const ti = $("#nb-title"); if (ti) ti.focus(); }, 30);
+}
 async function nbCreate(kind, date) {
   await nbLoadIndex();
   const k = kind === "daily" || kind === "workout" ? kind : "page", d = date || dayKey();
@@ -9135,6 +9258,8 @@ function nbBlockHtml(b, i, blocks) {
   else if (b.t === "callout") inner = `<div class="nbcallout"><button class="nbcico" data-nb-cico aria-label="Change icon">${esc(b.e || "💡")}</button>${ed("", "Callout")}</div>`;
   else if (b.t === "code") inner = `<div class="nbcode"><div class="nbx2 nbcodex" contenteditable="true" spellcheck="false" data-part="x" data-noi18n data-ph="${esc(tr("Code"))}">${esc(b.x || "")}</div></div>`;
   else if (b.t === "divider") inner = `<hr class="nbhr">`;
+  else if (b.t === "page") { const m = NB.index && NB.index.pages.find(x => x.id === b.pid), gone = !m || m.deleted;
+    inner = `<button class="nbsub ${gone ? "gone" : ""}" data-nbsubopen="${esc(b.pid || "")}" ${gone ? "disabled" : ""}><span class="nbsub-i" aria-hidden="true">${esc(m && m.icon || "📄")}</span><span class="nbsub-t" data-noi18n>${esc(gone ? tr("Page in Trash") : m.title || tr("Untitled"))}</span></button>`; }
   else if (b.t === "table") { const rows = b.rows && b.rows.length ? b.rows : (b.rows = [["", ""], ["", ""]]);
     inner = `<div class="nbtable"><div class="nbdb-scroll"><table class="nbtbl nbedit">${rows.map((r, ri) => `<tr>${r.map((c, ci) => `<${ri ? "td" : "th"}><div class="nbcell" contenteditable="true" data-noi18n data-r="${ri}" data-c="${ci}">${esc(c)}</div></${ri ? "td" : "th"}>`).join("")}</tr>`).join("")}</table></div>
       <div class="row wrap nbtblbar"><button class="btn ghost sm" data-nbt="row+">${ic("plus")}Row</button><button class="btn ghost sm" data-nbt="col+">${ic("plus")}Column</button>
@@ -9175,7 +9300,9 @@ function nbPageHtml() {
   const kindL = NB_KINDS[p.kind] || NB_KINDS.page, cov = p.cover == null ? null : NB_COVERS[p.cover % NB_COVERS.length];
   const sec = (NB_SECTIONS.find(s => s[0] === p.kind) || NB_SECTIONS[2])[1];
   return `<article class="nbdoc ${p.full ? "full" : ""} ${cov ? "has-cover" : ""}">
-    <div class="nbbar"><nav class="nbcrumb" aria-label="Breadcrumb"><span>Notebook</span>${ic("chevron")}<span>${sec}</span>${ic("chevron")}<span class="nbcrumb-t" data-noi18n>${esc(p.title || tr("Untitled"))}</span></nav>
+    <div class="nbbar"><nav class="nbcrumb" aria-label="Breadcrumb">${(() => { const ch = nbChain(p);
+      return (ch.length ? ch.map(c => `<button class="nbcrumb-l" data-nbsubopen="${esc(c.id)}" data-noi18n><span aria-hidden="true">${esc(c.icon || "📄")}</span> ${esc(c.title || tr("Untitled"))}</button>${ic("chevron")}`).join("") : `<span>${sec}</span>${ic("chevron")}`)
+        + `<span class="nbcrumb-t" data-noi18n><span aria-hidden="true">${esc(p.icon || kindL[1])}</span> ${esc(p.title || tr("Untitled"))}</span>`; })()}</nav>
       <div class="nbbar-r"><span id="nb-saved" class="nbsaved caption">${tr(NB.saved ? "Saved" : "Saving…")}</span>
         <button class="ib sm nbstar ${p.fav ? "on" : ""}" id="nb-fav" aria-pressed="${!!p.fav}" aria-label="Favourite">${p.fav ? "★" : "☆"}</button>
         <button class="ib sm" id="nb-more" aria-label="Page options" aria-expanded="${!!(NB.menu && NB.menu.kind === "page")}"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><circle cx="5" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="19" cy="12" r="1.8" fill="currentColor"/></svg></button></div></div>
@@ -9257,25 +9384,41 @@ function nbItemHtml(p) {
   return `<button class="nbitem" data-nbopen="${esc(p.id)}" ${p.id === NB.open && !NB.view ? 'aria-current="page"' : ""}><span class="nbiico" aria-hidden="true">${esc(p.icon || "📝")}</span>
     <span class="grow" style="min-width:0"><span class="strong nbititle" data-noi18n>${esc(p.title || tr("Untitled"))}</span><span class="caption nbisub"><span>${esc(sub)}</span>${(p.tags || []).slice(0, 2).map(t => `<span class="nbtag sm" data-noi18n>${esc(t)}</span>`).join("")}</span></span>${p.fav ? `<span class="nbistar" aria-label="Favourite">★</span>` : ""}</button>`;
 }
+function nbTreeHtml(m, depth = 0, seen = new Set()) {   // one row of the page tree: open arrow, icon, title, and + to add a page inside
+  if (seen.has(m.id) || depth > 6) return ""; seen.add(m.id);
+  NB.exp = NB.exp || new Set(LSX.get("fp:nbExp") || []);
+  const kids = nbKids(m.id), open = NB.exp.has(m.id), cur = m.id === NB.open && !NB.view;
+  return `<div class="nbtr${cur ? " cur" : ""}" style="--d:${depth}">
+      <button class="nbtr-c" data-nbexp="${esc(m.id)}" aria-expanded="${open}" aria-label="${open ? "Hide pages inside" : "Show pages inside"}"><span class="nbtr-ico" aria-hidden="true">${esc(m.icon || "📄")}</span><span class="nbtr-chev" aria-hidden="true">${ic("chevron")}</span></button>
+      <button class="nbtr-m" data-nbopen="${esc(m.id)}" ${cur ? 'aria-current="page"' : ""}><span class="nbtr-t" data-noi18n>${esc(m.title || tr("Untitled"))}</span></button>
+      <button class="nbtr-a" data-nbaddsub="${esc(m.id)}" aria-label="Add a page inside" title="${esc(tr("Add a page inside"))}">${ic("plus")}</button></div>
+    ${open ? (kids.length ? kids.map(k => nbTreeHtml(k, depth + 1, seen)).join("") : `<p class="nbtr-none" style="--d:${depth + 1}">${tr("No pages inside")}</p>`) : ""}`;
+}
 function nbListHtml() {
   const q = NB.q.trim().toLowerCase(), live = nbLive().sort((a, b) => b.updated - a.updated), trashN = NB.index.pages.length - live.length;
-  const sec = (key, label, L) => { const open = !NB.fold[key];
-    return `<section class="nbsec"><button class="nbsec-h" data-nbfold="${key}" aria-expanded="${open}"><span class="nbsec-c">${ic("chevron")}</span><span class="tiny">${label}</span><span class="caption num">${L.length}</span></button>
-      ${open ? `<div class="nbitems">${L.length ? L.map(nbItemHtml).join("") : `<p class="caption nbnone">${key === "fav" ? "" : "Nothing here yet."}</p>`}</div>` : ""}</section>`; };
-  let body;
+  const name = ((P && P.profile && P.profile.name) || "").trim(), ws = name ? `${name}'s Notebook` : tr("My Notebook");
+  const sec = (key, label, inner, extra = "") => { const open = !NB.fold[key];
+    return `<section class="nbsec"><div class="nbsec-row"><button class="nbsec-h" data-nbfold="${key}" aria-expanded="${open}"><span>${label}</span><span class="nbsec-c" aria-hidden="true">${ic("chevron")}</span></button>${extra}</div>
+      ${open ? `<div class="nbitems">${inner}</div>` : ""}</section>`; };
+  const head = `<div class="nbws"><span class="nbws-av" aria-hidden="true">${esc((name || "N")[0].toUpperCase())}</span><span class="nbws-n" data-noi18n>${esc(ws)}</span>
+      <button class="nbws-b" id="nb-search-t" aria-label="Search" aria-pressed="${!!(NB.searchOn || q)}"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 16l4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+      <button class="nbws-b" data-nbnew="page" aria-label="New page">${ic("edit")}</button></div>`;
+  const search = NB.searchOn || q ? `<label class="nbsearch-w"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 16l4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><input id="nb-q" type="search" placeholder="${esc(tr("Search pages"))}" value="${esc(NB.q)}" aria-label="Search pages" autocomplete="off"></label>` : "";
   if (q) { const L = live.filter(p => (p.title || "").toLowerCase().includes(q) || (p.tags || []).some(t => t.toLowerCase().includes(q)));
-    body = `<div class="nbitems">${L.length ? L.map(nbItemHtml).join("") : `<p class="caption nbnone">No pages match.</p>`}</div>`; }
-  else if (!live.length) body = `<p class="caption nbnone">No pages yet. Start with today's log.</p>`;
-  else { const favs = live.filter(p => p.fav);
-    body = `${favs.length ? sec("fav", "Favourites", favs) : ""}${NB_SECTIONS.map(([k, l]) => { const L = live.filter(p => (p.kind || "page") === k); return L.length ? sec(k, l, k === "daily" ? L.sort((a, b) => (b.date || "") < (a.date || "") ? -1 : 1) : L) : ""; }).join("")}`; }
-  return `<aside class="nbside">
-    <label class="nbsearch-w"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 16l4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><input class="nbsearch" id="nb-q" type="search" placeholder="Search pages" value="${esc(NB.q)}" aria-label="Search pages">${nbTouch() ? "" : `<kbd>Ctrl P</kbd>`}</label>
-    <div class="row" style="gap:8px"><button class="btn grow" data-nbnew="daily">${ic("calendar")}Today's log</button><button class="ib nbnewbtn" data-nbnew-menu aria-label="New page" aria-expanded="${!!ui.nbNewOpen}">${ic("plus")}</button></div>
-    ${ui.nbNewOpen ? `<div class="nbnewmenu">${NB_START
-      .map(([k, e, a, b]) => `<button data-nbnew="${k}"><span class="nbiico" aria-hidden="true">${e}</span><span><span class="strong">${a}</span><span class="caption">${b}</span></span></button>`).join("")}</div>` : ""}
-    ${q ? "" : nbSparkHtml() + nbCalHtml()}
-    ${body}
-    <button class="nbitem nbtrash-b" data-nbtrash ${NB.view === "trash" ? 'aria-current="page"' : ""}><span class="nbiico" aria-hidden="true">🗑️</span><span class="grow">Trash</span>${trashN ? `<span class="caption num">${trashN}</span>` : ""}</button>
+    return `<aside class="nbside nbn">${head}${search}<div class="nbitems">${L.length ? L.map(nbItemHtml).join("") : `<p class="caption nbnone">No pages match.</p>`}</div></aside>`; }
+  const recent = live.slice(0, 8), favs = live.filter(p => p.fav), roots = live.filter(p => (p.kind || "page") === "page" && !nbParentOk(p)).reverse(), logs = live.filter(p => p.kind === "daily" || p.kind === "workout").sort((a, b) => (b.date || "") < (a.date || "") ? -1 : 1);
+  const recents = recent.length ? `<section class="nbsec"><div class="nbsec-row"><span class="nbsec-h nbsec-static">${tr("Recents")}</span></div><div class="nbrecent">${recent.map(p => { const cv = p.cover == null ? null : NB_COVERS[p.cover % NB_COVERS.length];
+      return `<button class="nbrc" data-nbopen="${esc(p.id)}"><span class="nbrc-cov" style="${cv ? `--c1:${cv[0]};--c2:${cv[1]}` : ""}"></span><span class="nbrc-i" aria-hidden="true">${esc(p.icon || "📝")}</span><span class="nbrc-t" data-noi18n>${esc(p.title || tr("Untitled"))}</span><span class="nbrc-d">${esc(new Date(p.updated).toLocaleDateString(LOC(), { day: "numeric", month: "short" }))}</span></button>`; }).join("")}</div></section>` : "";
+  const addTop = `<button class="nbsec-add" data-nbnew="page" aria-label="New page" title="${esc(tr("New page"))}">${ic("plus")}</button>`;
+  return `<aside class="nbside nbn">${head}${search}
+    ${recents}
+    ${favs.length ? sec("fav", tr("Favorites"), favs.map(m => nbTreeHtml(m)).join("")) : ""}
+    ${sec("private", tr("Private"), (roots.length ? roots.map(m => nbTreeHtml(m)).join("") : "") + `<button class="nbtr-new" data-nbnew="page">${ic("plus")}<span>${tr("Add a page")}</span></button>`, addTop)}
+    ${sec("journal", tr("Journal"), `<button class="nbtr-new strong" data-nbnew="daily">${ic("calendar")}<span>${tr("Today's log")}</span></button>${nbSparkHtml()}${nbCalHtml()}${logs.slice(0, NB.allLogs ? 400 : 10).map(nbItemHtml).join("")}${logs.length > 10 && !NB.allLogs ? `<button class="nbtr-new" id="nb-more-logs">${tr("Show all")} (${logs.length})</button>` : ""}`)}
+    <div class="nbfootnav">
+      <button class="nbtr-new" data-nbnew-menu aria-expanded="${!!ui.nbNewOpen}">${ic("spark")}<span>${tr("Templates")}</span></button>
+      ${ui.nbNewOpen ? `<div class="nbnewmenu">${NB_START.map(([k, e, a, b]) => `<button data-nbnew="${k}"><span class="nbiico" aria-hidden="true">${e}</span><span><span class="strong">${a}</span><span class="caption">${b}</span></span></button>`).join("")}</div>` : ""}
+      <button class="nbtr-new" data-nbtrash ${NB.view === "trash" ? 'aria-current="page"' : ""}>${ic("trash")}<span>${tr("Trash")}</span>${trashN ? `<span class="caption num" style="margin-left:auto">${trashN}</span>` : ""}</button></div>
   </aside>`;
 }
 function nbMenuHtml() {
@@ -9331,6 +9474,7 @@ function nbFocus(id, pos) {
   const r = document.createRange(); r.selectNodeContents(el); r.collapse(false); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
 }
 const nbTextOf = (el) => el.innerText.replace(/\n$/, "");
+const nbTextOf2 = (b) => String(b.x || "").replace(/<[^>]*>/g, "").trim();
 
 // ---------- formatting toolbar: floats over a selection on a computer, sits above the keyboard on a phone ----------
 function nbWrap(el, tag) {
@@ -9414,6 +9558,9 @@ function nbBindFmt(t) {
     nbSave(); nbRenderPage(b.id, at);
   }));
 }
+// Ctrl/Cmd + K: search your pages, from anywhere in the notebook
+document.addEventListener("keydown", (e) => { if (screen !== "notes" || !(e.key === "k" || e.key === "K") || !(e.ctrlKey || e.metaKey)) return;
+  e.preventDefault(); if (!nbWide()) { NB.page = null; NB.open = null; NB.view = null; NB.menu = null; } NB.searchOn = true; renderNotes().then(() => { const i = $("#nb-q"); if (i) i.focus(); }); });
 document.addEventListener("selectionchange", () => {
   if (screen !== "notes" || NB.link) return;
   const a = document.activeElement;
@@ -9436,7 +9583,7 @@ document.addEventListener("keydown", (e) => {
 
 // ---------- events ----------
 function bindNotes() {
-  $("#back").onclick = () => { nbFmtHide(); if ((NB.page || NB.view) && !nbWide()) { NB.page = null; NB.open = null; NB.menu = null; NB.view = null; renderNotes(); } else { screen = null; render(); } };
+  $("#back").onclick = async () => { nbFmtHide(); if (NB.page) await nbSave(true); if ((NB.page || NB.view) && !nbWide()) { NB.page = null; NB.open = null; NB.menu = null; NB.view = null; renderNotes(); } else { screen = null; render(); } };
   $$("[data-nbnew]").forEach(b => b.onclick = async () => { ui.nbNewOpen = false; await nbCreate(b.dataset.nbnew); renderNotes(); if (b.dataset.nbnew === "page") setTimeout(() => { const t = $("#nb-title"); if (t) t.focus(); }, 30); });
   const nm = $("[data-nbnew-menu]"); if (nm) nm.onclick = () => { ui.nbNewOpen = !ui.nbNewOpen; renderNotes(); };
   $$("[data-nbopen]").forEach(b => b.onclick = async () => { await nbOpen(b.dataset.nbopen); renderNotes(); window.scrollTo(0, 0); });
@@ -9445,13 +9592,23 @@ function bindNotes() {
   $$("[data-nbcalm]").forEach(b => b.onclick = () => { if (b.dataset.nbcalm === "0") { NB.cal = null; return renderNotes(); } const [y, m] = (NB.cal || dayKey().slice(0, 7)).split("-").map(Number), d = new Date(y, m - 1 + Number(b.dataset.nbcalm), 1);
     NB.cal = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; renderNotes(); });
   const tb = $("[data-nbtrash]"); if (tb) tb.onclick = () => { NB.view = "trash"; NB.page = null; NB.open = null; NB.menu = null; renderNotes(); };
-  const q = $("#nb-q"); if (q) q.oninput = () => { NB.q = q.value; const pos = q.selectionStart; renderNotes(); const q2 = $("#nb-q"); if (q2) { q2.focus(); q2.setSelectionRange(pos, pos); } };
+  $$("[data-nbexp]").forEach(b => b.onclick = () => { NB.exp = NB.exp || new Set(LSX.get("fp:nbExp") || []); const id = b.dataset.nbexp; NB.exp.has(id) ? NB.exp.delete(id) : NB.exp.add(id); LSX.set("fp:nbExp", [...NB.exp]); renderNotes(); });
+  $$("[data-nbaddsub]").forEach(b => b.onclick = () => nbNewSub(b.dataset.nbaddsub));
+  { const st = $("#nb-search-t"); if (st) st.onclick = () => { NB.searchOn = !(NB.searchOn || NB.q); if (!NB.searchOn) NB.q = ""; renderNotes(); if (NB.searchOn) setTimeout(() => { const i = $("#nb-q"); if (i) i.focus(); }, 0); }; }
+  { const ml = $("#nb-more-logs"); if (ml) ml.onclick = () => { NB.allLogs = true; renderNotes(); }; }
+  const q = $("#nb-q"); if (q) q.oninput = () => {   // swap the results under the search box; the box itself stays, so no typed letter is lost
+    NB.q = q.value; const side = $(".nbside"); if (!side) return;
+    const tmp = document.createElement("div"); tmp.innerHTML = nbListHtml(); const fresh = tmp.firstElementChild, keep = side.querySelector(".nbsearch-w");
+    [...side.children].forEach(c => { if (c !== keep) c.remove(); });
+    [...fresh.children].forEach(c => { if (c.classList.contains("nbsearch-w")) { if (keep) return; } if (keep && c.classList.contains("nbws")) side.insertBefore(c, keep); else side.appendChild(c); });
+    if (!keep) bindNotes(); else { const save = q.oninput; bindNotes(); q.oninput = save; } };
   if (NB.view === "trash") bindTrash(); else bindPage();
 }
 function bindTrash() {
   const save = async () => { try { await store.set("notes-index", NB.index); } catch {} };
   $$("[data-nb-restore]").forEach(b => b.onclick = async () => { const m = NB.index.pages.find(x => x.id === b.dataset.nbRestore); if (!m) return;
-    m.deleted = null; let pg = null; try { pg = await store.get("note-" + m.id); } catch {} if (pg) { pg.deleted = null; try { await store.set("note-" + m.id, pg); } catch {} }
+    const ts = m.deleted, back = [m, ...nbDescendants(m.id).filter(x => x.deleted === ts)];
+    for (const x of back) { x.deleted = null; let pg = null; try { pg = await store.get("note-" + x.id); } catch {} if (pg) { pg.deleted = null; try { await store.set("note-" + x.id, pg); } catch {} } }
     await save(); toast("Page restored"); renderNotes(); });
   $$("[data-nb-purge]").forEach(b => b.onclick = async () => {
     if (b.dataset.armed !== "1") { b.dataset.armed = "1"; b.textContent = tr("Tap again to delete"); return; }
@@ -9472,6 +9629,7 @@ async function nbDownloadMd() {
 }
 function bindPage() {
   const p = NB.page; if (!p) return;
+  $$("[data-nbsubopen]").forEach(b => b.onclick = async (e) => { e.preventDefault(); if (!b.dataset.nbsubopen) return; await nbSave(true); await nbOpen(b.dataset.nbsubopen); renderNotes(); window.scrollTo(0, 0); });
   const blocks = $("#nb-blocks"); if (!blocks) return;
   const idx = (id) => p.blocks.findIndex(b => b.id === id);
   const blockOf = (el) => { const bb = el.closest(".nbb"); return bb ? p.blocks[idx(bb.dataset.id)] : null; };
@@ -9601,6 +9759,7 @@ function bindPage() {
 }
 function nbTurn(b, t, fromSlash) {
   const p = NB.page, i = p.blocks.indexOf(b);
+  if (t === "page") { const empty = !nbTextOf2(b); NB.menu = null; nbSave(true).then(() => nbNewSub(p.id, b.id, fromSlash || empty)); return; }
   if (fromSlash) { b.x = ""; delete b.h; }
   // from the + button: a block with words in it keeps them, and the new kind goes underneath
   if (!fromSlash && NB.menu && NB.menu.kind === "turn" && (b.x || !nbText(b.t)) && !(nbText(t) && nbText(b.t))) {
@@ -9629,7 +9788,9 @@ function bindMenu() {
     if (op === "md") { nbRenderPage(); return nbDownloadMd(); }
     if (op === "dup") { const c = JSON.parse(JSON.stringify(p)); Object.assign(c, { id: "n" + uid(), title: `${p.title || tr("Untitled")} (${tr("copy")})`.slice(0, 120), kind: p.kind === "daily" ? "page" : p.kind, fav: false, created: Date.now() });
       c.blocks.forEach(b => b.id = uid()); NB.index.pages.unshift(nbMeta(c)); NB.page = c; NB.open = c.id; await nbSave(true); toast("Page duplicated"); return renderNotes(); }
-    if (op === "trash") { p.deleted = Date.now(); await nbSave(true); NB.page = null; NB.open = null; NB.closed = true; LSX.set("fp:nbLast", null); toast("Moved to Trash"); return renderNotes(); }
+    if (op === "trash") { const ts = Date.now(); p.deleted = ts;
+      for (const d of nbDescendants(p.id).filter(x => !x.deleted)) { d.deleted = ts; try { const pg = await store.get("note-" + d.id); if (pg) { pg.deleted = ts; await store.set("note-" + d.id, pg); } } catch {} }
+      await nbSave(true); NB.page = null; NB.open = null; NB.closed = true; LSX.set("fp:nbLast", null); toast("Moved to Trash"); return renderNotes(); }
   });
   $$("#nb-menu [data-nbop]").forEach(bt => bt.onclick = () => {
     const i = p.blocks.findIndex(x => x.id === m.id), op = bt.dataset.nbop; if (i < 0) return;
@@ -9650,6 +9811,7 @@ function nbMarkdown() {
     if (b.t === "p") out.push(pad + x); else if (b.t === "h1") out.push(`## ${x}`); else if (b.t === "h2") out.push(`### ${x}`); else if (b.t === "h3") out.push(`#### ${x}`);
     else if (b.t === "todo") out.push(`${pad}- [${b.c ? "x" : " "}] ${x}`); else if (b.t === "ul") out.push(`${pad}- ${x}`); else if (b.t === "ol") out.push(`${pad}${n}. ${x}`);
     else if (b.t === "toggle") out.push(`- ${x}`, ...(b.body ? b.body.split("\n").map(l => `  ${l}`) : []));
+    else if (b.t === "page") { const m = NB.index.pages.find(z => z.id === b.pid); out.push(`${pad}📄 ${m ? m.title || "Untitled" : "Untitled"}`); }
     else if (b.t === "quote") out.push(`> ${x}`); else if (b.t === "callout") out.push(`> ${b.e || "💡"} ${x}`); else if (b.t === "divider") out.push("---");
     else if (b.t === "code") out.push("```", b.x || "", "```");
     else if (b.t === "table") { const R = b.rows || []; if (R.length) { out.push(`| ${R[0].join(" | ")} |`, `| ${R[0].map(() => "---").join(" | ")} |`); R.slice(1).forEach(r => out.push(`| ${r.join(" | ")} |`)); } }
