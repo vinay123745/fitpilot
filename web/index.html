@@ -2701,6 +2701,13 @@ a.sh-t { color: inherit; text-decoration: none; }
 .gh { margin: 6px 0 0; font-family: Georgia, "Times New Roman", serif; font-size: 21px; font-weight: 700; letter-spacing: -.01em; padding-bottom: 6px; border-bottom: 1px solid var(--line, #d9e1dc); }
 .gh3 { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 15px; }
 .gh3 .icon { width: 17px; height: 17px; color: var(--brand, #0E7A55); }
+.zoomv { position: fixed; inset: 0; z-index: 2147483000; background: #0c0e0d; display: grid; grid-template-rows: 1fr auto; touch-action: none; }
+.zoomstage { overflow: hidden; display: grid; place-items: center; touch-action: none; }
+.zoomstage img { max-width: 100%; max-height: 100%; object-fit: contain; transform-origin: center; user-select: none; -webkit-user-drag: none; transition: transform .05s linear; }
+.zoomcap { color: #e7ece9; font-size: 14px; text-align: center; padding: 12px 16px calc(14px + env(safe-area-inset-bottom)); }
+.zoomx { position: absolute; top: calc(10px + env(safe-area-inset-top)); right: 12px; width: 44px; height: 44px; border-radius: 22px; border: 0; background: rgba(255,255,255,.14); color: #fff; font-size: 28px; line-height: 1; z-index: 2; }
+.zoomnav { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 64px; border: 0; border-radius: 12px; background: rgba(255,255,255,.1); color: #fff; font-size: 34px; z-index: 2; }
+.zprev { left: 6px; } .znext { right: 6px; }
 .gmap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; padding: 10px; border-radius: 16px; background: #F7F3EA; }
 .gmap figure { margin: 0; display: grid; gap: 4px; justify-items: center; }
 .gmap img { width: 100%; aspect-ratio: 1; object-fit: contain; }
@@ -6240,6 +6247,42 @@ function exPhotoHtml(id, kg) {
       <img class="pr0" alt="" src="${esc(s0[0])}" data-srcs="${esc(JSON.stringify(s0))}"><img class="pr1" alt="" src="${esc(s1[0])}" data-srcs="${esc(JSON.stringify(s1))}"></div>
     <span class="prtag">${ic("spark")}Real form</span>${kg ? `<span class="prkg num">${esc(wtShow(kg))} ${wtUnit()}</span>` : ""}
     <div class="prbar"><button class="ib prplay" aria-label="Pause">${ic("pause")}</button><span class="prsteps"><span class="prline"></span></span></div></div>`;
+}
+// tap a picture on the exercise page: full screen, pinch or double-tap to zoom, drag to look around, swipe for the next one
+function bindZoom(imgs) {
+  imgs.forEach((im, i) => { im.style.cursor = "zoom-in"; im.onclick = () => openZoom(imgs, i); });
+}
+function openZoom(imgs, i0) {
+  const list = imgs.filter(im => im.isConnected && im.naturalWidth), start = Math.max(0, list.indexOf(imgs[i0]));
+  if (!list.length) return;
+  const ov = document.createElement("div"); ov.className = "zoomv"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-label", "Picture viewer");
+  ov.innerHTML = `<button class="zoomx" aria-label="Close">×</button><div class="zoomstage"><img alt=""></div><div class="zoomcap"></div><button class="zoomnav zprev" aria-label="Previous">‹</button><button class="zoomnav znext" aria-label="Next">›</button>`;
+  document.body.appendChild(ov);
+  const img = ov.querySelector("img"), cap = ov.querySelector(".zoomcap"), stage = ov.querySelector(".zoomstage");
+  let k = start, s = 1, x = 0, y = 0;
+  const apply = () => { img.style.transform = `translate(${x}px, ${y}px) scale(${s})`; };
+  const clamp = () => { s = Math.min(5, Math.max(1, s)); if (s === 1) { x = 0; y = 0; } apply(); };
+  const show = (n) => { k = (n + list.length) % list.length; const src = list[k];
+    img.src = src.currentSrc || src.src; img.alt = src.alt; s = 1; x = 0; y = 0; apply();
+    cap.textContent = `${src.closest("figure")?.querySelector("figcaption")?.textContent.trim() || src.alt}  ·  ${k + 1} / ${list.length}`; };
+  const close = () => { ov.remove(); document.removeEventListener("keydown", key); };
+  const key = (e) => { if (e.key === "Escape") close(); else if (e.key === "ArrowRight") show(k + 1); else if (e.key === "ArrowLeft") show(k - 1); };
+  document.addEventListener("keydown", key);
+  ov.querySelector(".zoomx").onclick = close; ov.querySelector(".zprev").onclick = () => show(k - 1); ov.querySelector(".znext").onclick = () => show(k + 1);
+  const pts = new Map(); let pinch0 = 0, s0 = 1, last = null, moved = false, tapT = 0, sx = 0;
+  stage.addEventListener("pointerdown", (e) => { stage.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); moved = false; sx = e.clientX;
+    if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch0 = Math.hypot(a[0] - b[0], a[1] - b[1]); s0 = s; } last = [e.clientX, e.clientY]; });
+  stage.addEventListener("pointermove", (e) => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pts.size === 2 && pinch0) { const [a, b] = [...pts.values()]; s = s0 * Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch0; moved = true; clamp(); return; }
+    if (s > 1 && last) { x += e.clientX - last[0]; y += e.clientY - last[1]; apply(); }
+    if (Math.abs(e.clientX - sx) > 8) moved = true; last = [e.clientX, e.clientY]; });
+  const up = (e) => { pts.delete(e.pointerId); if (pts.size < 2) pinch0 = 0; if (pts.size) return;
+    const dx = e.clientX - sx;
+    if (s === 1 && Math.abs(dx) > 50) { show(k + (dx < 0 ? 1 : -1)); return; }
+    if (!moved) { const now = Date.now(); if (now - tapT < 320) { s = s > 1 ? 1 : 2.5; clamp(); tapT = 0; } else tapT = now; } };
+  stage.addEventListener("pointerup", up); stage.addEventListener("pointercancel", up);
+  stage.addEventListener("wheel", (e) => { e.preventDefault(); s *= e.deltaY < 0 ? 1.15 : 1 / 1.15; clamp(); }, { passive: false });
+  show(start); ov.querySelector(".zoomx").focus();
 }
 function bindExPhoto(root, onFail) {
   const box = root && root.querySelector(".pexreal");
@@ -9979,6 +10022,7 @@ function bindPlan() {
       render(); });
     $$(".gmap img[data-srcs]").forEach(im => { const ss = JSON.parse(im.dataset.srcs); let k = 0;
       im.onerror = () => { k += 1; if (k < ss.length) { im.src = ss[k]; if (/exercise-images/.test(ss[k])) im.closest(".gmap").classList.remove("gmapphoto"); } }; });
+    bindZoom($$(".gfig img, .gmap img"));
     $$("img[data-gfallback]").forEach(im => { const ss = JSON.parse(im.dataset.srcs || "[]"); let k = 0;
       im.onload = () => { const fg = im.closest("figure"); if (fg) fg.classList.toggle("gphoto", /exercise-photos/.test(im.currentSrc || im.src)); if (im.naturalHeight > im.naturalWidth) im.classList.add("tall"); };
       im.onerror = () => { k += 1; if (k < ss.length) { im.src = ss[k]; return; } const fg = im.closest("figure"); if (fg) fg.innerHTML = `<div class="gsvg">${moveSvg(im.dataset.gfallback, 200)}</div>` + (fg.querySelector("figcaption") || { outerHTML: "" }).outerHTML; }; });
