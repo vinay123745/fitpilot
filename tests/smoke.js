@@ -15,7 +15,7 @@ const { chromium } = require("playwright"); const path = require("path"), fs = r
     await step("tracker: add a glass of water", async () => { await nav("tracker"); await click('[aria-label="Add a glass"]'); });
     await step("free: notebook shows the Pro lock", async () => { await nav("notes"); await p.waitForTimeout(400); if (!(await p.$("#pro-lock"))) throw new Error("notebook open on free"); return "locked"; });
     await step("weight: switch to Year", async () => { await nav("weight"); await p.click("text=Year"); });
-    await step("quiz page", async () => { await nav("quiz"); });
+    await step("quiz page (from the quiz card on Today, not the sidebar)", async () => { if (await p.$('[data-snav="quiz"]')) throw new Error("quiz is still in the sidebar"); const go = await p.$('[data-go="quiz"]'); if (!go) return "quiz card not answered yet"; await go.click(); });
     await step("Go Pro page opens and closes", async () => { await click(".gopro"); await p.waitForTimeout(500); await click("#pw-close"); });
     await step("settings: switch language to Hindi and back", async () => { await nav("settings"); await p.click('.langrow[data-lang="hi"]'); await p.waitForTimeout(600); if (!(await p.evaluate(() => document.documentElement.lang === "hi"))) throw new Error("not Hindi"); await p.click('.langrow[data-lang="en"]'); await p.waitForTimeout(500); });
     await step("settings: Night look and back", async () => { await p.evaluate(() => { const b = [...document.querySelectorAll("button")].find(b => /^Night$/.test(b.textContent.trim())); if (!b) throw new Error("no Night"); b.click(); }); await p.waitForTimeout(600); await p.evaluate(() => [...document.querySelectorAll("button")].find(b => /^Future$/.test(b.textContent.trim())).click()); });
