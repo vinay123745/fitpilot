@@ -1513,24 +1513,15 @@ html.nbdocked { scroll-padding-bottom: 96px; } html.nbdocked .nbwrap { padding-b
 .wkthumbs .more { font-size: 11px; font-weight: 700; color: var(--muted); }
 .wkstart { margin: 0 14px 14px; width: calc(100% - 28px); min-height: 48px; border-radius: 99px; background: linear-gradient(90deg, var(--brand-deep), var(--brand-ink)); color: var(--on-brand); border: 0; font-weight: 800; }
 .dock .wkstart { margin: 0; width: 100%; }
-/* workout player */
-.wsplayer .plhead { margin: 0; text-align: center; font-weight: 650; letter-spacing: .01em; }
-.plex { display: grid; grid-template-columns: 112px 1fr; gap: 14px; align-items: center; }
-.plimg { width: 112px; height: 84px; object-fit: cover; border-radius: 14px; background: #1d1f1e; }
-.plclock { display: grid; place-items: center; margin: 4px 0; }
-.plreps { width: 220px; height: 220px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; background: rgba(127,127,127,.08); border: 14px solid rgba(242,107,42,.9); box-sizing: border-box; }
-.plnum { font-size: 52px; font-weight: 700; line-height: 1; letter-spacing: -.02em; }
-.plctl { display: grid; grid-template-columns: 1fr 1.2fr 1fr; gap: 8px; }
-.plctl .btn { margin: 0; justify-content: center; }
-.plbig { min-height: 56px; font-size: 17px; }
-.plplan summary { cursor: pointer; list-style: none; }
-.plplan summary::after { content: "▾"; float: right; opacity: .6; }
-.plplan[open] summary::after { content: "▴"; }
-.plrow { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
-.plrow.cur .plgo .strong { color: var(--brand-ink); }
-.plgo { display: flex; flex-direction: column; align-items: flex-start; text-align: left; background: none; border: 0; padding: 0; font: inherit; color: inherit; min-width: 0; }
-.pldot { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line); background: var(--raised); padding: 0; }
-.pldot[aria-checked="true"] { background: var(--brand); border-color: var(--brand-ink); }
+/* workout screen: photos and details for each exercise */
+.wspics { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 8px; }
+.wsfig { margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.wsfig img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px; background: #1d1f1e; }
+.wsfig figcaption { font-size: 12px; font-weight: 650; color: var(--muted); }
+.wsfacts { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 6px; margin: 0; }
+.wsfacts > div { background: var(--sunken); border-radius: 10px; padding: 8px 6px; text-align: center; min-width: 0; }
+.wsfacts dt { font-size: 11px; color: var(--muted); font-weight: 650; }
+.wsfacts dd { margin: 2px 0 0; font-weight: 700; font-size: 14px; overflow-wrap: anywhere; }
 
 body:has(#layer .fullscreen) #root .dock, body.in-session #root .dock { display: none; }   /* a workout covers the page: its own bar only */
 .wkday.rest { display: flex; align-items: center; gap: 14px; padding: 10px 14px 10px 12px; border: 1px dashed var(--line); border-radius: var(--r-lg); color: var(--muted); }
@@ -10205,7 +10196,7 @@ function suggestLoad(x) {
 }
 
 // ---- guided workout ----
-const S = { day: null, done: {}, timer: null, started: 0, confirm: false, ph: null };
+const S = { day: null, done: {}, started: 0, confirm: false };
 function openSession(day) {
   if (trialOver()) return showTrialEnded();
   if (workoutsLocked()) return proForWorkouts();
@@ -10217,11 +10208,11 @@ function openSession(day) {
     rest_sec: x.rest_sec && restMul < 1 ? Math.max(Math.min(30, x.rest_sec), Math.round(x.rest_sec * restMul / 5) * 5) : x.rest_sec })) });
   if (!adj.light && it !== "standard") adj.notes.push(it === "hardcore" ? "Hardcore: one extra set on every exercise, shorter rests, and take the last set of each exercise close to failure." : "Hard: an extra set on your first two exercises and shorter rests.");
   const loads = d.exercises.map(x => { const sg = suggestLoad(x); if (!sg) return ""; const st = loadStep(x.name, x.load); return adj.loadMul < 1 ? Math.max(st, Math.round(sg.kg * adj.loadMul / st) * st) : sg.kg; });
-  Object.assign(S, { day: d, done: {}, started: Date.now(), confirm: false, loads, notes: adj.notes, light: adj.light, ph: null, next: null, paused: false, endAt: 0, t0: 0, restMul, planOpen: false });
+  Object.assign(S, { day: d, done: {}, started: Date.now(), confirm: false, loads, notes: adj.notes, light: adj.light, restMul });
   adsSync();   // no ads during a workout
   renderSession();
 }
-function closeSession() { document.body.classList.remove("in-session"); clearInterval(S.timer); wsWake(false); S.day = null; S.ph = null; $("#layer").innerHTML = ""; document.body.style.overflow = ""; render(); }
+function closeSession() { document.body.classList.remove("in-session"); S.day = null; $("#layer").innerHTML = ""; document.body.style.overflow = ""; render(); }
 // ---- the workout player: one set at a time with a big timer, then a rest sized to your experience, then the next set or exercise ----
 // rest by experience (seconds): heavy multi-joint lifts need the longest, single-joint moves less, core and cardio the least
 const REST_BY_LEVEL = { beginner: { compound: 90, isolation: 60, core: 45, cardio: 45 }, intermediate: { compound: 120, isolation: 75, core: 45, cardio: 45 }, advanced: { compound: 150, isolation: 90, core: 60, cardio: 60 } };
@@ -10242,144 +10233,51 @@ function workSecs(x) {   // a timed set ("30 s", "45 sec", "1 min") counts down;
   const r = String(x.reps || "").toLowerCase(), m = r.match(/(\d+(?:\.\d+)?)\s*(?:-\s*\d+\s*)?(s|sec|secs|second|seconds|min|mins|minute|minutes)\b/);
   if (!m) return 0; const n = Number(m[1]); return Math.round(/^m/.test(m[2]) ? n * 60 : n);
 }
-const LS_get = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
-const LS_set = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
-const mmss = (s) => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
-let wsAudio = null;
-function wsBeep(f = 880, ms = 140, n = 1) {
-  if (!S.sound) return;
-  try { wsAudio = wsAudio || new (window.AudioContext || window.webkitAudioContext)(); const a = wsAudio;
-    for (let i = 0; i < n; i++) { const o = a.createOscillator(), g = a.createGain(), t0 = a.currentTime + i * (ms / 1000 + .08);
-      o.frequency.value = f; o.type = "sine"; g.gain.setValueAtTime(.0001, t0); g.gain.exponentialRampToValueAtTime(.25, t0 + .01); g.gain.exponentialRampToValueAtTime(.0001, t0 + ms / 1000);
-      o.connect(g).connect(a.destination); o.start(t0); o.stop(t0 + ms / 1000 + .02); } } catch {}
-}
-async function wsWake(on) { try { if (on && "wakeLock" in navigator && document.visibilityState === "visible") S.lock = await navigator.wakeLock.request("screen"); else if (!on && S.lock) { S.lock.release(); S.lock = null; } } catch {} }
-document.addEventListener("visibilitychange", () => { if (S.day && !S.lock) wsWake(true); if (S.day && document.visibilityState === "visible") wsTick(); });
-const setKey = (i, k) => i + "-" + k;
-function nextSet(i, k) {   // the next set not done yet, after (i, k): the rest of this exercise first, then the following ones, then any skipped
-  const d = S.day, order = [];
-  for (let a = 0; a < d.exercises.length; a++) for (let b = 0; b < d.exercises[a].sets; b++) order.push([a, b]);
-  const at = order.findIndex(([a, b]) => a === i && b === k);
-  for (let n = 1; n <= order.length; n++) { const [a, b] = order[(at + n) % order.length]; if (!S.done[setKey(a, b)]) return { i: a, k: b }; }
-  return null;
-}
-function wsPhase(ph, i, k) {   // move the player to a new phase; times are kept as clock stamps so a locked phone keeps the right count
-  const d = S.day; S.ph = ph; S.paused = false;
-  if (i != null) { S.i = i; S.k = k; }
-  const x = d.exercises[S.i];
-  if (ph === "work") { const w = workSecs(x); S.dur = w; S.t0 = Date.now(); S.endAt = w ? Date.now() + w * 1000 : 0; S.beeped = 0; wsBeep(988, 160, 1); buzz(30); }
-  if (ph === "rest") { S.endAt = Date.now() + S.dur * 1000; S.beeped = 0; }
-  clearInterval(S.timer); if (ph === "work" || ph === "rest") S.timer = setInterval(wsTick, 250);
-  renderSession();
-}
-function wsDoneSet() {
-  const d = S.day, x = d.exercises[S.i]; S.done[setKey(S.i, S.k)] = true; buzz(15);
-  const nx = nextSet(S.i, S.k);
-  if (!nx) { clearInterval(S.timer); S.ph = "finished"; wsBeep(660, 180, 3); buzz([200, 100, 200]); return renderSession(); }
-  S.next = nx; S.dur = restFor(x) + (nx.i !== S.i ? 15 : 0);   // a little longer when you move to a new exercise
-  wsPhase("rest");
-}
-function wsTick() {
-  if (!S.day || S.paused) return;
-  const now = Date.now(), el = $("#pl-clock");
-  if (S.ph === "rest") {
-    const left = Math.ceil((S.endAt - now) / 1000);
-    if (left <= 3 && left > 0 && S.beeped !== left) { S.beeped = left; wsBeep(660, 110, 1); }
-    if (left <= 0) { S.next = S.next || nextSet(S.i, S.k); return S.next ? wsPhase("work", S.next.i, S.next.k) : wsPhase("finished"); }
-    if (el) el.innerHTML = clockHtml(left, S.dur, "Rest");
-  } else if (S.ph === "work") {
-    if (S.endAt) { const left = Math.ceil((S.endAt - now) / 1000);
-      if (left <= 3 && left > 0 && S.beeped !== left) { S.beeped = left; wsBeep(660, 110, 1); }
-      if (left <= 0) { wsBeep(988, 220, 2); return wsDoneSet(); }
-      if (el) el.innerHTML = clockHtml(left, S.dur, "Hold"); }
-  }
-}
-function clockHtml(sec, total, label) {
-  const frac = total ? Math.max(0, Math.min(1, sec / total)) : (sec % 60) / 60;
-  return ring(220, 14, frac, label === "Rest" ? "var(--brand)" : "var(--accent, #F26B2A)", `<span class="col" style="align-items:center;gap:2px"><span class="caption">${label}</span><span class="plnum num">${mmss(sec)}</span></span>`, "rgba(127,127,127,.16)");
-}
-function wsPause() {
-  if (S.paused || !(S.ph === "work" || S.ph === "rest")) return;
-  S.paused = true; S.pausedAt = Date.now(); clearInterval(S.timer); renderSession();
-}
-function wsResume() {
-  if (!S.paused) return; const gap = Date.now() - S.pausedAt;
-  S.pausedMs = (S.pausedMs || 0) + gap; if (S.endAt) S.endAt += gap; if (S.t0) S.t0 += gap;
-  S.paused = false; clearInterval(S.timer); S.timer = setInterval(wsTick, 250); renderSession();
-}
+// the workout screen: every exercise with its start and finish photos and details; tick sets off as you go (no timers)
 function renderSession() {
   const d = S.day; if (!d) return;
   document.body.style.overflow = "hidden";
-  if (!S.ph) Object.assign(S, { ph: "ready", i: 0, k: 0, sound: (LS_get("fp:wsound") ?? true), pausedMs: 0 });
   const total = d.exercises.reduce((n, x) => n + x.sets, 0), doneN = Object.values(S.done).filter(Boolean).length;
-  const x = d.exercises[S.i], up = S.ph === "rest" && S.next ? d.exercises[S.next.i] : null;
-  const show = up || x, si = up ? S.next.i : S.i, sk = up ? S.next.k : S.k;
-  const pid = exPhotoFor(show.name), mv = moveFor(show.name);
-  const srcs = [...(pid ? exPhotoSrcs(pid, S.ph === "work" ? 1 : 0) : []), exArt(mv.id, S.ph === "work" ? "finish" : "start")];
-  const lvName = { beginner: "beginner", intermediate: "intermediate", advanced: "advanced" }[userLevel()] || "beginner";
-  const ld = S.loads[si], loadTxt = ld ? `${wtShow(ld)} ${wtUnit()}` : show.load && !/bodyweight/i.test(show.load) ? show.load : "Bodyweight";
-  const ws = workSecs(show);
   const y = $(".fullscreen") ? $(".fullscreen").scrollTop : 0;
-  const head = S.ph === "ready" ? "Ready when you are" : S.ph === "rest" ? (up && S.next.i !== S.i ? "Rest · next exercise coming up" : "Rest") : S.ph === "finished" ? "Workout complete" : `Exercise ${S.i + 1} of ${d.exercises.length}`;
-  const clock = S.ph === "rest" ? clockHtml(Math.max(0, (S.endAt - (S.paused ? S.pausedAt : Date.now())) / 1000), S.dur, "Rest")
-    : S.ph === "work" ? (S.endAt ? clockHtml(Math.max(0, (S.endAt - (S.paused ? S.pausedAt : Date.now())) / 1000), S.dur, "Hold") : `<div class="plreps"><span class="caption">Set ${S.k + 1} of ${x.sets}</span><span class="plnum num">${esc(x.reps)}</span><span class="caption">reps</span></div>`)
-    : S.ph === "finished" ? ring(220, 14, 1, "var(--brand)", `<span class="col" style="align-items:center;gap:4px">${ic("check")}<span class="strong">${doneN} sets</span></span>`)
-    : ring(220, 14, 0, "var(--brand)", `<span class="col" style="align-items:center;gap:2px"><span class="caption">${ws ? "Hold for" : "Rest after each set"}</span><span class="plnum num">${mmss(ws || restFor(x))}</span></span>`);
-  $("#layer").innerHTML = `<div class="fullscreen wsplayer" role="dialog" aria-modal="true" aria-label="${esc(d.title)} workout"><div class="shell wkcol">
-    <header class="hdr pad"><button class="ib" id="ws-close" aria-label="Stop workout">${ic("close")}</button>
-      <div class="grow col" style="gap:4px"><span class="caption">${esc(d.title)} · ${doneN} of ${total} sets</span>${bar(doneN / total)}</div>
-      <button class="ib" id="ws-sound" aria-label="${S.sound ? "Turn sounds off" : "Turn sounds on"}" aria-pressed="${!!S.sound}">${ic("bell")}</button></header>
-    <div class="pad screen" style="padding-bottom:230px">
-    ${S.confirm ? `<div class="card" style="border-color: var(--brand-ink)"><span class="strong">Stop this workout?</span><span class="caption">Save the ${doneN} set${doneN === 1 ? "" : "s"} you've done, or leave without saving.</span>
-      <div class="row wrap"><button class="btn sm" id="ws-save" ${doneN ? "" : "disabled"}>Save and stop</button><button class="btn ghost sm" id="ws-leave">Stop without saving</button><button class="btn ghost sm" id="ws-keep">Keep going</button></div></div>` : ""}
-    <p class="caption plhead" aria-live="polite">${head}</p>
-    ${S.ph === "finished" ? `<h1 class="display">Great work!</h1><p class="muted">${doneN} of ${total} sets in ${mmss((Date.now() - S.started - (S.pausedMs || 0)) / 1000)}. Save it to your log.</p>` : `
-    <div class="plex"><img class="plimg" src="${esc(srcs[0])}" data-srcs="${esc(JSON.stringify(srcs))}" alt="${esc(show.name)}">
-      <div class="col" style="gap:4px;min-width:0"><span class="caption">${up ? "Up next" : "Now"}</span><h1 class="title" style="margin:0">${esc(show.name)}</h1>
-        <span class="strong num">Set ${sk + 1} of ${show.sets} · ${esc(show.reps)}</span><span class="caption">${esc(loadTxt)}</span></div></div>`}
-    <div class="plclock" id="pl-clock">${clock}</div>
-    ${S.ph === "rest" ? `<p class="caption" style="text-align:center;margin:-4px 0 0">${S.dur} s rest for ${lvName === "intermediate" ? "an intermediate" : lvName === "advanced" ? "an advanced" : "a beginner"} lifter${exKind(x.name) === "compound" ? " after a big lift" : ""}. It switches to the next set by itself.</p>` : ""}
-    ${S.ph === "work" && !S.endAt ? `<p class="caption" style="text-align:center;margin:-4px 0 0">Take your time. Tap <b>Done set</b> when you finish.</p>` : ""}
-    ${S.paused ? `<p class="pill low" style="align-self:center">Paused</p>` : ""}
-    ${S.ph !== "finished" && (S.ph === "work" || S.ph === "ready") && numIn(x.load) != null || S.loads[S.i] ? `<div class="row" style="gap:10px"><label class="label" for="ld-${S.i}" style="white-space:nowrap">Weight used</label><div class="field grow"><div class="in"><input id="ld-${S.i}" data-load="${S.i}" inputmode="decimal" value="${esc(wtShow(S.loads[S.i] ?? ""))}"><span>${wtUnit()}</span></div></div></div>` : ""}
-    ${S.ph !== "finished" ? formHtml(show.name, "s" + si, S.formOpen && S.formOpen.has("s" + si)) : ""}
-    <details class="card plplan" ${S.planOpen ? "open" : ""}><summary class="strong">All exercises</summary>
-      ${d.exercises.map((e, i) => `<div class="plrow ${i === S.i && S.ph !== "finished" ? "cur" : ""}"><button class="plgo grow" data-jump="${i}"><span class="strong">${i + 1}. ${esc(e.name)}</span><span class="caption">${e.sets} × ${esc(e.reps)} · ${restFor(e)} s rest</span></button>
-        <span class="row" style="gap:6px">${Array.from({ length: e.sets }, (_, k) => `<button class="pldot" role="checkbox" aria-checked="${!!S.done[setKey(i, k)]}" aria-label="${esc(e.name)} set ${k + 1}" data-setk="${i}-${k}"></button>`).join("")}</span></div>`).join("")}
-    </details>
+  const pics = (x) => { const pid = exPhotoFor(x.name), mv = moveFor(x.name);
+    return [0, 1].map(n => { const ss = [...(pid ? exPhotoSrcs(pid, n) : []), exArt(mv.id, n ? "finish" : "start")];
+      return `<figure class="wsfig"><img src="${esc(ss[0])}" data-srcs="${esc(JSON.stringify(ss))}" alt="${esc(x.name)}: ${n ? "finish" : "start"} position" loading="lazy"><figcaption>${n ? "Finish" : "Start"}</figcaption></figure>`; }).join(""); };
+  $("#layer").innerHTML = `<div class="fullscreen" role="dialog" aria-modal="true" aria-label="${esc(d.title)} workout"><div class="shell wkcol">
+    <header class="hdr pad"><button class="ib" id="ws-close" aria-label="Close workout">${ic("close")}</button><div class="grow col" style="gap:4px"><span class="caption">${esc(d.title)} · ${doneN} of ${total} sets</span>${bar(doneN / total)}</div></header>
+    <div class="pad screen" style="padding-bottom:140px">
+    <div class="col" style="gap:2px"><h1 class="display">${esc(d.title)}</h1>${d.focus ? `<p class="muted">${esc(d.focus)}</p>` : ""}</div>
     ${(S.notes || []).length ? `<div class="banner2">${ic("heart")}<span class="caption" style="color:var(--ink)">${S.notes.map(esc).join(" ")}</span></div>` : ""}
+    ${S.confirm ? `<div class="card" style="border-color: var(--brand-ink)"><span class="strong">Leave this workout?</span><span class="caption">Save what you've done, or leave without saving.</span>
+      <div class="row wrap"><button class="btn sm" id="ws-save">Save and leave</button><button class="btn ghost sm" id="ws-leave">Leave</button><button class="btn ghost sm" id="ws-keep">Keep going</button></div></div>` : ""}
+    ${d.exercises.map((x, i) => { const all = Array.from({ length: x.sets }, (_, k) => S.done[i + "-" + k]).every(Boolean), m = moveFor(x.name);
+      const ld = S.loads[i], loadTxt = ld ? `${wtShow(ld)} ${wtUnit()}` : x.load && !/bodyweight/i.test(x.load) ? x.load : "Bodyweight";
+      return `<section class="card wsex" ${all ? 'style="border-color: var(--brand-ink)"' : ""}>
+        <div class="between"><div class="grow"><span class="caption">Exercise ${i + 1} of ${d.exercises.length}</span><h2 class="title">${esc(x.name)}</h2></div>${all ? `<span class="check on">${ic("check")}</span>` : ""}</div>
+        <div class="wspics">${pics(x)}</div>
+        <dl class="wsfacts"><div><dt>Sets</dt><dd class="num">${x.sets}</dd></div><div><dt>Reps</dt><dd class="num">${esc(x.reps)}</dd></div><div><dt>Weight</dt><dd>${esc(loadTxt)}</dd></div><div><dt>Rest</dt><dd class="num">${restFor(x)} s</dd></div></dl>
+        ${m.main && m.main.length ? `<div class="row wrap" style="gap:6px">${m.main.map(z => `<span class="mchip main">${esc(z)}</span>`).join("")}${(m.also || []).map(z => `<span class="mchip">${esc(z)}</span>`).join("")}</div>` : ""}
+        ${x.cue ? `<p class="row caption" style="margin:0;gap:8px;color:var(--ink);align-items:flex-start">${ic("info")}<span>${esc(x.cue)}</span></p>` : ""}
+        ${(() => { const sg = suggestLoad(x); if (!sg && !numIn(x.load)) return "";
+          return `<div class="row" style="gap:10px"><label class="label" for="ld-${i}" style="white-space:nowrap">Weight used</label><div class="field grow"><div class="in"><input id="ld-${i}" data-load="${i}" inputmode="decimal" value="${esc(wtShow(S.loads[i] ?? ""))}"><span>${wtUnit()}</span></div></div></div>
+            ${sg && lastLift(x.name) ? `<span class="caption">${esc(sg.why)}</span>` : ""}`; })()}
+        ${formHtml(x.name, "s" + i, S.formOpen && S.formOpen.has("s" + i))}
+        <div class="row wrap">${Array.from({ length: x.sets }, (_, k) => { const on = !!S.done[i + "-" + k];
+          return `<button class="setbtn" role="checkbox" aria-checked="${on}" data-setk="${i}-${k}" aria-label="${esc(x.name)} set ${k + 1}"><span class="label">Set ${k + 1}</span><span class="caption">${on ? "Done" : esc(x.reps)}</span></button>`; }).join("")}</div>
+      </section>`; }).join("")}
   </div></div>
   <div class="dock"><div>
-    ${S.ph === "ready" ? `<button class="btn full plbig" id="pl-start">${ic("play")}Start workout</button>`
-    : S.ph === "finished" ? `<button class="btn full plbig" id="ws-finish">${ic("check")}Save workout</button>`
-    : `<div class="plctl">
-        <button class="btn ghost" id="pl-stop">Stop</button>
-        ${S.ph === "rest" || S.endAt ? `<button class="btn ${S.paused ? "" : "ghost"}" id="pl-pause">${S.paused ? `${ic("play")}Resume` : "Pause"}</button>` : `<span></span>`}
-        ${S.ph === "rest" ? `<button class="btn ghost" id="pl-add">+15 s</button>` : `<button class="btn ghost" id="pl-skip" aria-label="Skip to the next exercise">Skip</button>`}</div>
-      ${S.ph === "rest" ? `<button class="btn full plbig" id="pl-skiprest">Skip rest · start set</button>` : S.endAt ? `<button class="btn full plbig" id="pl-done">${ic("check")}Done early</button>` : `<button class="btn full plbig" id="pl-done" ${S.paused ? "disabled" : ""}>${ic("check")}Done set</button>`}`}
+    <button class="btn full" id="ws-finish" ${doneN ? "" : "disabled"}>${ic("check")}${doneN === total ? "Finish workout" : `Finish workout (${doneN}/${total})`}</button>
   </div></div></div>`;
   const f = $(".fullscreen"); if (f) f.scrollTop = y;
   const on = (id, fn) => { const el = $(id); if (el) el.onclick = fn; };
-  const im = $(".plimg"); if (im) { const ss = JSON.parse(im.dataset.srcs); let n = 0; im.onerror = () => { n += 1; if (n < ss.length) im.src = ss[n]; else im.remove(); }; }
-  on("#ws-close", () => { if (S.ph === "ready" && !doneN) return closeSession(); wsPause(); S.confirm = true; renderSession(); });
-  on("#pl-stop", () => { wsPause(); S.confirm = true; renderSession(); });
-  on("#ws-save", finishSession); on("#ws-leave", closeSession); on("#ws-keep", () => { S.confirm = false; wsResume(); renderSession(); });
+  on("#ws-close", () => { if (doneN) { S.confirm = true; renderSession(); } else closeSession(); });
+  on("#ws-save", finishSession); on("#ws-leave", closeSession); on("#ws-keep", () => { S.confirm = false; renderSession(); });
   on("#ws-finish", finishSession);
-  on("#ws-sound", () => { S.sound = !S.sound; LS_set("fp:wsound", S.sound); renderSession(); });
-  on("#pl-start", () => { wsAudio = null; wsBeep(1, 1); S.started = Date.now(); S.pausedMs = 0; wsWake(true); wsPhase("work", S.i, S.k); });
-  on("#pl-pause", () => S.paused ? wsResume() : wsPause());
-  on("#pl-done", () => { if (!S.paused) wsDoneSet(); });
-  on("#pl-add", () => { S.endAt += 15000; S.dur += 15; wsTick(); });
-  on("#pl-skiprest", () => { const nx = S.next || nextSet(S.i, S.k); if (nx) wsPhase("work", nx.i, nx.k); else wsPhase("finished"); });
-  on("#pl-skip", () => {   // jump to the next exercise's first open set
-    for (let n = 1; n < d.exercises.length; n++) { const a = (S.i + n) % d.exercises.length, b = Array.from({ length: d.exercises[a].sets }, (_, q) => q).find(q => !S.done[setKey(a, q)]);
-      if (b != null) return wsPhase("work", a, b); } });
-  $$("[data-jump]").forEach(b => b.onclick = () => { const a = Number(b.dataset.jump), q = Array.from({ length: d.exercises[a].sets }, (_, z) => z).find(z => !S.done[setKey(a, z)]);
-    if (q == null) return; if (S.ph === "ready") { S.i = a; S.k = q; return renderSession(); } wsPhase("work", a, q); });
-  $$("[data-setk]").forEach(b => b.onclick = () => { S.done[b.dataset.setk] = !S.done[b.dataset.setk]; buzz(10); renderSession(); });
-  { const pl = $(".plplan"); if (pl) pl.ontoggle = () => { S.planOpen = pl.open; }; }
+  $$(".wsfig img").forEach(im => { const ss = JSON.parse(im.dataset.srcs); let n = 0; im.onerror = () => { n += 1; if (n < ss.length) im.src = ss[n]; else im.closest("figure").remove(); }; });
+  bindZoom($$(".wsfig img"));
   $$("details[data-form]").forEach(dt => dt.ontoggle = () => { S.formOpen = S.formOpen || new Set(); S.formOpen[dt.open ? "add" : "delete"](dt.dataset.form); });
   $$("[data-load]").forEach(inp => inp.oninput = () => { const v = wtRead(inp.value); S.loads[Number(inp.dataset.load)] = Number.isFinite(v) && v > 0 ? v : ""; });
+  $$("[data-setk]").forEach(b => b.onclick = () => { S.done[b.dataset.setk] = !S.done[b.dataset.setk]; buzz(12); renderSession(); });
 }
 // ---- barcode scanner: product nutrition from Open Food Facts (free) ----
 let scanStream = null, scanTimer = null;
