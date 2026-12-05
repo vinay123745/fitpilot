@@ -3667,7 +3667,7 @@ const DEFAULTS = { sex: null, age: null, weight_kg: null, height_cm: null, train
 function renderOnboarding() {
   const top = ob.step > 0 && ob.step < 4 ? `<div class="row" style="gap:12px">
       ${ob.step > 1 || !ob.editing ? `<button class="ib o" id="ob-back" aria-label="Back">${ic("back")}</button>` : `<button class="ib o" id="ob-cancel" aria-label="Cancel and keep my plan">${ic("close")}</button>`}
-      <div class="grow">${bar(ob.step / 4)}</div><span class="caption">${ob.step} of 3</span></div>` : "";
+      <div class="grow">${bar(ob.step === 1 ? .5 : 1)}</div><span class="caption">${ob.step === 1 ? 1 : 2} of 2</span></div>` : "";
   let body = "";
   if (ob.step === 0) body = `
     <div class="gradient">
@@ -3692,16 +3692,8 @@ function renderOnboarding() {
         <span class="gi">${ic(g.icon)}</span><span class="grow"><span class="strong" style="display:block">${g.title}</span><span class="caption">${g.sub}</span></span><span class="radio"></span></button>`).join("")}
     </div>
     <button class="btn full" id="ob-next1">Continue</button>`;
-  if (ob.step === 2) body = `
-    <div class="col"><h1 class="display">Tell me about you.</h1><p class="muted">Write it like a message to a coach. Tap a topic to add a line.</p></div>
-    <label class="sr" for="ob-text">About you</label>
-    <textarea id="ob-text" maxlength="2000" placeholder="e.g. ${esc(EXAMPLE)}" ${ob.busy ? "disabled" : ""}>${esc(ob.text)}</textarea>
-    <div class="row wrap">${HINTS.map(([l, t]) => `<button class="chip" data-hint="${esc(t)}">${ic("plus")}${l}</button>`).join("")}<button class="chip" id="ob-example">${ic("spark")}Use an example</button></div>
-    <div>${statusHtml(ob.status)}</div>
-    <button class="btn full" id="ob-next2" ${ob.busy ? "disabled" : ""}>${ob.busy ? '<span class="spin"></span>Reading your details' : "Continue"}</button>
-    ${!sample ? `<div class="caption">The AI isn't reachable right now. You can still continue and fill in your details by hand.</div>` : ""}`;
   if (ob.step === 3) { const p = ob.profile; body = `
-    <div class="col"><h1 class="display">Check your details</h1><p class="muted">${sample && !ob.manual ? "Here's what I understood. Fix anything that's off." : "Fill these in to set your targets."}</p></div>
+    <div class="col"><h1 class="display">Your details</h1><p class="muted">Fill these in to set your targets.</p></div>
     <div class="card" style="gap:18px">
       <div class="col"><div class="row"><span class="label">Sex</span>${!p.sex ? '<span class="req">needed</span>' : ""}</div>
         <div class="row">${["male", "female"].map(x => `<button class="chip" data-set="sex" data-val="${x}" aria-pressed="${p.sex === x}">${x === "male" ? "Male" : "Female"}</button>`).join("")}</div></div>
@@ -3771,10 +3763,10 @@ function chipRow(label, key, opts, cur) {
 function bindOnboarding() {
   const on = (id, fn) => { const el = $(id); if (el) el.onclick = fn; };
   on("#ob-start", () => { ob.step = 1; renderOnboarding(); });
-  on("#ob-back", () => { ob.status = null; ob.step = Math.max(ob.editing ? 1 : 0, ob.step - 1); renderOnboarding(); });
+  on("#ob-back", () => { ob.status = null; ob.step = ob.step === 3 ? 1 : Math.max(ob.editing ? 1 : 0, ob.step - 1); renderOnboarding(); });
   on("#ob-cancel", () => { ob.editing = false; render(); });
   $$("[data-goal]").forEach(b => b.onclick = () => { ob.goal = b.dataset.goal; buzz(8); renderOnboarding(); });
-  on("#ob-next1", () => { ob.step = 2; renderOnboarding(); });
+  on("#ob-next1", () => { ob.profile = Object.assign({}, DEFAULTS, ob.profile || {}, { goal: ob.goal }); ob.manual = true; ob.status = null; ob.step = 3; renderOnboarding(); });
   const ta = $("#ob-text");
   if (ta) ta.oninput = () => { ob.text = ta.value; };
   $$("[data-hint]").forEach(b => b.onclick = () => { ob.text = (ob.text.trim() ? ob.text.trim() + " " : "") + tr(b.dataset.hint); ta.value = ob.text; ta.focus(); });
@@ -5288,7 +5280,7 @@ function bindSettings() {
   const rvr = $("#rv-reset"); if (rvr) rvr.onclick = () => { try { Object.keys(localStorage).filter(k => k.startsWith("fp:")).forEach(k => localStorage.removeItem(k)); } catch {} location.reload(); };
   $$("[data-intensity]").forEach(b => b.onclick = async () => { P.profile.intensity = b.dataset.intensity; await saveProfile(); toast(`${INTENSITY[b.dataset.intensity].label} intensity on`); render(); });
   $$("[data-look]").forEach(b => b.onclick = async () => { P.theme = b.dataset.look === "future" ? undefined : b.dataset.look; await saveProfile(); render(); });
-  $("#edit").onclick = () => { Object.assign(ob, { step: 1, goal: P.profile.goal, text: P.text || "", profile: null, status: null, editing: true }); screen = null; render(); };
+  $("#edit").onclick = () => { Object.assign(ob, { step: 1, goal: P.profile.goal, text: P.text || "", profile: Object.assign({}, P.profile), status: null, editing: true }); screen = null; render(); };   // the form opens with what you entered before
   const xd = $("#export-data"); if (xd) xd.onclick = () => exportMyData(xd);
   const io = $("#inst-open"); if (io) io.onclick = () => { ui.instAuto = false; ui.sheet = "install"; renderLayer(); };
   const wxb = $("#wx-on"); if (wxb) wxb.onclick = async () => {
