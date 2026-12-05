@@ -1518,6 +1518,7 @@ html.nbdocked { scroll-padding-bottom: 96px; } html.nbdocked .nbwrap { padding-b
 .plex { display: grid; grid-template-columns: 112px 1fr; gap: 14px; align-items: center; }
 .plimg { width: 112px; height: 84px; object-fit: cover; border-radius: 14px; background: #1d1f1e; }
 .plclock { display: grid; place-items: center; margin: 4px 0; }
+.plreps { width: 220px; height: 220px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; background: rgba(127,127,127,.08); border: 14px solid rgba(242,107,42,.9); box-sizing: border-box; }
 .plnum { font-size: 52px; font-weight: 700; line-height: 1; letter-spacing: -.02em; }
 .plctl { display: grid; grid-template-columns: 1fr 1.2fr 1fr; gap: 8px; }
 .plctl .btn { margin: 0; justify-content: center; }
@@ -10291,9 +10292,7 @@ function wsTick() {
       if (left <= 3 && left > 0 && S.beeped !== left) { S.beeped = left; wsBeep(660, 110, 1); }
       if (left <= 0) { wsBeep(988, 220, 2); return wsDoneSet(); }
       if (el) el.innerHTML = clockHtml(left, S.dur, "Hold"); }
-    else if (el) el.innerHTML = clockHtml((now - S.t0) / 1000, 0, "Set time");
   }
-  const tot = $("#pl-total"); if (tot) tot.textContent = mmss((now - S.started - (S.pausedMs || 0) - (S.paused ? now - S.pausedAt : 0)) / 1000);
 }
 function clockHtml(sec, total, label) {
   const frac = total ? Math.max(0, Math.min(1, sec / total)) : (sec % 60) / 60;
@@ -10323,12 +10322,12 @@ function renderSession() {
   const y = $(".fullscreen") ? $(".fullscreen").scrollTop : 0;
   const head = S.ph === "ready" ? "Ready when you are" : S.ph === "rest" ? (up && S.next.i !== S.i ? "Rest · next exercise coming up" : "Rest") : S.ph === "finished" ? "Workout complete" : `Exercise ${S.i + 1} of ${d.exercises.length}`;
   const clock = S.ph === "rest" ? clockHtml(Math.max(0, (S.endAt - (S.paused ? S.pausedAt : Date.now())) / 1000), S.dur, "Rest")
-    : S.ph === "work" ? (S.endAt ? clockHtml(Math.max(0, (S.endAt - (S.paused ? S.pausedAt : Date.now())) / 1000), S.dur, "Hold") : clockHtml(((S.paused ? S.pausedAt : Date.now()) - S.t0) / 1000, 0, "Set time"))
+    : S.ph === "work" ? (S.endAt ? clockHtml(Math.max(0, (S.endAt - (S.paused ? S.pausedAt : Date.now())) / 1000), S.dur, "Hold") : `<div class="plreps"><span class="caption">Set ${S.k + 1} of ${x.sets}</span><span class="plnum num">${esc(x.reps)}</span><span class="caption">reps</span></div>`)
     : S.ph === "finished" ? ring(220, 14, 1, "var(--brand)", `<span class="col" style="align-items:center;gap:4px">${ic("check")}<span class="strong">${doneN} sets</span></span>`)
     : ring(220, 14, 0, "var(--brand)", `<span class="col" style="align-items:center;gap:2px"><span class="caption">${ws ? "Hold for" : "Rest after each set"}</span><span class="plnum num">${mmss(ws || restFor(x))}</span></span>`);
   $("#layer").innerHTML = `<div class="fullscreen wsplayer" role="dialog" aria-modal="true" aria-label="${esc(d.title)} workout"><div class="shell wkcol">
     <header class="hdr pad"><button class="ib" id="ws-close" aria-label="Stop workout">${ic("close")}</button>
-      <div class="grow col" style="gap:4px"><span class="caption between"><span>${esc(d.title)} · ${doneN} of ${total} sets</span><span class="num" id="pl-total">${mmss((Date.now() - S.started - (S.pausedMs || 0)) / 1000)}</span></span>${bar(doneN / total)}</div>
+      <div class="grow col" style="gap:4px"><span class="caption">${esc(d.title)} · ${doneN} of ${total} sets</span>${bar(doneN / total)}</div>
       <button class="ib" id="ws-sound" aria-label="${S.sound ? "Turn sounds off" : "Turn sounds on"}" aria-pressed="${!!S.sound}">${ic("bell")}</button></header>
     <div class="pad screen" style="padding-bottom:230px">
     ${S.confirm ? `<div class="card" style="border-color: var(--brand-ink)"><span class="strong">Stop this workout?</span><span class="caption">Save the ${doneN} set${doneN === 1 ? "" : "s"} you've done, or leave without saving.</span>
@@ -10340,7 +10339,7 @@ function renderSession() {
         <span class="strong num">Set ${sk + 1} of ${show.sets} · ${esc(show.reps)}</span><span class="caption">${esc(loadTxt)}</span></div></div>`}
     <div class="plclock" id="pl-clock">${clock}</div>
     ${S.ph === "rest" ? `<p class="caption" style="text-align:center;margin:-4px 0 0">${S.dur} s rest for ${lvName === "intermediate" ? "an intermediate" : lvName === "advanced" ? "an advanced" : "a beginner"} lifter${exKind(x.name) === "compound" ? " after a big lift" : ""}. It switches to the next set by itself.</p>` : ""}
-    ${S.ph === "work" && !S.endAt ? `<p class="caption" style="text-align:center;margin:-4px 0 0">Do ${esc(x.reps)} reps, then tap <b>Done set</b>.</p>` : ""}
+    ${S.ph === "work" && !S.endAt ? `<p class="caption" style="text-align:center;margin:-4px 0 0">Take your time. Tap <b>Done set</b> when you finish.</p>` : ""}
     ${S.paused ? `<p class="pill low" style="align-self:center">Paused</p>` : ""}
     ${S.ph !== "finished" && (S.ph === "work" || S.ph === "ready") && numIn(x.load) != null || S.loads[S.i] ? `<div class="row" style="gap:10px"><label class="label" for="ld-${S.i}" style="white-space:nowrap">Weight used</label><div class="field grow"><div class="in"><input id="ld-${S.i}" data-load="${S.i}" inputmode="decimal" value="${esc(wtShow(S.loads[S.i] ?? ""))}"><span>${wtUnit()}</span></div></div></div>` : ""}
     ${S.ph !== "finished" ? formHtml(show.name, "s" + si, S.formOpen && S.formOpen.has("s" + si)) : ""}
@@ -10355,7 +10354,7 @@ function renderSession() {
     : S.ph === "finished" ? `<button class="btn full plbig" id="ws-finish">${ic("check")}Save workout</button>`
     : `<div class="plctl">
         <button class="btn ghost" id="pl-stop">Stop</button>
-        <button class="btn ${S.paused ? "" : "ghost"}" id="pl-pause">${S.paused ? `${ic("play")}Resume` : "Pause"}</button>
+        ${S.ph === "rest" || S.endAt ? `<button class="btn ${S.paused ? "" : "ghost"}" id="pl-pause">${S.paused ? `${ic("play")}Resume` : "Pause"}</button>` : `<span></span>`}
         ${S.ph === "rest" ? `<button class="btn ghost" id="pl-add">+15 s</button>` : `<button class="btn ghost" id="pl-skip" aria-label="Skip to the next exercise">Skip</button>`}</div>
       ${S.ph === "rest" ? `<button class="btn full plbig" id="pl-skiprest">Skip rest · start set</button>` : S.endAt ? `<button class="btn full plbig" id="pl-done">${ic("check")}Done early</button>` : `<button class="btn full plbig" id="pl-done" ${S.paused ? "disabled" : ""}>${ic("check")}Done set</button>`}`}
   </div></div></div>`;
