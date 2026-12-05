@@ -2467,6 +2467,10 @@ html.wx-home #wxsky { -webkit-mask-image: linear-gradient(#000, #000 82%, transp
     linear-gradient(170deg, var(--sky-c0, #DDF3EA), var(--sky-ctop, #EEF8F4));
   color: var(--m1, #0C1418); border: 1px solid rgba(255,255,255,.75); border-radius: 18px; padding: 11px 18px; font-weight: 650; width: max-content; max-width: min(340px, calc(100% - 32px)); line-height: 1.4;
   box-shadow: 0 14px 36px -10px rgba(12,20,24,.32), inset 0 1px 0 rgba(255,255,255,.8); -webkit-backdrop-filter: blur(10px) saturate(1.2); backdrop-filter: blur(10px) saturate(1.2); }
+/* it drops in at the top of the screen, like a phone notification, over the header (it never catches taps) */
+.toast, body.ad-banner .toast, body.has-tabs .toast { top: calc(env(safe-area-inset-top, 0px) + 12px); bottom: auto !important; z-index: 60; animation: toastIn .32s cubic-bezier(.2,.9,.3,1.2) both; }
+@keyframes toastIn { from { opacity: 0; transform: translate(-50%, -18px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
 
 /* calories + macros cards */
 .sum .scard { padding: 14px 13px; gap: 10px; border-radius: 18px; }
