@@ -11,7 +11,7 @@ hash and the Pro licence code, so Pro follows the person to a new phone. Passwor
 """
 from __future__ import annotations
 
-import base64, hashlib, hmac, json, sqlite3, mimetypes, os, re, secrets, sys, threading, time, urllib.error, urllib.parse, urllib.request
+import base64, hashlib, hmac, json, math, sqlite3, mimetypes, os, re, secrets, sys, threading, time, urllib.error, urllib.parse, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -64,18 +64,76 @@ AUTH_RATE_PER_MIN = env_int("AUTH_RATE_PER_MIN", 10)
 
 with open(os.path.join(HERE, "prices.json"), encoding="utf-8") as f:
     PRICE_TABLE = json.load(f)
-for cur, plans in PRICE_TABLE["prices"].items():          # PRICE_INR_MONTHLY=399 fixes one local price by hand
-    for plan in list(plans):
-        v = env(f"PRICE_{cur}_{plan.upper()}")
-        if v:
-            try:
-                plans[plan] = float(v)
-            except ValueError:
-                pass
-for k, p in PRICE_TABLE["passes"].items():
-    p["price"] = PRICE_TABLE["prices"]["INR"][k]
 PLAN_DAYS = {"monthly": 30, "yearly": 365, "pass1": 31, "pass3": 92, "pass12": 366}
 ZERO_DEC = {"JPY", "KRW", "IDR", "VND", "CLP"}
+# Prices are set once in US dollars (BASE_USD) and turned into every local currency with the day's exchange rate,
+# rounded to a price that looks natural there (₹269, €2.49, ¥459). PRICE_INR_MONTHLY=249 still fixes one by hand.
+BASE_USD = dict(PRICE_TABLE.get("base_usd") or {"monthly": 3.0, "yearly": 10.0, "pass1": 3.0, "pass3": 8.0, "pass12": 10.0})
+for _k in list(BASE_USD):
+    if env(f"PRICE_USD_{_k.upper()}"):
+        try:
+            BASE_USD[_k] = float(env(f"PRICE_USD_{_k.upper()}"))
+        except ValueError:
+            pass
+RATES_URL = env("RATES_URL", "https://open.er-api.com/v6/latest/USD")   # free daily rates; RATES_URL=off keeps the built-in ones
+RATES = {"rates": dict(PRICE_TABLE.get("rates") or {}), "source": "built-in", "at": 0}
+
+
+def nice_price(cur: str, v: float) -> float:
+    """A local price that reads naturally: whole amounts ending in 9 for big numbers, .49/.99 for small ones."""
+    if v >= 1000:
+        step = 10 ** (len(str(int(v))) - 2)
+        return float(max(step, math.floor(v / step + 0.5) * step) - 1)
+    if cur in ZERO_DEC or v >= 100:
+        return float(max(10, math.floor(v / 10 + 0.5) * 10) - 1)
+    if v >= 10:
+        return round(max(1, math.floor(v + 0.5)) - 0.01, 2)
+    return round(max(0.5, math.floor(v * 2 + 0.5) / 2) - 0.01, 2)
+
+
+def build_prices() -> None:
+    cur_list = sorted({c["currency"] for c in PRICE_TABLE["countries"]} | {"USD"})
+    table = {}
+    for cur in cur_list:
+        r = RATES["rates"].get(cur)
+        if not r:
+            continue
+        table[cur] = {plan: (float(usd) if cur == "USD" else nice_price(cur, usd * float(r))) for plan, usd in BASE_USD.items()}
+        for plan in table[cur]:
+            v = env(f"PRICE_{cur}_{plan.upper()}")
+            if v and cur != "USD":
+                try:
+                    table[cur][plan] = float(v)
+                except ValueError:
+                    pass
+    PRICE_TABLE["prices"] = table
+    for k, p in PRICE_TABLE["passes"].items():
+        if "INR" in table and k in table["INR"]:
+            p["price"] = table["INR"][k]
+
+
+def refresh_rates() -> None:
+    if RATES_URL.lower() in ("", "off", "none"):
+        return
+    try:
+        j = http("GET", RATES_URL, timeout=15)
+        got = j.get("rates") if isinstance(j, dict) else None
+        if got and abs(float(got.get("USD", 1)) - 1) < 1e-6:
+            fresh = {k: float(v) for k, v in got.items() if k in RATES["rates"] and float(v) > 0}
+            # a wild jump (a bad feed) is ignored for that currency
+            for k, v in fresh.items():
+                old = RATES["rates"].get(k)
+                if old and not (old / 3 < v < old * 3):
+                    continue
+                RATES["rates"][k] = v
+            RATES.update(source="live", at=int(time.time()))
+            build_prices()
+            log("exchange rates updated", len(fresh))
+    except Exception as e:
+        log("exchange rates: kept the last ones", type(e).__name__)
+
+
+build_prices()
 
 
 def promo_codes() -> dict:
@@ -169,10 +227,18 @@ def db() -> sqlite3.Connection:
         os.makedirs(os.path.dirname(ACCOUNTS_DB) or ".", exist_ok=True)
         _DB = sqlite3.connect(ACCOUNTS_DB, check_same_thread=False)
         _DB.execute("PRAGMA journal_mode=WAL")
+        _DB.execute("CREATE TABLE IF NOT EXISTS _v (k TEXT)")
         _DB.execute("""CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, email TEXT UNIQUE NOT NULL, name TEXT NOT NULL DEFAULT '',
                        pw TEXT NOT NULL, license TEXT, sv INTEGER NOT NULL DEFAULT 1, created INTEGER NOT NULL, last_login INTEGER)""")
+        if "country" not in [r[1] for r in _DB.execute("PRAGMA table_info(users)")]:
+            _DB.execute("ALTER TABLE users ADD COLUMN country TEXT")
         _DB.commit()
     return _DB
+
+
+def clean_country(v) -> str | None:
+    c = str(v or "").strip().upper()
+    return c if any(x["code"] == c for x in PRICE_TABLE["countries"]) else None
 
 
 def pw_hash(pw: str, salt: bytes | None = None) -> str:
@@ -205,10 +271,16 @@ def clean_pw(v) -> str:
     return pw
 
 
+def acct_out(row) -> dict:
+    with DB_LOCK:
+        c = db().execute("SELECT country FROM users WHERE id = ?", (row[0],)).fetchone()
+    return {"email": row[1], "name": row[2], "country": c[0] if c else None}
+
+
 def session(row) -> dict:
     now = int(time.time())
     tok = sign("FPA", {"u": row[0], "sv": row[3], "iat": now, "exp": now + SESSION_DAYS * 86400})
-    return {"token": tok, "account": {"email": row[1], "name": row[2]}, "license": lic_out(row[4])}
+    return {"token": tok, "account": acct_out(row), "license": lic_out(row[4])}
 
 
 def lic_out(code):
@@ -261,7 +333,7 @@ def account(u: str, body: dict, ip: str) -> dict:
         h = pw_hash(pw)
         with DB_LOCK:
             try:
-                c = db().execute("INSERT INTO users (email, name, pw, created, last_login) VALUES (?, ?, ?, ?, ?)", (email, name, h, int(time.time()), int(time.time())))
+                c = db().execute("INSERT INTO users (email, name, pw, created, last_login, country) VALUES (?, ?, ?, ?, ?, ?)", (email, name, h, int(time.time()), int(time.time()), clean_country(body.get("country"))))
                 db().commit()
             except sqlite3.IntegrityError:
                 raise Err(409, "email_taken", "There's already an account with this email. Log in instead.")
@@ -289,7 +361,10 @@ def account(u: str, body: dict, ip: str) -> dict:
         if body.get("license"):
             keep_license(row[0], body.get("license"))
             row = who(body.get("token"))
-        return {"account": {"email": row[1], "name": row[2]}, "license": lic_out(row[4])}
+        if "country" in body and clean_country(body.get("country")):
+            with DB_LOCK:
+                db().execute("UPDATE users SET country = ? WHERE id = ?", (clean_country(body.get("country")), row[0])); db().commit()
+        return {"account": acct_out(row), "license": lic_out(row[4])}
     if u == "/api/account/logout_all":
         row = who(body.get("token"))
         with DB_LOCK:
@@ -797,7 +872,7 @@ def config() -> dict:
     return {
         "enabled": bool(ps), "providers": ps, "currencies": {"razorpay": "INR", "stripe": "USD"},
         "prices": PRICE_TABLE["prices"], "pay_with": pay_with, "passes": PRICE_TABLE["passes"] if "razorpay" in ps else {},
-        "countries": PRICE_TABLE["countries"], "base": "USD", "trial_days": TRIAL_DAYS, "promos": bool(promo_codes()),
+        "countries": PRICE_TABLE["countries"], "base": "USD", "base_usd": BASE_USD, "rates_source": RATES["source"], "rates_at": RATES["at"], "trial_days": TRIAL_DAYS, "promos": bool(promo_codes()),
         "razorpay_key": RZP_ID if "razorpay" in ps else None,
         "ads": {"free_tier": FREE_TIER, "free_prompts": FREE_PROMPTS, "pro_prompts": PRO_PROMPTS,
                 "ads": {"enabled": FREE_TIER, "house": not ads_client, "free_every": 1, "trial_every": 1, "banner_seconds": 30,
@@ -988,6 +1063,11 @@ def main():
     if not SIGNING_OK:
         log("LICENSE_SECRET is missing or shorter than 24 characters: payments stay OFF (FitPilot is free for everyone).")
     log(f"FitPilot on :{port} · payments: {providers() or 'off'} · AI providers: {[c['name'] for c in ai_chain()] or 'none (FitPilot engine only)'}")
+    def rates_loop():   # today's exchange rates now, then every 12 hours
+        while True:
+            refresh_rates()
+            time.sleep(12 * 3600)
+    threading.Thread(target=rates_loop, daemon=True).start()
     ThreadingHTTPServer(("0.0.0.0", port), H).serve_forever()
 
 

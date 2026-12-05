@@ -8,8 +8,8 @@ def check(name, cond):
     global ok
     print(("PASS " if cond else "FAIL ") + name); ok += bool(cond)
     if not cond: raise SystemExit(1)
-ORDER = {"id": "order_ABC123", "amount": 42900, "currency": "INR", "notes": {"plan": "pass1"}, "status": "paid"}
-PAY = {"id": "pay_XYZ789", "order_id": "order_ABC123", "amount": 42900, "currency": "INR", "status": "captured"}
+ORDER = {"id": "order_ABC123", "amount": 26900, "currency": "INR", "notes": {"plan": "pass1"}, "status": "paid"}
+PAY = {"id": "pay_XYZ789", "order_id": "order_ABC123", "amount": 26900, "currency": "INR", "status": "captured"}
 def fake_rzp(state):
     def f(m, path, data=None):
         if path.startswith("/orders/order_ABC123/payments"): return {"items": [state["pay"]]}
@@ -35,8 +35,8 @@ except main.Err: check("failed payment refused", True)
 st["pay"] = dict(PAY, status="authorized")
 check("authorised payment is captured, then unlocks", main.rzp_verify({"order_id": "order_ABC123", "payment_id": "pay_XYZ789", "signature": sig})["active"])
 st["pay"] = dict(PAY); check("page closed during UPI: status check unlocks", main.rzp_status({"order_id": "order_ABC123"})["license"]["active"])
-o = main.rzp_start({"plan": "pass1", "promo": "TRY20"}); check("promo lowers the order amount (₹429 → ₹343)", o["amount"] == 34300)
-o = main.rzp_start({"plan": "pass12"}); check("server sets the price, not the phone", o["amount"] == 259900)
+o = main.rzp_start({"plan": "pass1", "promo": "TRY20"}); check("promo lowers the order amount (₹269 → ₹215)", o["amount"] == 21500)
+o = main.rzp_start({"plan": "pass12"}); check("server sets the price, not the phone", o["amount"] == 88900)
 s2 = hmac.new(b"rzsecret", b"pay_XYZ789|sub_S123456", hashlib.sha256).hexdigest()
 check("auto-renew subscription unlocks", main.rzp_verify({"subscription_id": "sub_S123456", "payment_id": "pay_XYZ789", "signature": s2})["provider"] == "razorpay")
 bad = L["license"][:-3] + ("AAA" if not L["license"].endswith("AAA") else "BBB")
