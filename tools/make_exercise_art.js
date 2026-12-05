@@ -11,6 +11,7 @@ const [OUT, LIST, PXS] = process.argv.slice(2), PX = Number(PXS) || 640; fs.mkdi
   await p.route("https://cdn.jsdelivr.net/npm/three@0.170.0/+esm", serve(T)); await p.route(/OrbitControls/, serve(OC));
   await p.goto("file://" + ROOT + "/web/index.html"); await p.waitForTimeout(1500);
   await p.evaluate(async () => { const F = window.__fp3d; window.__L = await F.load(); window.__B = await F.body(new URL("3d/body.js", document.baseURI).href); document.body.innerHTML = '<div id="v" style="position:fixed;inset:0"></div>'; });
+  if (process.env.MAPSKIN) await p.evaluate((s) => { window.__MAPSKIN = s; }, process.env.MAPSKIN);
   const info = await p.evaluate(() => window.__exInfo());
   const ids = LIST ? LIST.split(",") : Object.keys(info);
   for (const id of ids) {
@@ -24,8 +25,8 @@ const [OUT, LIST, PXS] = process.argv.slice(2), PX = Number(PXS) || 640; fs.mkdi
       out.start = await shot(F.moves[id], I.start, "skin", null, I.main, I.also);
       out.finish = await shot(F.moves[id], I.finish, "skin", null, I.main, I.also);
       const bare = Object.assign({}, F.moves.stand, { gear: undefined, stat: undefined });   // standing, hands empty
-      out.front = await shot(bare, 0, "muscles", "front", I.main, I.also);
-      out.back = await shot(bare, 0, "muscles", "back", I.main, I.also);
+      out.front = await shot(bare, 0, window.__MAPSKIN || "muscles", "front", I.main, I.also);
+      out.back = await shot(bare, 0, window.__MAPSKIN || "muscles", "back", I.main, I.also);
       return out; }, [id, PX]);
     for (const [k, url] of Object.entries(shots)) fs.writeFileSync(path.join(OUT, `${id}-${k}.png`), Buffer.from(url.split(",")[1], "base64"));
     process.stdout.write(id + " ");

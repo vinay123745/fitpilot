@@ -7171,6 +7171,9 @@ function fp3dBody(THREE, B, k = 0.02, look = {}) {
       fxA[v * 3] = ac.x; fxA[v * 3 + 1] = ac.y; fxA[v * 3 + 2] = ac.z; } }
   geo.setAttribute("aAn", new THREE.BufferAttribute(anA, 3)); geo.setAttribute("aFx", new THREE.BufferAttribute(fxA, 3));
   const uAnat = { value: look.anat === false ? 0 : 1 };
+  // the book look (the guide's muscle map): real skin everywhere, and only the worked muscles drawn as bare muscle, the main ones
+  // a deep living red, the helpers a paler red, the way an anatomy book marks them; no green
+  const uBook = { value: look.book ? 1 : 0 }, anA0 = look.book ? anA.slice() : null;
   // where on the body each point is, from the skeleton's weights: x arms (veins), y chest, belly and back (sweat, breathing), z head and neck (sweat, flush)
   { const BN = m.bones.map(b => b[0]), zoneOf = (n) => /^(upperarm|lowerarm)/.test(n) ? 0 : /^shoulder01/.test(n) ? 0.5 : /^(spine|breast)/.test(n) ? 1 : /^(head|neck03)/.test(n) ? 2 : -1;
     const ZB = BN.map(zoneOf), zone = new Float32Array(nv * 3);
@@ -7182,10 +7185,10 @@ function fp3dBody(THREE, B, k = 0.02, look = {}) {
   const mat = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.47, clearcoat: 0.22, clearcoatRoughness: 0.45, sheen: 0.3, sheenRoughness: 0.6, sheenColor: new THREE.Color(0xffc9ad), specularIntensity: 0.55 });   // skin: a soft, even sheen, not a lacquered or oiled shine
   const uGlow = { value: 1 };
   const uFlex = { value: new THREE.Vector2() };
-  mat.onBeforeCompile = (sh) => { sh.uniforms.uGlow = uGlow; sh.uniforms.uAnat = uAnat; sh.uniforms.uFlex = uFlex; sh.uniforms.uWork = uWork;
+  mat.onBeforeCompile = (sh) => { sh.uniforms.uGlow = uGlow; sh.uniforms.uAnat = uAnat; sh.uniforms.uBook = uBook; sh.uniforms.uFlex = uFlex; sh.uniforms.uWork = uWork;
     sh.vertexShader = "uniform vec4 uWork;\nattribute vec3 aZone;\nvarying vec3 vZone;\nuniform vec2 uFlex;\nattribute float aBic;\nattribute float aAO;\nvarying float vAO;\nattribute vec3 aAn;\nattribute vec3 aFx;\nvarying vec3 vAn;\nvarying vec3 vFx;\nattribute float aGlow;\nattribute float aMus;\nattribute vec4 aCut;\nattribute vec2 aCut2;\nvarying float vGlow;\nvarying float vMus;\nvarying vec3 vRest;\nvarying vec4 vCut;\nvarying vec2 vCut2;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\ntransformed += objectNormal * abs(aBic) * (aBic > 0.0 ? uFlex.x : uFlex.y) * 0.16;\ntransformed += objectNormal * aZone.y * uWork.z * 0.07;\nvZone = aZone;\nvAO = aAO; vAn = aAn; vFx = aFx;\nvGlow = aGlow; vMus = aMus; vRest = position; vCut = aCut; vCut2 = aCut2;");
     // fibres run mostly along the limbs (up and down the rest pose), about 1 cm apart, broken up so they don't read as stripes
-    sh.fragmentShader = "uniform vec4 uWork;\nvarying vec3 vZone;\n" + FP3D_SKIN_GLSL + "varying float vAO;\nuniform float uGlow;\nuniform float uAnat;\nvarying vec3 vAn;\nvarying vec3 vFx;\nvarying float vGlow;\nvarying float vMus;\nvarying vec3 vRest;\nvarying vec4 vCut;\nvarying vec2 vCut2;\n" + CUT_GLSL + "\n" + sh.fragmentShader
+    sh.fragmentShader = "uniform vec4 uWork;\nvarying vec3 vZone;\n" + FP3D_SKIN_GLSL + "varying float vAO;\nuniform float uGlow;\nuniform float uBook;\nuniform float uAnat;\nvarying vec3 vAn;\nvarying vec3 vFx;\nvarying float vGlow;\nvarying float vMus;\nvarying vec3 vRest;\nvarying vec4 vCut;\nvarying vec2 vCut2;\n" + CUT_GLSL + "\n" + sh.fragmentShader
       .replace("#include <color_fragment>", `#include <color_fragment>
         float fa = sin((vRest.x + vRest.y) * 58.0 + sin(vRest.z * 2.7) * 2.2 + sin(vRest.x * 9.0) * 1.3);
         float fb = sin((vRest.x - vRest.y) * 43.0 + vRest.z * 1.7 + sin(vRest.y * 7.0) * 1.1);
@@ -7194,7 +7197,7 @@ function fp3dBody(THREE, B, k = 0.02, look = {}) {
         float chestH = chestHeight(vRest, vCut2), cutH = cutHeight(vRest, vCut) + chestH;
         diffuseColor.rgb *= 1.0 + 0.16 * cutHeight(vRest, vCut) + 0.2 * max(min(chestH, 0.0), -1.5);
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.62, 0.45, 0.4), areola(vRest, vCut2) * (1.0 - vGlow));
-        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.9, 1.05, 0.88), vGlow * 0.6);
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.9, 1.05, 0.88), vGlow * 0.6 * (1.0 - uBook));
         float an = vAn.x * uAnat;
         if (an > 0.001) {
           float q = dot(vRest, normalize(vFx)) * 16.0 + sin(dot(vRest, vec3(1.3, 0.9, 0.7)) * 2.0) * 0.35;
@@ -7206,8 +7209,10 @@ function fp3dBody(THREE, B, k = 0.02, look = {}) {
           musc = mix(musc, vec3(0.93, 0.78, 0.72), ln * 0.85);
           musc = mix(musc, vec3(0.9, 0.79, 0.72), vAn.z * 0.75);                                // tendons
           musc *= 1.0 + 0.16 * cutHeight(vRest, vCut) + 0.2 * max(min(chestH, 0.0), -1.5);       // keep the grooves' shading
-          musc *= 1.0 + 0.5 * vGlow;                                                               // helpers: a little brighter, red stays red
-          musc = mix(musc, vec3(0.3, 0.92, 0.38), smoothstep(0.3, 0.85, vGlow) * 0.62);           // the main worked muscles glow green
+          if (uBook > 0.5) { float mn = smoothstep(0.3, 0.85, vGlow);                              // book: helpers paler, main a deep vivid red
+            musc = mix(musc * vec3(1.2, 1.15, 1.1) + vec3(0.08, 0.03, 0.02), musc * vec3(1.18, 0.72, 0.66), mn); }
+          else { musc *= 1.0 + 0.5 * vGlow;                                                        // helpers: a little brighter, red stays red
+          musc = mix(musc, vec3(0.3, 0.92, 0.38), smoothstep(0.3, 0.85, vGlow) * 0.62); }         // the main worked muscles glow green
           diffuseColor.rgb = mix(diffuseColor.rgb, musc, an);
         }
         // the workout on the skin (the anatomy view shows muscle instead): veins with the pump, a flush, beads of sweat that run down
@@ -7224,7 +7229,7 @@ function fp3dBody(THREE, B, k = 0.02, look = {}) {
         diffuseColor.rgb *= 1.0 - 0.06 * wetAt;`)
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
         normal = cutPerturb(-vViewPosition, normal, vec2(dFdx(cutH), dFdy(cutH)) * 2.4, faceDirection);`)
-      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\nfloat fres = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 2.2);\ntotalEmissiveRadiance += vec3(0.03, 0.4, 0.11) * vGlow * uGlow * (0.12 + 0.7 * fres);\n// light through skin: real skin is a little translucent, so its shadows and thin edges glow warm red, never grey\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(0.11, 0.035, 0.02) * (0.5 + 0.9 * fres) * vAO;")
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\nfloat fres = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 2.2);\ntotalEmissiveRadiance += vec3(0.03, 0.4, 0.11) * vGlow * uGlow * (1.0 - uBook) * (0.12 + 0.7 * fres);\n// light through skin: real skin is a little translucent, so its shadows and thin edges glow warm red, never grey\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(0.11, 0.035, 0.02) * (0.5 + 0.9 * fres) * vAO;")
       // the baked crease shading: the room's soft light (and its reflections) barely reaches into a crease, the lamps a little less
       .replace("#include <aomap_fragment>", "#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= vAO; reflectedLight.indirectSpecular *= vAO * vAO;\nreflectedLight.directDiffuse *= mix(1.0, vAO, 0.4); reflectedLight.directSpecular *= mix(1.0, vAO, 0.7);")
       .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.24, wetAt); roughnessFactor = mix(roughnessFactor, 0.14, drop * 0.7);\nroughnessFactor = mix(roughnessFactor, 0.36, vAn.x * uAnat);")   // bare muscle is wet
@@ -7348,11 +7353,13 @@ function fp3dBody(THREE, B, k = 0.02, look = {}) {
       const skin = mk(18); if (skin > 0) tmp.lerp(SKIN, skin * 0.6);
       if (headW[v] > 0.4) { const hs = Math.max(hairAt(px, py, pz) * 0.88, browAt(px, py, pz)); if (hs > 0) tmp.lerp(HAIR, hs); }   // scalp under the hair, and the eyebrows
       const under = 1 - Math.min(1, inShorts * 1.2);   // skin under the shorts stays shorts-coloured, so a deep squat shows no green poking through
-      if (h > 0) tmp.lerp(LIME, h * 0.16 * (1 - skin) * under); if (g > 0) tmp.lerp(GREEN, g * 0.22 * (1 - skin) * under);   // the worked muscles: a green tint over real skin, the glow does the rest (through the shorts too)
-      shortsColour(v, sc2); if (g > 0 || h > 0) sc2.lerp(LIME, h * 0.06).lerp(GREEN, g * 0.16); scol[v * 3] = sc2.r; scol[v * 3 + 1] = sc2.g; scol[v * 3 + 2] = sc2.b;
+      if (anA0) { anA[v * 3] = anA0[v * 3] * Math.min(1, Math.max(0, Math.max(g, h) - 0.12) * 1.6) * under; }   // book: bare muscle only where it works
+      else { if (h > 0) tmp.lerp(LIME, h * 0.16 * (1 - skin) * under); if (g > 0) tmp.lerp(GREEN, g * 0.22 * (1 - skin) * under); }   // the worked muscles: a green tint over real skin, the glow does the rest (through the shorts too)
+      shortsColour(v, sc2); if (!anA0 && (g > 0 || h > 0)) sc2.lerp(LIME, h * 0.06).lerp(GREEN, g * 0.16); scol[v * 3] = sc2.r; scol[v * 3 + 1] = sc2.g; scol[v * 3 + 2] = sc2.b;
       col[v * 3] = tmp.r; col[v * 3 + 1] = tmp.g; col[v * 3 + 2] = tmp.b; glow[v] = Math.max(g, h * 0.25) * (1 - skin) * under; mus[v] = g * (1 - skin) * under;   // fibres only where it glows
     }
     geo.attributes.color.needsUpdate = true; geo.attributes.aGlow.needsUpdate = true; geo.attributes.aMus.needsUpdate = true; sgeo.attributes.color.needsUpdate = true;
+    if (anA0) geo.attributes.aAn.needsUpdate = true;
   }
   setGlow();
 
@@ -8037,7 +8044,7 @@ function fp3dExercise(THREE, OrbitControls, el, opts) {
     mat4.makeBasis(cx, cy, cz).setPosition(o.c[0] * k, o.c[1] * k, o.c[2] * k); mesh.matrix.copy(mat4); mesh.matrixWorldNeedsUpdate = true;
   };
   let real = null;
-  if (opts.body) { real = fp3dBody(THREE, opts.body, 0.02, { anat: opts.skin ? opts.skin === "muscles" : fp3dAnatPref() }); fig.add(real.root);
+  if (opts.body) { real = fp3dBody(THREE, opts.body, 0.02, { anat: opts.skin ? opts.skin !== "skin" : fp3dAnatPref(), book: opts.skin === "book" }); fig.add(real.root);
     const groups = (labels) => [...new Set(labels.flatMap(nm => A.MAP[nm] || []))];
     const mainG = groups(opts.main || []); real.setGlow(mainG, groups(opts.also || []).filter(g => !mainG.includes(g))); }
   // feet: a move whose feet stay put (every key pose has the same ankles) keeps them pinned to where they start, on the floor;
