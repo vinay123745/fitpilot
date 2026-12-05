@@ -9,6 +9,10 @@ services:
     buildCommand: sh server/build.sh
     startCommand: python3 server/main.py
     healthCheckPath: /health
+    disk:                    # keeps the email accounts file when the server restarts or redeploys
+      name: fitpilot-data
+      mountPath: /var/data
+      sizeGB: 1
     domains:
       - fitpilotcoach.com
       - www.fitpilotcoach.com
@@ -19,6 +23,8 @@ services:
         generateValue: true
       - key: ADMIN_KEY
         generateValue: true
+      - key: ACCOUNTS_DB
+        value: /var/data/accounts.db
       - key: CLIENT_IP_HEADER
         value: auto
       - key: TRIAL_DAYS

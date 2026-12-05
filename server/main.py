@@ -3,12 +3,15 @@
 Standard library only (Python 3.10+). Every secret comes from environment variables set on the host (Render, GoDaddy, ...),
 never from files in this folder. Run:  python3 main.py   (PORT defaults to 8000)
 
-There are no accounts and no database: after a payment the server signs a licence code that the phone keeps. The server never
-trusts the phone about money: it asks Razorpay or Stripe for the payment's status and amount with your secret keys first.
+After a payment the server signs a licence code that the phone keeps. The server never trusts the phone about money: it asks
+Razorpay or Stripe for the payment's status and amount with your secret keys first.
+
+Email accounts (optional for users): one small SQLite file (ACCOUNTS_DB) holds each account's email, name, a scrypt password
+hash and the Pro licence code, so Pro follows the person to a new phone. Passwords are never stored or logged.
 """
 from __future__ import annotations
 
-import base64, hashlib, hmac, json, mimetypes, os, re, secrets, sys, threading, time, urllib.error, urllib.parse, urllib.request
+import base64, hashlib, hmac, json, sqlite3, mimetypes, os, re, secrets, sys, threading, time, urllib.error, urllib.parse, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -55,6 +58,9 @@ TRIALS_PER_IP = env_int("TRIALS_PER_IP_PER_DAY", 20)
 PAID_AI_DAILY = env_int("PAID_AI_DAILY_LIMIT", 500)
 CLIENT_IP_HEADER = env("CLIENT_IP_HEADER", "auto").lower()
 ADMIN_KEY = env("ADMIN_KEY")
+ACCOUNTS_DB = env("ACCOUNTS_DB") or os.path.join(HERE, "data", "accounts.db")   # on Render: a persistent disk, e.g. /var/data/accounts.db
+SESSION_DAYS = env_int("SESSION_DAYS", 90)
+AUTH_RATE_PER_MIN = env_int("AUTH_RATE_PER_MIN", 10)
 
 with open(os.path.join(HERE, "prices.json"), encoding="utf-8") as f:
     PRICE_TABLE = json.load(f)
@@ -148,6 +154,148 @@ def licence(p: dict) -> dict:
     out = {k: p.get(k) for k in ("plan", "provider", "exp", "renews", "ends", "prepaid", "cancelled", "paid", "state")}
     out.update(license=code, active=p.get("exp", 0) > time.time() and p.get("state") != "refunded")
     return out
+
+
+# ---------------------------------------------------------------- email accounts
+EMAIL_RE = re.compile(r"^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$")
+DB_LOCK = threading.Lock()
+_DB: sqlite3.Connection | None = None
+DUMMY_HASH = None
+
+
+def db() -> sqlite3.Connection:
+    global _DB
+    if _DB is None:
+        os.makedirs(os.path.dirname(ACCOUNTS_DB) or ".", exist_ok=True)
+        _DB = sqlite3.connect(ACCOUNTS_DB, check_same_thread=False)
+        _DB.execute("PRAGMA journal_mode=WAL")
+        _DB.execute("""CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, email TEXT UNIQUE NOT NULL, name TEXT NOT NULL DEFAULT '',
+                       pw TEXT NOT NULL, license TEXT, sv INTEGER NOT NULL DEFAULT 1, created INTEGER NOT NULL, last_login INTEGER)""")
+        _DB.commit()
+    return _DB
+
+
+def pw_hash(pw: str, salt: bytes | None = None) -> str:
+    salt = salt or secrets.token_bytes(16)
+    d = hashlib.scrypt(pw.encode(), salt=salt, n=2 ** 14, r=8, p=1, dklen=32, maxmem=64 * 1024 * 1024)
+    return f"s1${b64e(salt)}${b64e(d)}"
+
+
+def pw_ok(pw: str, stored: str) -> bool:
+    try:
+        _, s, d = stored.split("$")
+        return hmac.compare_digest(pw_hash(pw, b64d(s)).split("$")[2], d)
+    except Exception:
+        return False
+
+
+def clean_email(v) -> str:
+    e = str(v or "").strip().lower()
+    if len(e) > 254 or not EMAIL_RE.match(e):
+        raise Err(400, "bad_email", "Enter a valid email address.")
+    return e
+
+
+def clean_pw(v) -> str:
+    pw = str(v or "")
+    if len(pw) < 8:
+        raise Err(400, "weak_password", "Use at least 8 characters for your password.")
+    if len(pw) > 200:
+        raise Err(400, "weak_password", "That password is too long.")
+    return pw
+
+
+def session(row) -> dict:
+    now = int(time.time())
+    tok = sign("FPA", {"u": row[0], "sv": row[3], "iat": now, "exp": now + SESSION_DAYS * 86400})
+    return {"token": tok, "account": {"email": row[1], "name": row[2]}, "license": lic_out(row[4])}
+
+
+def lic_out(code):
+    p = unsign("FP1", code or "")
+    if not p:
+        return None
+    out = {k: p.get(k) for k in ("plan", "provider", "exp", "renews", "ends", "prepaid", "cancelled", "paid", "state")}
+    out.update(license=code, active=p.get("exp", 0) > time.time() and p.get("state") != "refunded")
+    return out
+
+
+def who(token) -> tuple:
+    p = unsign("FPA", str(token or ""))
+    if not p or p.get("exp", 0) < time.time():
+        raise Err(401, "signed_out", "Your session has ended. Log in again.")
+    with DB_LOCK:
+        row = db().execute("SELECT id, email, name, sv, license FROM users WHERE id = ?", (p.get("u"),)).fetchone()
+    if not row or row[3] != p.get("sv"):
+        raise Err(401, "signed_out", "Your session has ended. Log in again.")
+    return row
+
+
+def keep_license(uid: int, code) -> None:
+    """Remember the better of the account's licence and this one (the later expiry wins)."""
+    new = unsign("FP1", str(code or ""))
+    if not new:
+        return
+    with DB_LOCK:
+        cur = db().execute("SELECT license FROM users WHERE id = ?", (uid,)).fetchone()
+        old = unsign("FP1", (cur or [None])[0] or "")
+        if not old or new.get("exp", 0) >= old.get("exp", 0):
+            db().execute("UPDATE users SET license = ? WHERE id = ?", (str(code), uid)); db().commit()
+
+
+def account(u: str, body: dict, ip: str) -> dict:
+    if not SIGNING_OK:
+        raise Err(503, "accounts_off", "Accounts aren't switched on yet.")
+    global DUMMY_HASH
+    if u in ("/api/account/signup", "/api/account/login"):
+        if not rate_ok("auth:" + ip, AUTH_RATE_PER_MIN):
+            raise Err(429, "rate_limited", "Too many tries. Wait a minute and try again.")
+        email = clean_email(body.get("email"))
+        if not rate_ok("authmail:" + email, AUTH_RATE_PER_MIN):
+            raise Err(429, "rate_limited", "Too many tries for this email. Wait a minute and try again.")
+    if u == "/api/account/signup":
+        pw = clean_pw(body.get("password"))
+        name = re.sub(r"\s+", " ", str(body.get("name") or "")).strip()[:60]
+        if bump("signup:" + ip) > 30:
+            raise Err(429, "rate_limited", "Too many new accounts from this network today.")
+        h = pw_hash(pw)
+        with DB_LOCK:
+            try:
+                c = db().execute("INSERT INTO users (email, name, pw, created, last_login) VALUES (?, ?, ?, ?, ?)", (email, name, h, int(time.time()), int(time.time())))
+                db().commit()
+            except sqlite3.IntegrityError:
+                raise Err(409, "email_taken", "There's already an account with this email. Log in instead.")
+            row = db().execute("SELECT id, email, name, sv, license FROM users WHERE id = ?", (c.lastrowid,)).fetchone()
+        keep_license(row[0], body.get("license"))
+        log("account created", row[0])
+        return session(db().execute("SELECT id, email, name, sv, license FROM users WHERE id = ?", (row[0],)).fetchone())
+    if u == "/api/account/login":
+        pw = str(body.get("password") or "")[:200]
+        with DB_LOCK:
+            row = db().execute("SELECT id, email, name, sv, license, pw FROM users WHERE email = ?", (email,)).fetchone()
+        if DUMMY_HASH is None:
+            DUMMY_HASH = pw_hash(secrets.token_hex(8))
+        good = pw_ok(pw, row[5] if row else DUMMY_HASH)   # same work whether or not the email exists
+        if not row or not good:
+            raise Err(401, "bad_login", "That email or password isn't right.")
+        with DB_LOCK:
+            db().execute("UPDATE users SET last_login = ? WHERE id = ?", (int(time.time()), row[0])); db().commit()
+        keep_license(row[0], body.get("license"))
+        with DB_LOCK:
+            row = db().execute("SELECT id, email, name, sv, license FROM users WHERE id = ?", (row[0],)).fetchone()
+        return session(row)
+    if u == "/api/account/me":
+        row = who(body.get("token"))
+        if body.get("license"):
+            keep_license(row[0], body.get("license"))
+            row = who(body.get("token"))
+        return {"account": {"email": row[1], "name": row[2]}, "license": lic_out(row[4])}
+    if u == "/api/account/logout_all":
+        row = who(body.get("token"))
+        with DB_LOCK:
+            db().execute("UPDATE users SET sv = sv + 1 WHERE id = ?", (row[0],)); db().commit()
+        return {"ok": True}
+    raise Err(404, "not_found", "Unknown request.")
 
 
 # ---------------------------------------------------------------- outbound HTTP
@@ -812,6 +960,8 @@ class H(BaseHTTPRequestHandler):
             return self.ai(body, h, ip)
         if u == "/api/translate":
             return translate(body, ip)
+        if u.startswith("/api/account/"):
+            return account(u, body, ip)
         raise Err(404, "not_found", "Unknown request.")
 
     def ai(self, body: dict, h: dict, ip: str):

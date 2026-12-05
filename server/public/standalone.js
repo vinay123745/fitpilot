@@ -26,7 +26,9 @@
     cfgP.catch(function () { cfgP = null; });
     return cfgP;
   }
-  function keep(l) { if (l && l.license) { lic = l; LS.set("fp:lic", l); } return lic; }
+  function keep(l) { if (l && l.license) { var fresh = !lic || lic.license !== l.license; lic = l; LS.set("fp:lic", l);
+    var a = LS.get("fp:acct"); if (fresh && a && a.token) call("/api/account/me", { token: a.token, license: l.license }).catch(function () {}); }   // a new purchase is saved to the account too
+    return lic; }
 
   // ---------------- Razorpay: UPI (Google Pay, PhonePe, Amazon Pay, any UPI app) and cards
   var rzpP = null;
@@ -126,7 +128,21 @@
     applyInvite: function () { return Promise.reject({ code: "unavailable", message: "Invites aren't available yet." }); },
     gift: function () { return null; },
     redeemGift: function () { return Promise.reject({ code: "bad_gift", message: "That gift link isn't valid." }); },
+    // email accounts: the server keeps the email, a password hash and the Pro licence, so Pro follows the person to a new phone
+    account: {
+      current: function () { var a = LS.get("fp:acct"); return a && a.token ? a.account : null; },
+      signup: function (d) { return call("/api/account/signup", { email: d.email, password: d.password, name: d.name || "", license: lic && lic.license }).then(signedIn); },
+      login: function (d) { return call("/api/account/login", { email: d.email, password: d.password, license: lic && lic.license }).then(signedIn); },
+      sync: function () {
+        var a = LS.get("fp:acct"); if (!a || !a.token) return Promise.resolve(null);
+        return call("/api/account/me", { token: a.token, license: lic && lic.license }).then(function (j) { LS.set("fp:acct", { token: a.token, account: j.account }); takeLicence(j.license); return { account: j.account, license: lic }; },
+          function (e) { if (e && e.code === "signed_out") LS.set("fp:acct", null); return null; });
+      },
+      logout: function () { LS.set("fp:acct", null); },
+    },
   };
+  function takeLicence(l) { if (l && l.license && l.active && (!lic || (l.exp || 0) > (lic.exp || 0))) keep(l); }
+  function signedIn(j) { LS.set("fp:acct", { token: j.token, account: j.account }); takeLicence(j.license); return { account: j.account, license: lic }; }
 
   // ---------------- ads: Google AdSense when your AdSense ids are set on the server, otherwise FitPilot's own Pro offer
   var adsOn = false, paused = false, pending = null, shown = 0, adsenseLoaded = false;

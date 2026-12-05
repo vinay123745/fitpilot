@@ -1,0 +1,25 @@
+import json, os, subprocess, sys, tempfile, time, urllib.request
+TMP = tempfile.mkdtemp()
+os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+env = dict(os.environ, PORT="8765", LICENSE_SECRET="x"*40, ACCOUNTS_DB=TMP+"/a.db", WEB_DIR=TMP)
+p = subprocess.Popen([sys.executable, "main.py"], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT); time.sleep(1.2)
+def post(path, body):
+    r = urllib.request.Request("http://127.0.0.1:8765" + path, data=json.dumps(body).encode(), headers={"content-type": "application/json"})
+    try: return 200, json.loads(urllib.request.urlopen(r).read())
+    except urllib.error.HTTPError as e: return e.code, json.loads(e.read())
+try:
+    print(post("/api/account/signup", {"email": "bad", "password": "12345678"}))
+    print(post("/api/account/signup", {"email": "A@x.com", "password": "short"}))
+    c, s = post("/api/account/signup", {"email": "A@x.com", "password": "goodpass1", "name": "Aarav"}); print(c, s["account"], bool(s["token"]))
+    print(post("/api/account/signup", {"email": "a@x.com", "password": "goodpass1"}))
+    print(post("/api/account/login", {"email": "a@x.com", "password": "wrongpass"}))
+    print(post("/api/account/login", {"email": "nobody@x.com", "password": "wrongpass"}))
+    c, l = post("/api/account/login", {"email": "a@x.com", "password": "goodpass1"}); print(c, l["account"])
+    print(post("/api/account/me", {"token": l["token"]}))
+    print(post("/api/account/me", {"token": l["token"][:-3] + "abc"}))
+    print(post("/api/account/logout_all", {"token": l["token"]}))
+    print(post("/api/account/me", {"token": l["token"]}))
+    for i in range(10): c, _ = post("/api/account/login", {"email": "a@x.com", "password": "nope"+str(i)})
+    print("after many tries:", c)
+finally:
+    p.terminate()

@@ -463,6 +463,28 @@ def fp_run(kind, data, messages, lang):
       LS.set("fp:review:lic", lic); return lic;
     },
     async cancel() { if (!lic) throw { code: "none", message: "No subscription on this device." }; lic = Object.assign({}, lic, { cancelled: true }); LS.set("fp:review:lic", lic); return { ok: true }; },
+    // email accounts, the way the server answers; in this review copy they're kept on this device only
+    account: (() => {
+      const hash = async (pw, salt) => { const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(salt + ":" + pw)); return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, "0")).join(""); };
+      const all = () => LS.get("fp:review:accts") || {}, save = (x) => LS.set("fp:review:accts", x);
+      const check = (email, pw) => { const e = String(email || "").trim().toLowerCase();
+        if (e.length > 254 || !/^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/.test(e)) throw { code: "bad_email", message: "Enter a valid email address." }; return e; };
+      const out = (e, a) => { if (a.lic && (!lic || (a.lic.exp || 0) > (lic.exp || 0))) { lic = a.lic; LS.set("fp:review:lic", lic); }
+        if (lic) { a.lic = lic; const x = all(); x[e] = a; save(x); }
+        const me = { email: e, name: a.name || "" }; LS.set("fp:review:acct", me); return { account: me, license: lic }; };
+      return {
+        current: () => LS.get("fp:review:acct"),
+        async signup({ email, password, name }) { await wait(500); const e = check(email);
+          if (String(password || "").length < 8) throw { code: "weak_password", message: "Use at least 8 characters for your password." };
+          const x = all(); if (x[e]) throw { code: "email_taken", message: "There's already an account with this email. Log in instead." };
+          const salt = Math.random().toString(36).slice(2); x[e] = { name: String(name || "").trim().slice(0, 60), salt, h: await hash(password, salt), created: now() }; save(x); return out(e, x[e]); },
+        async login({ email, password }) { await wait(500); const e = check(email), a = all()[e];
+          if (!a || a.h !== await hash(String(password || ""), a.salt)) throw { code: "bad_login", message: "That email or password isn't right." }; return out(e, a); },
+        async sync() { const me = LS.get("fp:review:acct"); if (!me) return null; const a = all()[me.email]; if (!a) { LS.set("fp:review:acct", null); return null; } return out(me.email, a); },
+        logout() { LS.set("fp:review:acct", null); },
+        preview: true,
+      };
+    })(),
   };
   if (APP) document.documentElement.classList.add("store-app");
   // The real app asks once about personalised ads (and explains the free version) before the first ad; the preview skips both.
@@ -2714,6 +2736,30 @@ a.sh-t { color: inherit; text-decoration: none; }
 .gh { margin: 6px 0 0; font-family: Georgia, "Times New Roman", serif; font-size: 21px; font-weight: 700; letter-spacing: -.01em; padding-bottom: 6px; border-bottom: 1px solid var(--line, #d9e1dc); }
 .gh3 { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 15px; }
 .gh3 .icon { width: 17px; height: 17px; color: var(--brand, #0E7A55); }
+/* sign up / log in: the home page's sky colour and nothing else (no snow, leaves, lights or grid) */
+.authscreen { position: fixed; inset: 0; z-index: 70; overflow-y: auto; background: var(--sky-grad, linear-gradient(180deg, #DDF3EA, #FFFFFF 85%)); color: var(--m1, #0C1418); }
+html.pf .authscreen { left: var(--pfx); right: var(--pfx); }
+.authwrap { position: relative; max-width: 420px; margin: 0 auto; min-height: 100%; padding: calc(env(safe-area-inset-top, 0px) + 56px) 22px calc(env(safe-area-inset-bottom, 0px) + 28px); display: flex; flex-direction: column; gap: 14px; }
+.authx { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 10px); right: 12px; }
+.authbrand { display: flex; align-items: center; gap: 10px; }
+.authbrand .mark { width: 40px; height: 40px; }
+.authh { font-family: var(--serif); font-size: 30px; line-height: 1.15; font-weight: 650; margin: 10px 0 0; letter-spacing: -.01em; }
+.authsub { margin: -6px 0 4px; font-size: 15px; line-height: 1.45; color: rgba(12,20,24,.68); }
+.authtabs { display: grid; grid-template-columns: 1fr 1fr; padding: 4px; border-radius: 14px; background: rgba(255,255,255,.5); border: 1px solid rgba(255,255,255,.7); }
+.authtab { border: 0; background: none; padding: 10px; border-radius: 10px; font: inherit; font-weight: 650; color: rgba(12,20,24,.62); }
+.authtab[aria-selected="true"] { background: #fff; color: var(--m1, #0C1418); box-shadow: 0 2px 8px rgba(12,20,24,.08); }
+.authform { display: flex; flex-direction: column; gap: 12px; }
+.authfield { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 650; color: rgba(12,20,24,.75); }
+.authfield input { font: inherit; font-size: 16px; font-weight: 500; color: var(--m1, #0C1418); padding: 13px 14px; border-radius: 12px; border: 1px solid rgba(12,20,24,.14); background: rgba(255,255,255,.88); width: 100%; box-sizing: border-box; }
+.authfield input:focus { outline: none; border-color: var(--brand, #0E7A55); box-shadow: 0 0 0 3px rgba(15,185,138,.18); }
+.authpw { position: relative; display: block; }
+.authpw input { padding-right: 70px; }
+.authshow { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); border: 0; background: none; font: inherit; font-size: 13px; font-weight: 650; color: var(--brand, #0E7A55); padding: 8px 10px; }
+.autherr { min-height: 18px; margin: 0; font-size: 13px; color: #B3261E; }
+.autherr:empty { min-height: 0; }
+.authgo { margin-top: 2px; }
+.authnote { margin: 0; font-size: 12.5px; line-height: 1.5; color: rgba(12,20,24,.6); text-align: center; }
+.authnote a { color: inherit; }
 .zoomv { position: fixed; inset: 0; z-index: 2147483000; background: #0c0e0d; display: grid; grid-template-rows: 1fr auto; touch-action: none; }
 .zoomstage { overflow: hidden; display: grid; place-items: center; touch-action: none; }
 .zoomstage img { max-width: 100%; max-height: 100%; object-fit: contain; transform-origin: center; user-select: none; -webkit-user-drag: none; transition: transform .05s linear; }
@@ -4444,7 +4490,7 @@ function menuHtml(attr, cur) {
       ${NAV_GROUPS.flatMap(([gid, , , , items]) => items.map(([id, icon, label]) => `<button class="navitem" data-g="${gid}" ${attr}="${id}" ${(cur === "coach" ? "plan" : cur) === id ? 'aria-current="page"' : ""}><span class="navic">${ic(icon)}</span><span class="grow">${esc(label)}</span>${lockTag(id)}</button>`)).join("")}
     </div>
     <div class="grow" style="min-height:18px"></div>
-    <div class="menufoot"><button class="navitem" data-g="settings" ${attr}="settings" ${cur === "settings" ? 'aria-current="page"' : ""}><span class="navic">${ic("gear")}</span><span class="grow">Settings</span></button>
+    <div class="menufoot">${acctApi() && !acctNow() ? `<button class="navitem" data-g="settings" id="menu-login"><span class="navic">${ic("user")}</span><span class="grow">Log in or sign up</span></button>` : ""}<button class="navitem" data-g="settings" ${attr}="settings" ${cur === "settings" ? 'aria-current="page"' : ""}><span class="navic">${ic("gear")}</span><span class="grow">Settings</span></button>
     <p class="tiny" style="padding:6px 12px 0">General fitness guidance, not medical advice.</p></div>`;
 }
 function renderExplore() {
@@ -4597,6 +4643,7 @@ function renderLayer() {
   if (ui.drawer) {
     L.innerHTML = `<div class="scrim" id="scrim"></div><nav class="drawer" aria-label="Menu">${menuHtml("data-nav", screen || "journal")}</nav>`;
     $("#scrim").onclick = () => { ui.drawer = false; renderLayer(); };
+    { const ml = $("#menu-login"); if (ml) ml.onclick = (e) => { e.stopPropagation(); openAuth("login"); }; }
     $$("[data-nav]").forEach(b => b.onclick = () => { ui.drawer = false; renderLayer(); const n = b.dataset.nav; if (n === "journal") { navParent = null; screen = null; window.scrollTo(0, 0); render(); } else go(n); });
     const first = $(".navitem"); if (first) first.focus();
     return;
@@ -4685,6 +4732,7 @@ function renderLayer() {
     $("#ac-no").focus();
     return;
   }
+  if (ui.sheet === "auth") return renderAuth(L);
   if (ui.sheet === "share") return renderShareSheet(L);
   if (ui.sheet && typeof ui.sheet === "object") return renderEditSheet(L);
   L.innerHTML = "";
@@ -5185,6 +5233,7 @@ function installCardHtml() {
 function renderSettings() {
   return `${hdr("Settings")}<div class="pad screen">
     ${previewToolsHtml()}
+    ${accountCardHtml()}
     ${subscriptionHtml()}
     ${remindersHtml("card apsec")}
     <section class="card" style="gap:10px">${langPickerHtml("Language")}<p class="caption">Changes every screen, and the AI answers in this language too.${US() ? " Weights in lb, heights in feet and inches." : ""}</p></section>
@@ -5230,6 +5279,7 @@ async function exportMyData(btn) {
   finally { if (btn) btn.disabled = false; }
 }
 function bindSettings() {
+  bindAccountCard();
   if ($("#reminders")) bindReminders(() => render());
   bindSubscription();
   $$("[data-rv-plan]").forEach(b => b.onclick = () => window.__REVIEW_TOOLS.set({ plan: b.dataset.rvPlan }));
@@ -12187,6 +12237,69 @@ const PRO_HIGHLIGHTS = ["Workout plans with 3D and picture guides", "AI Coach fo
 function proPitchHtml(title) {
   return `<div class="propitch"><span class="strong">${title}</span><ul class="prolock-list">${PRO_HIGHLIGHTS.map(t => `<li>${ic("check")}${t}</li>`).join("")}</ul>
     <button class="btn full" data-wk-pro>${ic("bolt")}Go Pro (Premium)</button></div>`;
+}
+// ================= email accounts: sign up and log in (optional; FitPilot works without one) =================
+const acctApi = () => window.fpBilling && window.fpBilling.account;
+const acctNow = () => { const a = acctApi(); try { return a ? a.current() : null; } catch { return null; } };
+function openAuth(mode = "login") { ui.drawer = false; ui.auth = { mode, busy: false, err: "", email: (ui.auth && ui.auth.email) || "" }; ui.sheet = "auth"; renderLayer(); }
+function renderAuth(L) {
+  const A = ui.auth || (ui.auth = { mode: "login" }), up = A.mode === "signup", api = acctApi();
+  L.innerHTML = `<div class="authscreen" role="dialog" aria-modal="true" aria-labelledby="au-h">
+    <div class="authwrap">
+      <button class="iconbtn authx" id="au-x" aria-label="Close">${ic("close")}</button>
+      <div class="authbrand"><span class="mark logo">${logo()}</span>${WORDMARK_SVG}</div>
+      <h1 class="authh" id="au-h">${up ? "Create your account" : "Welcome back"}</h1>
+      <p class="authsub">${up ? "Keep your Pro plan with you on every phone." : "Log in to get your Pro plan on this phone."}</p>
+      <div class="authtabs" role="tablist" aria-label="Log in or sign up">
+        <button role="tab" class="authtab" id="au-tl" aria-selected="${!up}">Log in</button><button role="tab" class="authtab" id="au-ts" aria-selected="${up}">Sign up</button></div>
+      <form class="authform" id="au-f" novalidate>
+        ${up ? `<label class="authfield"><span>Name</span><input id="au-n" type="text" autocomplete="name" maxlength="60" placeholder="Your name" value="${esc(A.name || (P.profile && P.profile.name) || "")}"></label>` : ""}
+        <label class="authfield"><span>Email</span><input id="au-e" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" maxlength="254" placeholder="you@example.com" value="${esc(A.email || "")}" required></label>
+        <label class="authfield"><span>Password</span><span class="authpw"><input id="au-p" type="password" autocomplete="${up ? "new-password" : "current-password"}" minlength="${up ? 8 : 1}" maxlength="200" placeholder="${up ? "At least 8 characters" : "Your password"}" required><button type="button" class="authshow" id="au-show" aria-pressed="false">Show</button></span></label>
+        <p class="autherr" id="au-err" role="alert">${esc(A.err || "")}</p>
+        <button class="btn full authgo" id="au-go" type="submit" ${A.busy || !api ? "disabled" : ""}>${A.busy ? (up ? "Creating your account…" : "Logging in…") : up ? "Create account" : "Log in"}</button>
+      </form>
+      ${!api ? `<p class="authnote">Accounts work on the FitPilot website and app.</p>` : api.preview ? `<p class="authnote">Preview: accounts are saved on this device only.</p>` : ""}
+      <p class="authnote">${up ? `By signing up you agree to the <a href="/terms" target="_blank" rel="noopener">Terms</a> and <a href="/privacy" target="_blank" rel="noopener">Privacy policy</a>.` : "Forgot your password? Write to us from the Contact page and we'll help."}</p>
+    </div></div>`;
+  const close = () => { ui.sheet = null; ui.auth = null; renderLayer(); };
+  $("#au-x").onclick = close;
+  L.querySelector(".authscreen").addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
+  const keepVals = () => { A.email = $("#au-e").value; if ($("#au-n")) A.name = $("#au-n").value; };
+  $("#au-tl").onclick = () => { keepVals(); A.mode = "login"; A.err = ""; renderLayer(); };
+  $("#au-ts").onclick = () => { keepVals(); A.mode = "signup"; A.err = ""; renderLayer(); };
+  $("#au-show").onclick = () => { const i = $("#au-p"), on = i.type === "password"; i.type = on ? "text" : "password"; $("#au-show").textContent = on ? "Hide" : "Show"; $("#au-show").setAttribute("aria-pressed", String(on)); };
+  $("#au-f").onsubmit = async (e) => {
+    e.preventDefault(); if (A.busy || !api) return; keepVals();
+    const email = A.email.trim(), password = $("#au-p").value, err = (m) => { A.err = m; A.busy = false; renderLayer(); setTimeout(() => { const f = $("#au-p"); if (f) f.focus(); }, 0); };
+    if (!/^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/.test(email)) return err("Enter a valid email address.");
+    if (up && password.length < 8) return err("Use at least 8 characters for your password.");
+    if (!password) return err("Enter your password.");
+    A.busy = true; A.err = ""; renderLayer();
+    try {
+      const r = await (up ? api.signup({ email, password, name: (A.name || "").trim() }) : api.login({ email, password }));
+      ui.sheet = null; ui.auth = null; renderLayer(); render();
+      toast(up ? `Account created. You're logged in as ${r.account.email}.` : `Logged in as ${r.account.email}.${r.license && r.license.active ? " Your Pro plan is on." : ""}`);
+    } catch (x) { err((x && x.message) || "Something went wrong. Try again."); }
+  };
+  setTimeout(() => { const f = up && !$("#au-n").value ? $("#au-n") : !$("#au-e").value ? $("#au-e") : $("#au-p"); if (f) f.focus(); }, 30);
+}
+function accountCardHtml() {
+  const me = acctNow();
+  if (me) return `<section class="card" style="gap:10px"><span class="label">Account</span>
+    <div class="row" style="gap:12px"><span class="avatar" aria-hidden="true">${esc(((me.name || me.email)[0] || "F").toUpperCase())}</span>
+      <span class="grow" style="min-width:0"><span class="strong clamp">${esc(me.name || "Your account")}</span><span class="caption clamp">${esc(me.email)}</span></span></div>
+    <p class="caption">Your Pro plan is saved to this account, so it comes with you when you log in on another phone.</p>
+    <button class="btn ghost sm" id="acct-out" style="align-self:flex-start">Log out</button></section>`;
+  return `<section class="card" style="gap:10px"><span class="label">Account</span>
+    <p class="caption">Optional. Sign up with your email to keep your Pro plan on every phone.</p>
+    <div class="row wrap" style="gap:8px"><button class="btn sm" id="acct-up">Sign up with email</button><button class="btn ghost sm" id="acct-in">Log in</button></div></section>`;
+}
+function bindAccountCard() {
+  const up = $("#acct-up"), inn = $("#acct-in"), out = $("#acct-out");
+  if (up) up.onclick = () => openAuth("signup");
+  if (inn) inn.onclick = () => openAuth("login");
+  if (out) out.onclick = () => { const a = acctApi(); if (a) a.logout(); render(); toast("Logged out. Your plan and logs stay on this phone."); };
 }
 function subscriptionHtml() {
   const a = access(), l = a.lic;
