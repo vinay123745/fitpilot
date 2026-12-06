@@ -1,0 +1,48 @@
+{
+  "packageId": "com.fitpilotcoach.app",
+  "host": "fitpilotcoach.com",
+  "name": "FitPilot",
+  "launcherName": "FitPilot",
+  "display": "standalone",
+  "themeColor": "#0F3B2C",
+  "themeColorDark": "#0F3B2C",
+  "navigationColor": "#0F3B2C",
+  "navigationColorDark": "#0F3B2C",
+  "navigationDividerColor": "#0F3B2C",
+  "navigationDividerColorDark": "#0F3B2C",
+  "backgroundColor": "#0F3B2C",
+  "enableNotifications": true,
+  "startUrl": "/?source=play",
+  "iconUrl": "https://fitpilotcoach.com/icons/icon-512.png",
+  "maskableIconUrl": "https://fitpilotcoach.com/icons/maskable-512.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "./upload-key.keystore",
+    "alias": "fitpilot"
+  },
+  "appVersionCode": 1,
+  "shortcuts": [],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://fitpilotcoach.com/manifest.webmanifest",
+  "fallbackType": "customtabs",
+  "features": {
+    "playBilling": {
+      "enabled": true
+    }
+  },
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "fullScopeUrl": "https://fitpilotcoach.com/",
+  "minSdkVersion": 24,
+  "orientation": "portrait",
+  "fingerprints": [],
+  "additionalTrustedOrigins": [],
+  "retainedBundles": [],
+  "displayOverride": [],
+  "appVersionName": "1.0.0",
+  "appVersion": "1.0.0"
+}

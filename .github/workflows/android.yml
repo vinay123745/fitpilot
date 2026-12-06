@@ -1,0 +1,42 @@
+# Builds the Play Store bundle (.aab) and a test APK from android/ in GitHub's cloud, where the Android SDK and Google's
+# Maven are available. The bundle is built unsigned; it is signed with the upload key outside GitHub, so no key or password
+# is ever stored here. The results are kept as a run artifact and on the branch "android-build".
+name: Android build
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["android/**", ".github/workflows/android.yml"]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - name: Accept Android SDK licences and install platform 36
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null
+      - name: Build the bundle and the test APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon bundleRelease assembleRelease
+          mkdir -p ../out
+          cp app/build/outputs/bundle/release/app-release.aab ../out/FitPilot-unsigned.aab
+          cp app/build/outputs/apk/release/*.apk ../out/FitPilot-unsigned.apk
+          ls -la ../out
+      - uses: actions/upload-artifact@v4
+        with: { name: fitpilot-android, path: out/ }
+      - name: Keep the build on the android-build branch
+        run: |
+          git config user.name "FitPilot build"; git config user.email "build@users.noreply.github.com"
+          git checkout --orphan android-build
+          git rm -rq --cached . ; find . -mindepth 1 -maxdepth 1 ! -name out ! -name .git -exec rm -rf {} +
+          mv out/* . && rmdir out
+          echo "Built from ${GITHUB_SHA} on $(date -u)" > BUILD.txt
+          git add -A && git commit -qm "Android build ${GITHUB_SHA::7}" && git push -f origin android-build
