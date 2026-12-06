@@ -61,6 +61,9 @@ ADMIN_KEY = env("ADMIN_KEY")
 ACCOUNTS_DB = env("ACCOUNTS_DB") or os.path.join(HERE, "data", "accounts.db")   # on Render: a persistent disk, e.g. /var/data/accounts.db
 SESSION_DAYS = env_int("SESSION_DAYS", 90)
 AUTH_RATE_PER_MIN = env_int("AUTH_RATE_PER_MIN", 10)
+CATALOG_DB = env("CATALOG_DB") or os.path.join(os.path.dirname(ACCOUNTS_DB) or ".", "catalog.db")   # foods and exercises, rebuilt from the shipped data
+BACKUP_DIR = env("BACKUP_DIR") or os.path.join(os.path.dirname(ACCOUNTS_DB) or ".", "backups")
+LOCKOUT_FAILS = env_int("LOCKOUT_FAILS", 8)          # wrong passwords for one email within 15 minutes before it's paused
 
 with open(os.path.join(HERE, "prices.json"), encoding="utf-8") as f:
     PRICE_TABLE = json.load(f)
@@ -209,6 +212,10 @@ def licence(p: dict) -> dict:
     p = dict(p)
     p["iat"] = int(time.time())
     code = sign("FP1", p)
+    try:
+        db(); store.record_purchase(p, code)
+    except Exception as e:
+        log("purchase record failed", type(e).__name__)
     out = {k: p.get(k) for k in ("plan", "provider", "exp", "renews", "ends", "prepaid", "cancelled", "paid", "state")}
     out.update(license=code, active=p.get("exp", 0) > time.time() and p.get("state") != "refunded")
     return out
@@ -216,24 +223,17 @@ def licence(p: dict) -> dict:
 
 # ---------------------------------------------------------------- email accounts
 EMAIL_RE = re.compile(r"^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$")
-DB_LOCK = threading.Lock()
-_DB: sqlite3.Connection | None = None
+from app import db as store
+DB_LOCK = store.lock
 DUMMY_HASH = None
 
 
 def db() -> sqlite3.Connection:
-    global _DB
-    if _DB is None:
-        os.makedirs(os.path.dirname(ACCOUNTS_DB) or ".", exist_ok=True)
-        _DB = sqlite3.connect(ACCOUNTS_DB, check_same_thread=False)
-        _DB.execute("PRAGMA journal_mode=WAL")
-        _DB.execute("CREATE TABLE IF NOT EXISTS _v (k TEXT)")
-        _DB.execute("""CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, email TEXT UNIQUE NOT NULL, name TEXT NOT NULL DEFAULT '',
-                       pw TEXT NOT NULL, license TEXT, sv INTEGER NOT NULL DEFAULT 1, created INTEGER NOT NULL, last_login INTEGER)""")
-        if "country" not in [r[1] for r in _DB.execute("PRAGMA table_info(users)")]:
-            _DB.execute("ALTER TABLE users ADD COLUMN country TEXT")
-        _DB.commit()
-    return _DB
+    """The private accounts database (app/db.py: migrations, foreign keys, triggers, 0600 file, secure delete)."""
+    from app import db as store
+    if store._cfg["accounts"] is None:
+        store.init(ACCOUNTS_DB, None, LICENSE_SECRET or "", BACKUP_DIR)
+    return store.accounts()
 
 
 def clean_country(v) -> str | None:
@@ -313,6 +313,7 @@ def keep_license(uid: int, code) -> None:
         old = unsign("FP1", (cur or [None])[0] or "")
         if not old or new.get("exp", 0) >= old.get("exp", 0):
             db().execute("UPDATE users SET license = ? WHERE id = ?", (str(code), uid)); db().commit()
+    store.link_purchase(uid, str(code))
 
 
 def account(u: str, body: dict, ip: str) -> dict:
@@ -339,17 +340,23 @@ def account(u: str, body: dict, ip: str) -> dict:
                 raise Err(409, "email_taken", "There's already an account with this email. Log in instead.")
             row = db().execute("SELECT id, email, name, sv, license FROM users WHERE id = ?", (c.lastrowid,)).fetchone()
         keep_license(row[0], body.get("license"))
+        store.record_event("signup", True, user_id=row[0], email=email, ip=ip)
         log("account created", row[0])
         return session(db().execute("SELECT id, email, name, sv, license FROM users WHERE id = ?", (row[0],)).fetchone())
     if u == "/api/account/login":
         pw = str(body.get("password") or "")[:200]
+        if store.failed_logins(email) >= LOCKOUT_FAILS:
+            store.record_event("locked", False, email=email, ip=ip)
+            raise Err(429, "locked", "Too many wrong passwords for this email. Wait 15 minutes and try again.")
         with DB_LOCK:
             row = db().execute("SELECT id, email, name, sv, license, pw FROM users WHERE email = ?", (email,)).fetchone()
         if DUMMY_HASH is None:
             DUMMY_HASH = pw_hash(secrets.token_hex(8))
         good = pw_ok(pw, row[5] if row else DUMMY_HASH)   # same work whether or not the email exists
         if not row or not good:
+            store.record_event("login", False, user_id=row[0] if row else None, email=email, ip=ip)
             raise Err(401, "bad_login", "That email or password isn't right.")
+        store.record_event("login", True, user_id=row[0], email=email, ip=ip)
         with DB_LOCK:
             db().execute("UPDATE users SET last_login = ? WHERE id = ?", (int(time.time()), row[0])); db().commit()
         keep_license(row[0], body.get("license"))
@@ -369,7 +376,11 @@ def account(u: str, body: dict, ip: str) -> dict:
         row = who(body.get("token"))
         with DB_LOCK:
             db().execute("UPDATE users SET sv = sv + 1 WHERE id = ?", (row[0],)); db().commit()
+        store.record_event("logout_all", True, user_id=row[0], ip=ip)
         return {"ok": True}
+    if u == "/api/account/purchases":
+        row = who(body.get("token"))
+        return {"purchases": store.purchases_of(row[0])}
     raise Err(404, "not_found", "Unknown request.")
 
 
@@ -922,9 +933,30 @@ class H(BaseHTTPRequestHandler):
         if u.path == "/api/config":
             return self.send(200, config(), extra={"Cache-Control": "no-store"})
         if u.path == "/api/foods":
-            q = urllib.parse.parse_qs(u.query).get("q", [""])[0][:80]
-            from app import foodlite
-            return self.send(200, {"results": foodlite.search(q, 25) if q.strip() else [], "credit": None})
+            qs = urllib.parse.parse_qs(u.query)
+            g = lambda k, n=60: (qs.get(k, [""])[0] or "").strip()[:n] or None
+            num = lambda k: (lambda v: float(v) if v and re.fullmatch(r"\d{1,4}(\.\d{1,2})?", v) else None)(g(k, 8))
+            q = g("q", 80) or ""
+            res = store.food_search(q, 25, group=g("group"), diet=g("diet", 12), source=g("source", 12), min_protein=num("min_protein"), max_kcal=num("max_kcal")) if q else []
+            if res is None:                                   # no catalog yet: the in-memory search
+                from app import foodlite
+                res = foodlite.search(q, 25)
+            return self.send(200, {"results": res, "credit": None})
+        if u.path == "/api/foods/groups":
+            return self.send(200, {"groups": store.food_groups()}, extra={"Cache-Control": "public, max-age=3600"})
+        if u.path == "/api/exercises":
+            qs = urllib.parse.parse_qs(u.query)
+            g = lambda k: (qs.get(k, [""])[0] or "").strip()[:60] or None
+            return self.send(200, {"results": store.exercise_search(g("q") or "", muscle=g("muscle"), equipment=g("equipment"), level=g("level"),
+                                                                    role=g("role") or "main", limit=int(g("limit") or 30) if (g("limit") or "30").isdigit() else 30)})
+        if u.path.startswith("/api/exercises/"):
+            x = store.exercise(urllib.parse.unquote(u.path.rsplit("/", 1)[1])[:80])
+            return self.send(200, x) if x else self.send(404, {"code": "not_found", "message": "No such exercise."})
+        if u.path == "/api/admin/report":
+            given = self.headers.get("X-Admin-Key", "")
+            if not ADMIN_KEY or len(ADMIN_KEY) < 16 or not hmac.compare_digest(given, ADMIN_KEY):
+                return self.send(404, b"Not found", "text/plain; charset=utf-8")
+            return self.send(200, store.admin_report(), extra={"Cache-Control": "no-store"})
         if u.path == "/health":
             ch = ai_chain()
             return self.send(200, {"ok": True, "payments": providers(), "signing": SIGNING_OK, "free_ai": [c["name"] for c in ch if not c["paid"]],
@@ -1063,6 +1095,21 @@ def main():
     if not SIGNING_OK:
         log("LICENSE_SECRET is missing or shorter than 24 characters: payments stay OFF (FitPilot is free for everyone).")
     log(f"FitPilot on :{port} · payments: {providers() or 'off'} · AI providers: {[c['name'] for c in ai_chain()] or 'none (FitPilot engine only)'}")
+    try:
+        store.init(ACCOUNTS_DB, CATALOG_DB, LICENSE_SECRET or "", BACKUP_DIR)
+        log("databases ready", store.catalog_stats())
+    except Exception as e:
+        log("database setup problem", type(e).__name__, str(e)[:120])
+
+    def db_loop():      # old sign-in events out, integrity check, one dated backup a day
+        while True:
+            try:
+                store.housekeeping()
+            except Exception as e:
+                log("database housekeeping problem", type(e).__name__, str(e)[:120])
+            time.sleep(24 * 3600)
+    threading.Thread(target=db_loop, daemon=True).start()
+
     def rates_loop():   # today's exchange rates now, then every 12 hours
         while True:
             refresh_rates()
