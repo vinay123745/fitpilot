@@ -19,6 +19,11 @@ try:
     print(post("/api/account/me", {"token": l["token"][:-3] + "abc"}))
     print(post("/api/account/logout_all", {"token": l["token"]}))
     print(post("/api/account/me", {"token": l["token"]}))
+    c, d = post("/api/account/signup", {"email": "del@x.com", "password": "goodpass1"})
+    print("delete, wrong password:", post("/api/account/delete", {"token": d["token"], "password": "nope"})[0])
+    print("delete:", post("/api/account/delete", {"token": d["token"], "password": "goodpass1"}))
+    print("deleted session is gone:", post("/api/account/me", {"token": d["token"]})[0], "login after delete:", post("/api/account/login", {"email": "del@x.com", "password": "goodpass1"})[0])
+    r = urllib.request.urlopen("http://127.0.0.1:8765/.well-known/assetlinks.json"); print("assetlinks:", r.status, r.read()[:60])
     for i in range(10): c, _ = post("/api/account/login", {"email": "a@x.com", "password": "nope"+str(i)})
     print("after many tries:", c)
 finally:

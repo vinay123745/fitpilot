@@ -1,0 +1,26 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Delete your account · FitPilot</title>
+<link rel="icon" href="/icons/icon.svg" type="image/svg+xml"><style>body{margin:0;background:#F3F7F4;color:#14231C;font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}main{max-width:680px;margin:0 auto;padding:32px 20px 64px}
+h1{font-size:30px;line-height:1.2;margin:8px 0 18px}h2{font-size:19px;margin:28px 0 6px}a{color:#0E7A55}nav{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin-bottom:20px}.muted{color:#56636B;font-size:14px}
+table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #d9e3dd;padding:8px 6px;text-align:left}</style></head><body><main><nav><a href="/">FitPilot</a><a href="/pricing.html">Pricing</a><a href="/about.html">About</a><a href="/contact.html">Contact</a><a href="/terms.html">Terms</a><a href="/privacy.html">Privacy</a><a href="/refunds.html">Refunds</a></nav>
+<h1>Delete your FitPilot account</h1>
+<p>You can delete your account from inside the app: <b>Settings → Account → Delete account</b>, then enter your password. Or do it here.</p>
+<h2>What gets deleted</h2><p>Your email, name, password and the Pro licence linked to the account are deleted from our server straight away, together with your sign-in history. Your food logs, workouts and notes live on your phone, not on our server; clear them in the app under <b>Settings → Download or delete my data</b>, or by uninstalling the app.</p>
+<h2>What we keep</h2><p>Records of payments (amount, date and the payment service's reference) are kept for up to 8 years because tax law requires it. They are no longer linked to your email or account.</p>
+<h2>Delete it now</h2>
+<form id="f" style="display:grid;gap:10px;max-width:380px">
+<label>Email<br><input id="e" type="email" autocomplete="email" required style="width:100%;padding:10px;font:inherit;border:1px solid #c9d6ce;border-radius:10px"></label>
+<label>Password<br><input id="p" type="password" autocomplete="current-password" required style="width:100%;padding:10px;font:inherit;border:1px solid #c9d6ce;border-radius:10px"></label>
+<label style="font-size:14px"><input id="c" type="checkbox" required> I understand this can't be undone.</label>
+<button style="padding:12px;font:inherit;font-weight:700;color:#fff;background:#B3261E;border:0;border-radius:12px;cursor:pointer">Delete my account for good</button>
+<p id="m" role="status" aria-live="polite"></p></form>
+<p class="muted">Forgot your password, or can't sign in? Email <a href="mailto:{{BUSINESS_EMAIL}}">{{BUSINESS_EMAIL}}</a> from the address on the account and we'll delete it within 7 days.</p>
+<p class="muted">{{BUSINESS_NAME}}</p>
+<script>
+document.getElementById("f").onsubmit = async function (ev) { ev.preventDefault(); var m = document.getElementById("m"), b = this.querySelector("button");
+  var post = function (u, body) { return fetch(u, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw j; return j; }); }); };
+  b.disabled = true; m.textContent = "Deleting…";
+  try { var pw = document.getElementById("p").value, s = await post("/api/account/login", { email: document.getElementById("e").value, password: pw });
+    await post("/api/account/delete", { token: s.token, password: pw }); m.textContent = "Your account is deleted."; this.reset(); }
+  catch (e) { m.textContent = (e && e.message) || "That didn't work. Try again."; }
+  b.disabled = false; };
+</script></main></body></html>

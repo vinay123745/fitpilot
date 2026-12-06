@@ -21,8 +21,16 @@
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw { code: j.code || "failed", message: j.message || "Something went wrong. Try again.", status: r.status }; return j; }); },
         function () { throw { code: "offline", message: "You're offline. Check your connection and try again." }; });
   }
+  // The Google Play app (a Trusted Web Activity) opens /?source=play. Google Play doesn't allow selling Pro through another
+  // payment service inside a Play app, so there the app sells nothing and doesn't point anywhere else to buy:
+  // people who already have Pro sign in or restore it. The website keeps selling with Razorpay as before.
+  // (kept for this app session only: the Play app and Chrome share the site's storage, and the website in Chrome still sells)
+  var STORE = (function () { try { var q = new URLSearchParams(location.search).get("source"), r = document.referrer || "";
+    if (q === "play" || r.indexOf("android-app://") === 0) sessionStorage.setItem("fp:store", "play"); return sessionStorage.getItem("fp:store") === "play"; } catch (e) { return false; } })();
+  if (STORE) document.documentElement.classList.add("store-app");
   function config() {
-    if (!cfgP) cfgP = fetch(API + "/api/config", { cache: "no-store" }).then(function (r) { return r.json(); });
+    if (!cfgP) cfgP = fetch(API + "/api/config", { cache: "no-store" }).then(function (r) { return r.json(); })
+      .then(function (c) { if (STORE && c) { c.enabled = false; c.providers = []; c.pay_with = {}; c.passes = {}; c.store = "play"; } return c; });
     cfgP.catch(function () { cfgP = null; });
     return cfgP;
   }
@@ -145,6 +153,8 @@
           function (e) { if (e && e.code === "signed_out") LS.set("fp:acct", null); return null; });
       },
       logout: function () { LS.set("fp:acct", null); },
+      remove: function (password) { var a = LS.get("fp:acct"); if (!a || !a.token) return Promise.reject({ code: "signed_out", message: "Log in first." });
+        return call("/api/account/delete", { token: a.token, password: password }).then(function (j) { LS.set("fp:acct", null); return j; }); },
     },
   };
   function takeLicence(l) { if (l && l.license && l.active && (!lic || (l.exp || 0) > (lic.exp || 0))) keep(l); }

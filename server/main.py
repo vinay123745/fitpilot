@@ -385,6 +385,21 @@ def account(u: str, body: dict, ip: str) -> dict:
     if u == "/api/account/purchases":
         row = who(body.get("token"))
         return {"purchases": store.purchases_of(row[0])}
+    if u == "/api/account/delete":
+        # deletes the account for good (Google Play requires this in the app and on the web). The password is asked again;
+        # sign-in history goes with it; payment records stay for the accounts the law requires, no longer linked to anyone.
+        if not rate_ok("auth:" + ip, AUTH_RATE_PER_MIN):
+            raise Err(429, "rate_limited", "Too many tries. Wait a minute and try again.")
+        row = who(body.get("token"))
+        with DB_LOCK:
+            h = db().execute("SELECT pw FROM users WHERE id = ?", (row[0],)).fetchone()
+        if not h or not pw_ok(str(body.get("password") or "")[:200], h[0]):
+            store.record_event("login", False, user_id=row[0], ip=ip)   # a wrong password, logged like a failed login
+            raise Err(401, "bad_login", "That password isn't right.")
+        with DB_LOCK:
+            db().execute("DELETE FROM users WHERE id = ?", (row[0],)); db().commit()
+        log("account deleted", row[0])
+        return {"ok": True, "deleted": True}
     raise Err(404, "not_found", "Unknown request.")
 
 
@@ -894,6 +909,15 @@ def rate_ok(key: str, per_min: int) -> bool:
         return True
 
 
+def assetlinks() -> list:
+    pkg = env("ANDROID_PACKAGE") or "com.fitpilotcoach.app"
+    prints = [x.strip().upper() for x in (env("ANDROID_SHA256") or "").split(",") if re.fullmatch(r"[0-9A-Fa-f:]{95}", x.strip())]
+    if not prints:
+        return []
+    return [{"relation": ["delegate_permission/common.handle_all_urls"],
+             "target": {"namespace": "android_app", "package_name": pkg, "sha256_cert_fingerprints": prints}}]
+
+
 def config() -> dict:
     ps = providers()
     rz = "razorpay" in ps   # Razorpay first everywhere it can take the currency, then Stripe where it's set up
@@ -953,6 +977,8 @@ class H(BaseHTTPRequestHandler):
             return self.send(429, {"code": "rate_limited", "message": "Too many requests. Try again in a minute."})
         if u.path == "/api/config":
             return self.send(200, config(), extra={"Cache-Control": "no-store"})
+        if u.path == "/.well-known/assetlinks.json":   # lets the Play Store app open the site full screen, with no browser bar
+            return self.send(200, assetlinks(), extra={"Cache-Control": "max-age=3600"})
         if u.path == "/api/foods":
             qs = urllib.parse.parse_qs(u.query)
             g = lambda k, n=60: (qs.get(k, [""])[0] or "").strip()[:n] or None
