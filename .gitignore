@@ -4,3 +4,10 @@ android/app/build/
 android/.gradle/
 *.keystore
 *.jks
+mobile/node_modules/
+mobile/www/
+mobile/android/app/build/
+mobile/android/build/
+mobile/android/.gradle/
+mobile/android/app/src/main/assets/public/
+mobile/android/capacitor-cordova-android-plugins/build/
