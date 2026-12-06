@@ -47,6 +47,10 @@ services:
         value: com.fitpilotcoach.app
       - key: ANDROID_SHA256              # Play Console > Setup > App signing > SHA-256 fingerprint (comma-separate several)
         sync: false
+      - key: PLAY_SERVICE_ACCOUNT_JSON    # Google Play Billing: the service account's whole JSON key (see PLAY-STORE-LAUNCH.md)
+        sync: false
+      - key: PLAY_STORE_URL              # once the app is live: https://play.google.com/store/apps/details?id=com.fitpilotcoach.app
+        sync: false
       - key: STRIPE_SECRET_KEY
         sync: false
       - key: GEMINI_API_KEY

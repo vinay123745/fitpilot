@@ -28,9 +28,59 @@
   var STORE = (function () { try { var q = new URLSearchParams(location.search).get("source"), r = document.referrer || "";
     if (q === "play" || r.indexOf("android-app://") === 0) sessionStorage.setItem("fp:store", "play"); return sessionStorage.getItem("fp:store") === "play"; } catch (e) { return false; } })();
   if (STORE) document.documentElement.classList.add("store-app");
+  // In the Play app, Pro is sold with Google Play Billing (Digital Goods API + Payment Request in the Trusted Web Activity).
+  // Prices come from Google Play in the person's own currency. Without Play billing (an old Play Store, or the server not
+  // set up for it) the Play app sells nothing.
+  var PLAY = "https://play.google.com/billing", dgsP = null;
+  function dgs() {
+    if (!dgsP) dgsP = STORE && "getDigitalGoodsService" in window ? window.getDigitalGoodsService(PLAY).catch(function () { return null; }) : Promise.resolve(null);
+    return dgsP;
+  }
+  function storeConfig(c) {
+    if (!STORE || !c) return c;
+    var off = function () { c.enabled = false; c.providers = []; c.pay_with = {}; c.passes = {}; c.store = "play"; return c; };
+    if (!c.play || (c.providers || []).indexOf("play") < 0) return off();
+    return dgs().then(function (svc) {
+      if (!svc) return off();
+      var ids = [c.play.skus.monthly, c.play.skus.yearly];
+      return svc.getDetails(ids).then(function (items) {
+        var by = {}; (items || []).forEach(function (d) { by[d.itemId] = d; });
+        var m = by[ids[0]], y = by[ids[1]]; if (!m || !y) return off();
+        var cur = m.price.currency;
+        c.prices = {}; c.prices[cur] = { monthly: Number(m.price.value), yearly: Number(y.price.value) };
+        c.countries = [{ code: "PLAY", name: "Google Play", currency: cur }]; c.pay_with = {}; c.pay_with[cur] = ["play"];
+        c.providers = ["play"]; c.passes = {}; c.promos = false; c.enabled = true; c.store = "play";
+        return c;
+      });
+    }).catch(off);
+  }
+  function playCheckout(plan) {
+    return Promise.all([config(), dgs()]).then(function (r) {
+      var c = r[0], svc = r[1];
+      if (!svc || !window.PaymentRequest || !c.play) throw { code: "failed", message: "Google Play billing isn't available on this phone. Update the Play Store app and try again." };
+      var req = new PaymentRequest([{ supportedMethods: PLAY, data: { sku: c.play.skus[plan] } }], { total: { label: "Total", amount: { currency: "USD", value: "0" } } });
+      return req.show().then(function (resp) {
+        var tok = resp.details && resp.details.purchaseToken;
+        return call("/api/pay/play/verify", { token: tok }).then(function (j) { resp.complete("success"); return { license: keep(j.license) }; },
+          function (e) { resp.complete("fail"); throw e; });
+      }, function (e) {
+        var gone = e && e.name === "AbortError";
+        throw { code: gone ? "cancelled" : "failed", message: gone ? "Purchase cancelled. You haven't been charged." : "The purchase didn't go through. You haven't been charged." };
+      });
+    });
+  }
+  // a Pro subscription already bought on this Google account (new phone, reinstall): found and switched on by itself
+  function restoreStore() {
+    return dgs().then(function (svc) {
+      if (!svc) return null;
+      return svc.listPurchases().then(function (ps) {
+        var p = (ps || [])[0]; if (!p || !p.purchaseToken) return null;
+        return call("/api/pay/play/verify", { token: p.purchaseToken }).then(function (j) { return keep(j.license); });
+      });
+    });
+  }
   function config() {
-    if (!cfgP) cfgP = fetch(API + "/api/config", { cache: "no-store" }).then(function (r) { return r.json(); })
-      .then(function (c) { if (STORE && c) { c.enabled = false; c.providers = []; c.pay_with = {}; c.passes = {}; c.store = "play"; } return c; });
+    if (!cfgP) cfgP = fetch(API + "/api/config", { cache: "no-store" }).then(function (r) { return r.json(); }).then(storeConfig);
     cfgP.catch(function () { cfgP = null; });
     return cfgP;
   }
@@ -110,6 +160,7 @@
     checkout: function (provider, plan, method, currency, promo) {
       if (provider === "razorpay") return razorpay(plan, method || "any", promo, currency);
       if (provider === "stripe") return stripeCheckout(plan, currency, promo);
+      if (provider === "play") return playCheckout(plan);
       return Promise.reject({ code: "failed", message: "That way to pay isn't available yet." });
     },
     handleReturn: function () {
@@ -121,7 +172,15 @@
         function (e) { return { error: e }; });
     },
     pending: function () { return !!LS.get("fp:pending"); },
-    restorePending: restorePending,
+    restorePending: function () {
+      return Promise.resolve(restorePending()).then(function (r) {
+        if (r && r.active) return r;
+        if (STORE && !(lic && lic.active && (lic.exp || 0) > now())) return restoreStore().catch(function () { return null; });
+        return r;
+      });
+    },
+    store: function () { return STORE ? "play" : null; },
+    restoreStore: function () { return restoreStore(); },
     refresh: function () {
       if (!lic) return Promise.resolve(null);
       var last = LS.get("fp:licChecked") || 0;

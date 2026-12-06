@@ -178,6 +178,8 @@ def providers() -> list[str]:
         out.append("razorpay")
     if STRIPE_KEY:
         out.append("stripe")
+    if play.ready():
+        out.append("play")      # Google Play Billing: only the Play Store app uses it
     return out
 
 
@@ -228,6 +230,7 @@ def licence(p: dict) -> dict:
 # ---------------------------------------------------------------- email accounts
 EMAIL_RE = re.compile(r"^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$")
 from app import db as store
+from app import play
 DB_LOCK = store.lock
 DUMMY_HASH = None
 
@@ -607,6 +610,28 @@ def stripe_verify(body: dict) -> dict:
     return {"license": stripe_sub_licence(sub, (s.get("metadata") or {}).get("plan"))}
 
 
+# ---------------------------------------------------------------- Google Play Billing (the Play Store app)
+def play_licence(tok: str, info: dict) -> dict:
+    return licence({"plan": info["plan"], "provider": "play", "tok": tok, "renews": info["expiry"],
+                    "exp": info["expiry"] + 3 * 86400 if info["active"] else int(time.time()) - 1,
+                    "cancelled": info["cancelled"], "state": info["state"].replace("SUBSCRIPTION_STATE_", "").lower()})
+
+
+def play_verify(body: dict) -> dict:
+    tok = str(body.get("token") or "")
+    if not re.fullmatch(r"[\w.\-]{20,1000}", tok):
+        raise Err(400, "failed", PAY_FAIL)
+    try:
+        info = play.check(tok)
+    except play.PlayError as e:
+        log("play verify failed", e.status, str(e)[:80])
+        raise Err(402 if e.status < 500 else 502, "failed", "Google Play couldn't confirm that purchase. If you were charged, Google refunds it automatically.")
+    if not info["active"]:
+        raise Err(402, "failed", "That Google Play subscription isn't active.")
+    log("licence issued: play", info["plan"])
+    return {"license": play_licence(tok, info)}
+
+
 # ---------------------------------------------------------------- licence upkeep: refresh, cancel, history
 def refresh(code: str) -> dict:
     p = unsign("FP1", code)
@@ -617,6 +642,13 @@ def refresh(code: str) -> dict:
             return rzp_sub_licence(rzp("GET", f"/subscriptions/{p['sid']}"))
         if p.get("provider") == "stripe" and p.get("sid") and STRIPE_KEY:
             return stripe_sub_licence(stripe("GET", f"/subscriptions/{p['sid']}"), p.get("plan"))
+        if p.get("provider") == "play" and p.get("tok") and play.ready():
+            try:
+                return play_licence(p["tok"], play.check(p["tok"]))
+            except play.PlayError as e:
+                if e.status in (400, 402, 404, 410):
+                    p.update(exp=int(time.time()) - 1)
+                return licence(p)
         if p.get("provider") == "razorpay_pass" and p.get("pid") and RZP_SECRET:
             pay = rzp("GET", f"/payments/{p['pid']}")
             if pay.get("status") == "refunded" or pay.get("amount_refunded"):
@@ -638,6 +670,8 @@ def cancel(code: str) -> dict:
         rzp("POST", f"/subscriptions/{p['sid']}/cancel", {"cancel_at_cycle_end": 1})
     elif p.get("provider") == "stripe" and p.get("sid"):
         stripe("POST", f"/subscriptions/{p['sid']}", {"cancel_at_period_end": "true"})
+    elif p.get("provider") == "play":
+        raise Err(400, "play", "Cancel it in the Google Play Store: Play Store > Profile > Payments & subscriptions > Subscriptions.")
     else:
         raise Err(400, "none", "A pass is paid once, so there's nothing to cancel. It simply ends.")
     p["cancelled"] = True
@@ -670,6 +704,8 @@ def manage(code: str) -> dict:
     p = unsign("FP1", code)
     if not p or p.get("prepaid"):
         raise Err(400, "none", "A pass is paid once, so there's no payment method to change.")
+    if p.get("provider") == "play":
+        return {"url": play.manage_url(play.skus().get(p.get("plan")))}
     if p.get("provider") == "stripe" and p.get("sid"):
         sub = stripe("GET", f"/subscriptions/{p['sid']}")
         s = stripe("POST", "/billing_portal/sessions", {"customer": sub["customer"], "return_url": PUBLIC_URL or "/"})
@@ -930,6 +966,8 @@ def config() -> dict:
         "prices": PRICE_TABLE["prices"], "pay_with": pay_with, "passes": PRICE_TABLE["passes"] if "razorpay" in ps else {},
         "countries": PRICE_TABLE["countries"], "base": "USD", "base_usd": BASE_USD, "rates_source": RATES["source"], "rates_at": RATES["at"], "trial_days": TRIAL_DAYS, "promos": bool(promo_codes()),
         "razorpay_key": RZP_ID if "razorpay" in ps else None,
+        "play": {"skus": play.skus(), "package": play.package()} if "play" in ps else None,
+        "play_url": env("PLAY_STORE_URL") or None,   # set once the app is live on Google Play: the website's Download goes there
         "ads": {"free_tier": FREE_TIER, "free_prompts": FREE_PROMPTS, "pro_prompts": PRO_PROMPTS,
                 "ads": {"enabled": FREE_TIER, "house": not ads_client, "free_every": 1, "trial_every": 1, "banner_seconds": 30,
                         "adsense": {"client": ads_client, "slots": slots} if ads_client else None}},
@@ -1100,6 +1138,8 @@ class H(BaseHTTPRequestHandler):
             need_pay("stripe"); body["_origin"] = h.get("origin", ""); return stripe_start(body)
         if u == "/api/pay/stripe/verify":
             need_pay("stripe"); return stripe_verify(body)
+        if u == "/api/pay/play/verify":
+            need_pay("play"); return play_verify(body)
         if u == "/api/license/refresh":
             return {"license": refresh(str(body.get("license") or ""))}
         if u == "/api/license/cancel":

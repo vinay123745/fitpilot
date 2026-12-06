@@ -20,20 +20,47 @@ Razorpay is the only payment service you need.
 3. In Render, set `RAZORPAY_INTERNATIONAL` to `1`. This is already in `render.yaml`. Set it to `0` to keep Razorpay to India only.
 4. Redeploy. Make one test payment in INR and one in USD with your test keys, then switch to your live keys.
 
-## 2. Google Play: how the Play app handles payments
+## 2. Google Play: Pro is sold with Google Play Billing
 
-Google Play doesn't allow selling a Pro subscription inside a Play app through another payment service, such as Razorpay. Outside a few programmes, the in-app purchase has to go through Google Play Billing. India allows another service alongside Google Play Billing, but not instead of it.
+FitPilot is an Android app, and Google Play requires its own billing for subscriptions sold inside a Play app. So:
 
-So the Play app is built to pass review:
+| Where | How people pay |
+|---|---|
+| **Play Store app** (opens with `?source=play`) | Google Play Billing, in the phone's own currency: cards, UPI, Google Pay, carrier billing and Play balance |
+| **Website** in Chrome | Razorpay, as before |
 
-- **It sells nothing.** It opens the website with `?source=play`, and in that session:
-  - the Go Pro buttons and the payment form are hidden;
-  - paid features show a "part of FitPilot Pro" page;
-  - the app doesn't point to buying anywhere else.
-- **Existing Pro members** can still log in with their email, or restore Pro with their licence code. Google Play allows that.
-- **The website** in Chrome keeps selling with Razorpay as before.
+- **In the Play app:**
+  - The payment form shows Google Play's prices.
+  - Tapping Continue opens Google Play's own payment sheet.
+  - The server confirms every purchase with Google and acknowledges it. Google refunds purchases that aren't acknowledged within 3 days.
+  - Pro then switches on.
+- **On a new phone or after a reinstall,** Pro comes back by itself from the person's Google account. "Restore purchases" does the same.
+- **Cancelling and changing payment method** happen in the Play Store. Settings → Your plan → **Manage in Google Play** opens it.
+- **Fees:** Google keeps 15% of subscription payments (on your first 1 million USD a year).
+- **If Play billing isn't set up yet** (no service account on the server), the Play app sells nothing and shows a "part of FitPilot Pro" page instead. That's also allowed.
 
-**Later (optional):** add Google Play Billing to the Play app. A Trusted Web Activity can use Play Billing through the Digital Goods API, and India also allows Razorpay alongside it with "user choice billing". Google charges a service fee on those sales.
+### Set up Google Play Billing (once)
+
+Do this **after step 6**. Play Console lets you create subscriptions only once the app exists and an `.aab` built with "Google Play billing: On" has been uploaded to a testing track.
+
+1. **Payments profile:** in Play Console, open **Setup → Payments profile** and create one. It needs your bank account and, in India, your PAN/GST details.
+2. **Create the two subscriptions:** open **Monetize with Play → Products → Subscriptions → Create subscription**.
+
+   | Product ID | Name | Base plan | Price |
+   |---|---|---|---|
+   | `pro_monthly` | FitPilot Pro Monthly | Auto-renewing, every 1 month | ₹269 (or US$3), then "Update prices" for all countries |
+   | `pro_yearly` | FitPilot Pro Yearly | Auto-renewing, every 1 year | ₹889 (or US$10), then "Update prices" for all countries |
+
+   Activate both base plans. You can also add a free-trial offer in Play Console.
+3. **Service account** (this is how the server checks purchases):
+   1. In Google Cloud Console, create or choose a project and enable the **Google Play Android Developer API**.
+   2. In **IAM → Service accounts**, create one (for example `fitpilot-billing`). Open **Keys → Add key → JSON**. A file downloads.
+   3. In Play Console, open **Users and permissions → Invite new users** and enter the service account's email. For the FitPilot app, give **View financial data** and **Manage orders and subscriptions**.
+   4. In Render → Environment, add `PLAY_SERVICE_ACCOUNT_JSON` and paste the **whole JSON file** as its value. Only put it in Render, never in the code or in a chat.
+   5. Redeploy. It can take up to 24 hours after the invitation before Google accepts the service account.
+4. **Test it:**
+   1. Play Console → **Setup → License testing**: add your Gmail address (test purchases are free and renew quickly).
+   2. Install the app from your closed-testing link and buy Pro. Pro should switch on, and Settings should say "paid with Google Play".
 
 ## 3. Before you start
 
@@ -59,7 +86,7 @@ So the Play app is built to pass review:
    | Display mode | Standalone |
    | Notification delegation | On |
    | Location delegation | Off |
-   | Google Play billing | Off |
+   | Google Play billing | **On** (this is what lets the app use Google Play's payment sheet) |
    | Signing key | Create new |
 
 3. Download the zip. It contains:
@@ -82,11 +109,14 @@ Without this link, the app shows a browser bar at the top.
 
 ## 6. Play Console: create the app
 
+When the app is live, set `PLAY_STORE_URL` in Render to `https://play.google.com/store/apps/details?id=com.fitpilotcoach.app`. From then on, the website's "Download" button on Android phones opens the Play Store listing.
+
+
 **Create app:**
 - Name: FitPilot
 - Default language: English (United States)
 - App or game: App
-- Free or paid: **Free**
+- Free or paid: **Free** (Pro is an in-app subscription)
 
 **Store listing** (**Grow users → Store presence → Main store listing**):
 
@@ -115,7 +145,7 @@ STAY ON TRACK
 • Three quick fitness questions a day: morning, afternoon and night
 
 FITPILOT PRO
-Pro adds workout plans, the AI coach, the notebook, the nutrition guide, strength and PR tracking, insights and more AI chats a day, with no ads. The free version includes food logging, trackers, weigh-ins, the weekly summary and the daily quiz.
+Pro (monthly or yearly subscription through Google Play) adds workout plans, the AI coach, the notebook, the nutrition guide, strength and PR tracking, insights and more AI chats a day, with no ads. The free version includes food logging, trackers, weigh-ins, the weekly summary and the daily quiz.
 
 FitPilot gives general fitness and nutrition information. It isn't medical advice: talk to a doctor before starting a new diet or exercise programme, especially if you have a health condition.
 ```
@@ -161,7 +191,7 @@ Go to **Policy → App content** and fill in each section:
 |---|---|---|---|---|
 | Personal info: email address | Yes | No | Yes (accounts are optional) | Account management |
 | Personal info: name | Yes | No | Yes | Account management |
-| Financial info: purchase history | Yes | No | Yes (only if they buy on the website) | Account management, app functionality |
+| Financial info: purchase history | Yes (Google Play or website purchases) | No | Yes (only if they buy Pro) | App functionality, account management |
 | Health and fitness: fitness info and health info | Yes, processed ephemerally (see note) | Yes, with AI service providers | Yes | App functionality |
 | Photos | Yes, processed ephemerally (only when they log food by photo) | Yes, with AI service providers | Yes | App functionality |
 | App info and performance: crash logs | No | — | — | — |
