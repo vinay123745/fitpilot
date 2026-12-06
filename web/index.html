@@ -2875,6 +2875,11 @@ html.pf .authscreen { left: var(--pfx); right: var(--pfx); }
 .nbn .nbcal-rings { display: none; }
 .nbn .nbcal .nbcal-d { border-radius: 4px; }
 .nbn .nbcal .nbcal-d.nbtd { background: #2383E2; color: #fff; box-shadow: none; }
+.sportcard { border-left: 4px solid var(--brand); }
+.sporticon { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--brand-soft, rgba(15,185,138,.12)); color: var(--brand-ink); flex: none; }
+.sportguide summary { cursor: pointer; }
+.sportlist { margin: 8px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
+.libcats { gap: 6px; }
 .zoomv { position: fixed; inset: 0; z-index: 2147483000; background: #0c0e0d; display: grid; grid-template-rows: 1fr auto; touch-action: none; }
 .zoomstage { overflow: hidden; display: grid; place-items: center; touch-action: none; }
 .zoomstage img { max-width: 100%; max-height: 100%; object-fit: contain; transform-origin: center; user-select: none; -webkit-user-drag: none; transition: transform .05s linear; }
@@ -3821,6 +3826,8 @@ function renderOnboarding() {
       ${chipRow("Training days per week", "days_per_week", [2, 3, 4, 5, 6].map(d => [d, String(d)]), p.days_per_week)}
       ${chipRow("Minutes per session", "session_minutes", [30, 45, 60, 90].map(d => [d, String(d)]), p.session_minutes)}
       ${chipRow("Where you train", "equipment", [["full_gym", "Gym"], ["home_dumbbells", "Home, dumbbells"], ["bodyweight", "No equipment"]], p.equipment)}
+      ${chipRow("Your sport", "sport", SPORT_IDS.map(k => [k, SPORTS[k].label]), p.sport || "gym")}
+      ${p.sport && SPORTS[p.sport] && SPORTS[p.sport].targets ? chipRow(`Your goal in ${SPORTS[p.sport].label.toLowerCase()}`, "sport_target", SPORTS[p.sport].targets, p.sport_target || SPORTS[p.sport].targets[0][0]) + `<span class="caption" style="margin-top:-10px">Your plan mixes ${esc(SPORTS[p.sport].label.toLowerCase())} sessions with strength days made for it, and shows how to reach your goal.</span>` : ""}
       <div class="col"><span class="label">Diet</span><div class="diets">${Object.entries(DIET).map(([k, d]) => `<button type="button" data-set="diet" data-val="${d.profile}" aria-pressed="${dietKind(p.diet) === k}" style="${dvars(k)}"><span class="sw">${ic(k === "nonveg" ? "flame" : "leaf")}</span>${d.label}</button>`).join("")}</div>
         ${dietKind(p.diet) === "veg" ? `<div class="row wrap">${[["vegetarian", "No eggs"], ["eggetarian", "I eat eggs"]].map(([v, l]) => `<button class="chip" data-set="diet" data-val="${v}" aria-pressed="${p.diet === v}">${l}</button>`).join("")}</div>` : ""}</div>
       ${p.injuries ? `<p class="caption">Injuries noted: ${esc(p.injuries)}. Your plan will work around them.</p>` : ""}
@@ -3888,6 +3895,7 @@ function bindOnboarding() {
   on("#ob-example", () => { ob.text = tr(EXAMPLE); ta.value = ob.text; });
   on("#ob-next2", readText);
   $$("[data-set]").forEach(b => b.onclick = () => { const k = b.dataset.set, v = b.dataset.val; ob.profile[k] = ["days_per_week", "session_minutes", "training_years"].includes(k) ? Number(v) : v;
+    if (k === "sport") ob.profile.sport_target = SPORTS[v] && SPORTS[v].targets ? SPORTS[v].targets[0][0] : null;
     if (k === "training_years") ob.profile.level = LEVEL_FROM_YEARS(Number(v)); buzz(8); renderOnboarding(); });
   $$("[data-num]").forEach(inp => inp.oninput = () => { const k = inp.dataset.num, n = k === "weight_kg" ? wtRead(inp.value) : k === "height_cm" ? htRead(inp.value) : Number(inp.value.replace(",", ".")); ob.profile[k] = Number.isFinite(n) && n > 0 ? n : null;
     if (inp.dataset.num === "age") { const m = $("#ob-minor"); if (m) m.style.display = isMinor(ob.profile) ? "" : "none"; } });
@@ -3927,6 +3935,7 @@ async function build() {
   if (sample) { try { plan = cleanPlan(await sample.json(PLAN_PROMPT(p, targets), { local: () => localPlan(p, targets), task: { kind: "plan", data: { profile: p, targets } } })); } catch (e) { planError = errText(e); } }
   timers.forEach(clearTimeout);
   if (!plan && P && P.plan) plan = P.plan;   // keep your current plan if a new one couldn't be written
+  if (plan) plan = applySport(plan, p);
   ob.buildIdx = 4; renderOnboarding(); buzz([10, 40, 10]);
   const oldW = (P && P.weights) || [];
   P = { text: ob.text, profile: p, targets, plan, planError, targetWeight: p.target_weight_kg || (P && P.targetWeight) || null,
@@ -9858,7 +9867,220 @@ function goalJourney(pr) {
   </section>`;
 }
 // The library: extra workouts by body part, built for the person's level and equipment (works offline).
+// ================= sports: a plan for your sport, with sessions, sport-specific strength and how to reach the goal =================
+// Each sport: sessions [key, title, focus, blocks], blocks [name, sets, reps], where a [beginner, intermediate, advanced] array
+// picks by level; strength days [title, focus, blocks]; targets the person can choose; and the guide.
+const LV3 = (v, L) => Array.isArray(v) ? v[Math.max(0, Math.min(2, L))] : v;
+const SPORT_GENERIC_TARGETS = [["fit", "Get match fit"], ["perform", "Play better"], ["compete", "Compete"]];
+const SPORTS = {
+  gym: { label: "Gym", long: "Gym: strength & muscle", icon: "dumbbell" },
+  running: { label: "Running", icon: "walk",
+    targets: [["5k", "Run 5K"], ["10k", "Run 10K"], ["half", "Half marathon"], ["marathon", "Marathon"], ["faster", "Run faster"]],
+    order: ["easy", "intervals", "long", "tempo", "easy"],
+    sessions: {
+      easy: ["Easy run", "Build your aerobic base at a pace you can talk", [["Brisk walk warm-up", 1, "5 min"], ["Easy run", 1, ["20 min", "30 min", "40 min"]], ["Strides", [0, 4, 6], "20 s fast, walk back"], ["Calf stretch", 1, "60 s each leg"]]],
+      intervals: ["Intervals", "Run faster: short hard efforts with easy recoveries", [["Easy jog warm-up", 1, "10 min"], ["Hard run intervals", [4, 6, 8], ["1 min hard, 2 min walk", "3 min hard, 90 s jog", "800 m hard, 400 m jog"]], ["Easy jog cool-down", 1, "5 min"]]],
+      tempo: ["Tempo run", "Hold a comfortably hard pace for longer", [["Easy jog warm-up", 1, "10 min"], ["Tempo run", 1, ["10 min", "20 min", "30 min"]], ["Easy jog cool-down", 1, "5 min"]]],
+      long: ["Long run", "Your weekly long, easy run: the key to going the distance", [["Brisk walk warm-up", 1, "5 min"], ["Long easy run", 1, "{long}"], ["Hamstring stretch", 1, "60 s each leg"]]] },
+    long: { "5k": ["3 km", "5 km", "7 km"], "10k": ["5 km", "8 km", "12 km"], half: ["8 km", "14 km", "20 km"], marathon: ["10 km", "20 km", "30 km"], faster: ["5 km", "10 km", "14 km"] },
+    strength: [["Runner strength A", "Single-leg power and calves", [["Bulgarian split squat", 3, "8 each leg"], ["Romanian deadlift", 3, "8"], ["Dumbbell step-ups", 3, "10 each leg"], ["Standing calf raise", 3, "15"], ["Side plank", 3, "30 s each side"], ["Glute bridge", 3, "12"]]],
+      ["Runner strength B", "Hips, core and injury-proofing", [["Goblet squat", 3, "10"], ["Single-leg glute bridge", 3, "10 each leg"], ["Reverse lunge", 3, "10 each leg"], ["Seated calf raise", 3, "15"], ["Dead bug", 3, "10 each side"], ["Plank", 3, "40 s"]]]],
+    goal: { "5k": "Run 5 km without stopping. Most people get there in 8 to 9 weeks from walking-running, then a few more to run it faster.",
+      "10k": "Run 10 km comfortably. Build your long run by about 1 km a week, and keep most runs easy.",
+      half: "Finish a half marathon (21.1 km). Allow 12 to 16 weeks from running 10 km, with the long run reaching 18 to 20 km.",
+      marathon: "Finish a marathon (42.2 km). Allow 16 to 20 weeks from running a half, with long runs reaching 30 to 32 km.",
+      faster: "Lower your race times: one interval session and one tempo run a week, with everything else easy." },
+    how: ["Keep about 80% of your running easy (you can talk) and 20% hard. Easy days make the hard days work.", "Add no more than about 10% to your weekly distance, and make every fourth week easier.", "The long run is the most important session: never skip it, and never race it.", "Two short strength sessions a week cut injuries and make you faster."],
+    fuel: "Eat carbs (rice, roti, oats, bananas) 2 to 3 hours before hard and long runs, and protein afterwards. Drink to thirst; on runs over 75 minutes take water and some carbs.",
+    test: "Every 4 weeks, run your goal distance (or a 2 km time trial) and note the time. If it improves, add a little more; if you're tired and slower, rest more." },
+  cycling: { label: "Cycling", icon: "timer",
+    targets: [["50k", "Ride 50 km"], ["100k", "Ride 100 km"], ["faster", "Ride faster"], ["climb", "Climb better"]],
+    order: ["endurance", "intervals", "long", "hills", "endurance"],
+    sessions: {
+      endurance: ["Endurance ride", "Steady riding where you can still talk", [["Easy spin warm-up", 1, "10 min"], ["Steady ride", 1, ["30 min", "60 min", "90 min"]], ["Hip flexor stretch", 1, "60 s each side"]]],
+      intervals: ["Interval ride", "Raise your power with hard efforts", [["Easy spin warm-up", 1, "10 min"], ["Hard intervals", [4, 5, 6], ["2 min hard, 2 min easy", "4 min hard, 3 min easy", "5 min hard, 3 min easy"]], ["Easy spin cool-down", 1, "10 min"]]],
+      hills: ["Hill repeats", "Climbing strength, seated and standing", [["Easy spin warm-up", 1, "10 min"], ["Hill climbs", [4, 6, 8], ["2 min up, roll down", "3 min up, roll down", "4 min up, roll down"]], ["Easy spin cool-down", 1, "10 min"]]],
+      long: ["Long ride", "Your weekly long ride, steady and fuelled", [["Easy spin warm-up", 1, "10 min"], ["Long steady ride", 1, "{long}"]]] },
+    long: { "50k": ["20 km", "35 km", "50 km"], "100k": ["30 km", "60 km", "90 km"], faster: ["30 km", "50 km", "80 km"], climb: ["25 km", "45 km", "70 km"] },
+    strength: [["Cyclist strength A", "Legs and hips for power", [["Barbell squat", 3, "8"], ["Romanian deadlift", 3, "8"], ["Bulgarian split squat", 3, "8 each leg"], ["Standing calf raise", 3, "15"], ["Plank", 3, "40 s"]]],
+      ["Cyclist strength B", "Back and core for long rides", [["Leg press", 3, "12"], ["Back extension", 3, "12"], ["One-arm dumbbell row", 3, "10 each arm"], ["Dead bug", 3, "10 each side"], ["Side plank", 3, "30 s each side"]]]],
+    goal: { "50k": "Ride 50 km comfortably: grow the long ride by 5 to 10 km a week.", "100k": "Ride 100 km: build the long ride to 80 to 90 km, then the event will feel steady.",
+      faster: "Ride faster: one interval and one hill session a week, the rest steady.", climb: "Climb better: hill repeats once a week, leg strength twice a week, and a lighter body weight if that's part of your goal." },
+    how: ["Most riding should be steady (you can talk). One or two hard sessions a week is enough.", "Increase your weekly riding time by about 10% at a time, with an easier week every fourth week.", "Set your saddle height so your knee is slightly bent at the bottom of the pedal stroke.", "Strength work twice a week makes you stronger on climbs and protects your knees and back."],
+    fuel: "On rides over 90 minutes, eat 30 to 60 g of carbs an hour (bananas, dates, a sandwich) and drink regularly. Eat protein after hard rides.",
+    test: "Every 4 weeks ride the same loop or a 20-minute steady effort and compare your time or average speed." },
+  swimming: { label: "Swimming", icon: "water",
+    targets: [["1k", "Swim 1 km non-stop"], ["faster", "Swim faster"], ["tri", "Triathlon swim"], ["technique", "Better technique"]],
+    order: ["technique", "endurance", "intervals", "endurance"],
+    sessions: {
+      technique: ["Technique swim", "Smooth, efficient strokes", [["Easy swim warm-up", 1, "200 m"], ["Kick with a board", [4, 6, 8], "25 m"], ["Catch-up drill", [4, 6, 8], "25 m"], ["Easy swim", [2, 4, 6], "50 m focusing on long strokes"]]],
+      endurance: ["Endurance swim", "Swim longer without stopping", [["Easy swim warm-up", 1, "200 m"], ["Steady swim", 1, ["400 m", "800 m", "1500 m"]], ["Easy swim cool-down", 1, "100 m"]]],
+      intervals: ["Interval swim", "Speed with short rests", [["Easy swim warm-up", 1, "200 m"], ["Fast swim repeats", [6, 8, 10], ["25 m, 30 s rest", "50 m, 20 s rest", "100 m, 15 s rest"]], ["Easy swim cool-down", 1, "100 m"]]] },
+    strength: [["Swimmer strength A", "Pulling power and shoulders", [["Lat pulldown", 3, "10"], ["Push-ups", 3, "10-15"], ["Face pull", 3, "15"], ["Dumbbell pullover", 3, "12"], ["Plank", 3, "40 s"]]],
+      ["Swimmer strength B", "Legs, core and a strong kick", [["Goblet squat", 3, "12"], ["Superman hold", 3, "20 s"], ["Reverse lunge", 3, "10 each leg"], ["Flutter kicks", 3, "30 s"], ["Side plank", 3, "30 s each side"]]]],
+    goal: { "1k": "Swim 1 km without stopping: add 50 to 100 m to your continuous swim each week.", faster: "Swim faster: technique first, then short fast repeats with short rests.",
+      tri: "Get ready for a triathlon swim: steady distance, sighting practice, and some open-water swims if you can.", technique: "Better technique: drills every session, a long body line and breathing to both sides." },
+    how: ["Technique matters more than effort in the water: do drills in every session.", "Breathe out steadily under water so you only need to breathe in when you turn your head.", "Build distance slowly, about 10% a week, and rest when your shoulders ache.", "Pulling and core strength on land make your stroke stronger."],
+    fuel: "Eat a light carb snack an hour before you swim. Swimming makes many people hungry, so plan a protein-rich meal afterwards.",
+    test: "Every 4 weeks time a 200 m swim (or your goal distance) and note the time." },
+  football: { label: "Football", icon: "flag", targets: SPORT_GENERIC_TARGETS,
+    order: ["speed", "conditioning", "skills", "speed"],
+    sessions: {
+      speed: ["Speed & agility", "Faster first steps and sharper turns", [["Jog and dynamic warm-up", 1, "10 min"], ["Sprints", [6, 8, 10], "20 m, walk back"], ["Shuttle runs", [4, 5, 6], "5-10-5 m"], ["Lateral shuffle", [3, 4, 5], "15 m each way"], ["Jump squat", 3, ["6", "8", "10"]]]],
+      conditioning: ["Match fitness", "Repeat hard efforts like a match", [["Jog warm-up", 1, "10 min"], ["Run intervals", [6, 8, 10], ["30 s fast, 60 s jog", "30 s fast, 30 s jog", "45 s fast, 30 s jog"]], ["Mountain climbers", 3, "30 s"], ["Hamstring stretch", 1, "60 s each leg"]]],
+      skills: ["Ball skills", "Touch, passing and finishing", [["Ball warm-up", 1, "10 min"], ["Passing against a wall", 4, "2 min"], ["Dribbling through cones", 4, "1 min"], ["Shooting practice", 3, "10 shots"], ["Small-sided game or kickabout", 1, ["20 min", "30 min", "40 min"]]]] },
+    strength: [["Football strength A", "Power and hamstrings", [["Barbell squat", 3, "6"], ["Romanian deadlift", 3, "8"], ["Lying leg curl", 3, "10"], ["Jump squat", 3, "6"], ["Side plank", 3, "30 s each side"]]],
+      ["Football strength B", "Single-leg strength and core", [["Bulgarian split squat", 3, "8 each leg"], ["Dumbbell step-ups", 3, "8 each leg"], ["Standing calf raise", 3, "15"], ["Russian twist", 3, "20"], ["Plank", 3, "45 s"]]]],
+    goal: { fit: "Get match fit: last 90 minutes with repeated sprints, through speed work, intervals and strength.", perform: "Play better: sharper touch and speed, with skills work every week.", compete: "Compete: peak speed, power and match fitness, with an easier week before big games." },
+    how: ["Football is repeated sprints: train short hard efforts with short rests, not just long jogs.", "Hamstring curls and single-leg work twice a week are the best protection against pulls.", "Practise with the ball every week: fitness wins nothing without touch.", "Keep the day before a match light, and the day after for recovery."],
+    fuel: "Eat a carb-rich meal 3 to 4 hours before a match, sip water through the day, and have protein and carbs within an hour after.",
+    test: "Every 4 weeks: a timed 20 m sprint and a 5-10-5 shuttle. Faster times mean the plan is working." },
+  cricket: { label: "Cricket", icon: "flag", targets: SPORT_GENERIC_TARGETS,
+    order: ["skills", "speed", "conditioning", "skills"],
+    sessions: {
+      skills: ["Nets & skills", "Batting, bowling and fielding", [["Dynamic warm-up", 1, "10 min"], ["Batting or bowling practice", 1, ["30 min", "45 min", "60 min"]], ["Catching practice", 3, "20 catches"], ["Throwing at a target", 3, "10 throws"]]],
+      speed: ["Running between wickets", "Quick turns and short sprints", [["Jog warm-up", 1, "8 min"], ["Sprints", [6, 8, 10], "20 m, walk back"], ["Turn-and-sprint", [4, 6, 8], "2 runs, 45 s rest"], ["Lateral shuffle", 3, "15 m each way"]]],
+      conditioning: ["Cricket fitness", "Last a long innings or spell", [["Jog warm-up", 1, "10 min"], ["Run intervals", [5, 6, 8], ["1 min fast, 1 min walk", "1 min fast, 45 s jog", "90 s fast, 60 s jog"]], ["Burpees", 3, ["6", "8", "10"]]]] },
+    strength: [["Cricket strength A", "Legs and rotation", [["Goblet squat", 3, "10"], ["Romanian deadlift", 3, "8"], ["Russian twist", 3, "20"], ["Reverse lunge", 3, "8 each leg"], ["Plank", 3, "40 s"]]],
+      ["Cricket strength B", "Shoulders that last", [["Face pull", 3, "15"], ["One-arm dumbbell row", 3, "10 each arm"], ["Dumbbell shoulder press", 3, "10"], ["Lateral raise", 3, "12"], ["Side plank", 3, "30 s each side"]]]],
+    goal: { fit: "Get match fit: quick between the wickets and fresh through a long day.", perform: "Play better: more skills time, with strength for your shots and bowling.", compete: "Compete: sharp skills, fast running and strong shoulders for a full season." },
+    how: ["Skills practice comes first: spend at least two sessions a week in the nets or on drills.", "Bowlers: build up the number of balls slowly and never bowl through shoulder or back pain.", "Rotation strength (twists, rows) adds power to batting and bowling.", "Short sprints matter more than long runs for most players."],
+    fuel: "Eat a good breakfast before match days and snack on fruit and nuts between sessions. Drink water through long days in the sun.",
+    test: "Every 4 weeks: time two runs between the wickets, and count how many of 20 throws hit the target." },
+  basketball: { label: "Basketball", icon: "flag", targets: SPORT_GENERIC_TARGETS,
+    order: ["jump", "conditioning", "skills", "jump"],
+    sessions: {
+      jump: ["Jump & agility", "Higher jumps and quicker feet", [["Dynamic warm-up", 1, "10 min"], ["Jump squat", [3, 4, 5], "6"], ["Lateral shuffle", [4, 5, 6], "10 m each way"], ["Sprints", [6, 8, 8], "15 m"], ["Calf stretch", 1, "60 s each leg"]]],
+      conditioning: ["Court conditioning", "Repeat sprints like a game", [["Jog warm-up", 1, "8 min"], ["Court sprints", [5, 6, 8], ["1 length, 30 s rest", "2 lengths, 30 s rest", "4 lengths, 30 s rest"]], ["Mountain climbers", 3, "30 s"], ["Burpees", 3, "8"]]],
+      skills: ["Ball skills", "Shooting, dribbling and finishing", [["Ball-handling warm-up", 1, "10 min"], ["Shooting practice", 5, "10 shots"], ["Dribbling drills", 4, "1 min"], ["Layups both hands", 3, "10 each side"], ["Pick-up game", 1, ["20 min", "30 min", "40 min"]]]] },
+    strength: [["Basketball strength A", "Leg power", [["Barbell squat", 3, "6"], ["Dumbbell step-ups", 3, "8 each leg"], ["Romanian deadlift", 3, "8"], ["Standing calf raise", 3, "15"], ["Plank", 3, "40 s"]]],
+      ["Basketball strength B", "Upper body and core", [["Dumbbell bench press", 3, "10"], ["One-arm dumbbell row", 3, "10 each arm"], ["Dumbbell shoulder press", 3, "10"], ["Russian twist", 3, "20"], ["Side plank", 3, "30 s each side"]]]],
+    goal: { fit: "Get game fit: repeat sprints and jumps through four quarters.", perform: "Play better: shooting and handling every week, with strength to finish through contact.", compete: "Compete: jump higher, move faster and stay strong for a full season." },
+    how: ["Land softly from every jump, with knees over toes, to protect your knees.", "Quality jumps over quantity: rest fully between jump sets.", "Shoot every week: 100 shots a session builds a reliable shot.", "Strong calves and ankles prevent the most common injuries."],
+    fuel: "Eat carbs 2 to 3 hours before games, sip water during, and have protein afterwards.",
+    test: "Every 4 weeks: measure your standing jump reach and time a court-length sprint." },
+  racket: { label: "Tennis & badminton", icon: "flag", targets: SPORT_GENERIC_TARGETS,
+    order: ["footwork", "skills", "conditioning", "skills"],
+    sessions: {
+      footwork: ["Footwork", "Quick, balanced movement to every shot", [["Dynamic warm-up", 1, "10 min"], ["Split-step and lunge drill", [4, 5, 6], "30 s"], ["Lateral shuffle", [4, 5, 6], "10 m each way"], ["Shuttle runs", [4, 5, 6], "5-10-5 m"], ["Jump rope", 3, "1 min"]]],
+      skills: ["Court skills", "Strokes, serve and rallies", [["Rally warm-up", 1, "10 min"], ["Stroke practice", 4, "5 min"], ["Serve practice", 3, "15 serves"], ["Practice match", 1, ["20 min", "30 min", "45 min"]]]],
+      conditioning: ["Match fitness", "Recover fast between points", [["Jog warm-up", 1, "8 min"], ["Run intervals", [6, 8, 10], "20 s fast, 40 s easy"], ["Burpees", 3, "8"], ["Hip flexor stretch", 1, "60 s each side"]]] },
+    strength: [["Racket strength A", "Legs and lunges", [["Reverse lunge", 3, "10 each leg"], ["Goblet squat", 3, "10"], ["Romanian deadlift", 3, "8"], ["Standing calf raise", 3, "15"], ["Side plank", 3, "30 s each side"]]],
+      ["Racket strength B", "Shoulder health and rotation", [["Face pull", 3, "15"], ["One-arm dumbbell row", 3, "10 each arm"], ["Russian twist", 3, "20"], ["Lateral raise", 3, "12"], ["Dead bug", 3, "10 each side"]]]],
+    goal: { fit: "Get match fit: move to every ball and recover fast between points.", perform: "Play better: footwork first, then strokes and serve every week.", compete: "Compete: fast feet, strong shoulders and match practice." },
+    how: ["Good footwork wins more points than a hard swing: train it every week.", "Shoulder and back strength (face pulls, rows) prevents racket-arm pain.", "Play practice matches, not just drills.", "Warm up your shoulder before serving."],
+    fuel: "Eat carbs before long matches and keep water and a banana courtside.",
+    test: "Every 4 weeks: time a 5-10-5 shuttle and count how many of 20 serves land in." },
+  combat: { label: "Boxing & martial arts", icon: "flame", targets: SPORT_GENERIC_TARGETS,
+    order: ["rounds", "conditioning", "rounds", "technique"],
+    sessions: {
+      rounds: ["Rounds", "Fight-paced rounds with short rests", [["Jump rope", 3, "2 min"], ["Shadow boxing", [3, 5, 6], "3 min, 1 min rest"], ["Bag or pad work", [2, 4, 5], "3 min, 1 min rest"], ["Plank", 2, "45 s"]]],
+      conditioning: ["Fight conditioning", "Power that lasts every round", [["Jump rope", 1, "5 min"], ["Burpees", [3, 4, 5], "10"], ["Mountain climbers", [3, 4, 5], "30 s"], ["Run intervals", [4, 6, 8], "30 s fast, 30 s easy"]]],
+      technique: ["Technique", "Clean basics, slowly then faster", [["Dynamic warm-up", 1, "10 min"], ["Technique drills", 4, "4 min"], ["Footwork drill", 3, "2 min"], ["Light sparring or partner drills", 1, ["10 min", "15 min", "20 min"]]]] },
+    strength: [["Fighter strength A", "Punching power from the legs", [["Barbell squat", 3, "6"], ["Push-ups", 3, "12-15"], ["Romanian deadlift", 3, "8"], ["Russian twist", 3, "20"], ["Plank", 3, "45 s"]]],
+      ["Fighter strength B", "Pulling, shoulders and grip", [["Pull-ups", 3, ["4-6", "6-8", "8-10"]], ["Dumbbell shoulder press", 3, "10"], ["One-arm dumbbell row", 3, "10 each arm"], ["Farmer's walk", 3, "30 m"], ["Side plank", 3, "30 s each side"]]]],
+    goal: { fit: "Get fight fit: last every round with speed and power.", perform: "Fight better: clean technique, then speed and conditioning.", compete: "Compete: peak conditioning and power, with sparring and an easier week before the fight." },
+    how: ["Train in rounds that match your sport (for boxing, 3 minutes on, 1 minute rest).", "Technique first: slow and correct, then fast.", "Power comes from the legs and hips: keep squats and deadlifts in.", "Protect your hands with wraps and gloves, and never spar hard every session."],
+    fuel: "Eat a carb and protein meal 2 to 3 hours before training. If you need to make a weight, lose it slowly, not by cutting water.",
+    test: "Every 4 weeks: count burpees in 3 minutes and time a 1 km run." },
+  yoga: { label: "Yoga & mobility", icon: "leaf", targets: [["flex", "More flexible"], ["calm", "Calmer, less stress"], ["strong", "Stronger and balanced"]],
+    order: ["flow", "hips", "balance", "flow"],
+    sessions: {
+      flow: ["Sun salutation flow", "Move and breathe through the whole body", [["Cat-cow", 1, "10 breaths"], ["Child's pose", 1, "60 s"], ["Sun salutations", [3, 5, 8], "1 round, slow breathing"], ["Downward dog", 3, "5 breaths"], ["Hamstring stretch", 1, "60 s each leg"]]],
+      hips: ["Hips & back", "Open tight hips and a stiff back", [["Cat-cow", 1, "10 breaths"], ["Hip flexor stretch", 2, "60 s each side"], ["Pigeon pose", 2, "60 s each side"], ["Glute bridge", 3, "12"], ["Child's pose", 1, "90 s"]]],
+      balance: ["Balance & core", "Steadiness and a strong middle", [["Tree pose", 3, "30 s each leg"], ["Warrior pose", 3, "30 s each side"], ["Bird dog", 3, "8 each side"], ["Plank", 3, ["20 s", "40 s", "60 s"]], ["Breathing practice", 1, "5 min"]]] },
+    strength: [["Strength for yoga A", "Legs and core", [["Bodyweight squat", 3, "12"], ["Reverse lunge", 3, "10 each leg"], ["Glute bridge", 3, "12"], ["Dead bug", 3, "10 each side"], ["Side plank", 3, "30 s each side"]]],
+      ["Strength for yoga B", "Arms, back and shoulders", [["Push-ups", 3, ["6", "10", "15"]], ["Superman hold", 3, "20 s"], ["Pike push-ups", 3, "8"], ["Plank", 3, "40 s"]]]],
+    goal: { flex: "Become more flexible: a little stretching most days beats a long session once a week.", calm: "Feel calmer: slow breathing and gentle flows, ideally at the same time each day.", strong: "Get stronger and more balanced: holds, balance poses and two strength sessions a week." },
+    how: ["Stretch to a gentle pull, never pain, and breathe slowly into each hold.", "Hold stretches 30 to 60 seconds; flexibility comes from doing it often.", "Pair mobility with strength so new range is also strong range.", "Practise on an empty stomach or 2 hours after a meal."],
+    fuel: "Eat light before practice, drink water, and keep your normal protein for recovery.",
+    test: "Every 4 weeks: measure how far you reach in a seated forward bend and how long you hold a tree pose." },
+  calisthenics: { label: "Calisthenics", icon: "dumbbell", targets: [["pullup", "First pull-ups"], ["strength", "Bodyweight strength"], ["skills", "Skills (handstand, L-sit)"]],
+    order: ["pull", "push", "skills", "legs"],
+    sessions: {
+      pull: ["Pull day", "Pull-ups and rows", [["Arm circles", 1, "30 s"], ["Pull-ups", [4, 4, 5], ["3-5 with a band or jumps", "5-8", "8-12"]], ["Inverted row under a table", 3, ["8", "10", "12"]], ["Dead hang", 3, "30 s"], ["Plank", 3, "40 s"]]],
+      push: ["Push day", "Push-ups, dips and pike push-ups", [["Arm circles", 1, "30 s"], ["Push-ups", 4, ["6-8", "12-15", "20+"]], ["Bench dips", 3, ["8", "12", "15"]], ["Pike push-ups", 3, ["6", "8", "12"]], ["Hollow body hold", 3, "20 s"]]],
+      skills: ["Skills", "Handstand and L-sit practice", [["Wrist warm-up", 1, "2 min"], ["Wall handstand hold", [4, 5, 6], ["15 s", "30 s", "45 s"]], ["L-sit hold", [4, 5, 6], ["5 s, tuck", "10 s", "15 s"]], ["Crow pose", 3, "10 s"]]],
+      legs: ["Legs", "Squats, lunges and jumps", [["Bodyweight squat", 3, "20"], ["Bulgarian split squat", 3, "10 each leg"], ["Jump squat", 3, "8"], ["Single-leg glute bridge", 3, "10 each leg"], ["Standing calf raise", 3, "20"]]] },
+    strength: [["Full-body calisthenics", "Everything in one session", [["Pull-ups", 3, ["3-5", "6-8", "10"]], ["Push-ups", 3, ["8", "15", "25"]], ["Bodyweight squat", 3, "20"], ["V-ups", 3, "12"], ["Plank", 3, "45 s"]]],
+      ["Core & control", "Strong middle for every skill", [["Hollow body hold", 3, "30 s"], ["Leg raise", 3, "12"], ["Side plank", 3, "30 s each side"], ["Superman hold", 3, "20 s"]]]],
+    goal: { pullup: "Do your first pull-ups: band-assisted and jumping pull-ups with slow lowering, three times a week.", strength: "Build bodyweight strength: add reps each week, then harder versions.",
+      skills: "Learn a handstand and L-sit: short, frequent practice when you're fresh." },
+    how: ["Progress by making the move harder (slower, one leg, feet raised), not only by adding reps.", "Practise skills at the start of a session, while you're fresh.", "Slow lowering (3 to 5 seconds) builds strength fastest for pull-ups and dips.", "Warm up wrists and shoulders before handstands."],
+    fuel: "Eat about 1.6 g of protein per kg of body weight a day to build muscle, and keep your weight steady or slowly falling to make bodyweight moves easier.",
+    test: "Every 4 weeks: max pull-ups, max push-ups and your longest handstand and L-sit hold." },
+  hiking: { label: "Hiking & trekking", icon: "flag", targets: [["day", "Long day hikes"], ["trek", "Multi-day trek"], ["altitude", "High-altitude trek"]],
+    order: ["hike", "stairs", "walk", "hike"],
+    sessions: {
+      hike: ["Long hike or walk", "Time on your feet, with a pack later", [["Easy walk warm-up", 1, "5 min"], ["Hike or brisk walk", 1, ["60 min", "2 h", "3-4 h"]], ["Calf stretch", 1, "60 s each leg"]]],
+      stairs: ["Stairs & hills", "Climbing legs and lungs", [["Easy walk warm-up", 1, "5 min"], ["Stair or hill climbs", [4, 6, 8], "2 min up, walk down"], ["Dumbbell step-ups", 3, "12 each leg"]]],
+      walk: ["Brisk walk", "Easy aerobic base", [["Brisk walk", 1, ["30 min", "45 min", "60 min"]], ["Hip flexor stretch", 1, "60 s each side"]]] },
+    strength: [["Hiker strength A", "Legs for the climbs and descents", [["Goblet squat", 3, "12"], ["Dumbbell step-ups", 3, "10 each leg"], ["Reverse lunge", 3, "10 each leg"], ["Standing calf raise", 3, "15"], ["Plank", 3, "40 s"]]],
+      ["Hiker strength B", "Back and core to carry a pack", [["Romanian deadlift", 3, "10"], ["One-arm dumbbell row", 3, "10 each arm"], ["Farmer's walk", 3, "40 m"], ["Back extension", 3, "12"], ["Side plank", 3, "30 s each side"]]]],
+    goal: { day: "Do long day hikes: build your longest walk by 30 minutes a week.", trek: "Get ready for a multi-day trek: back-to-back long walks with the pack you'll carry.", altitude: "Prepare for altitude: a strong aerobic base, stairs with a pack, and a slow ascent on the trek itself." },
+    how: ["Train with the shoes and pack you'll use, adding weight gradually.", "Stairs and hills are the best training for mountains; walk down carefully to train your knees.", "Step-ups and lunges strengthen the legs for long descents.", "At altitude, go up slowly and drink plenty."],
+    fuel: "On long hikes, eat a little every hour (nuts, dates, sandwiches) and drink regularly.",
+    test: "Every 4 weeks: time a set stair climb or hill loop with your pack." },
+};
+const SPORT_IDS = Object.keys(SPORTS);
+const SPORT_DAYS = { 2: ["Tue", "Fri"], 3: ["Mon", "Wed", "Fri"], 4: ["Mon", "Tue", "Thu", "Sat"], 5: ["Mon", "Tue", "Wed", "Fri", "Sat"], 6: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] };
+function sportTargetLabel(id, t) { const s = SPORTS[id]; return ((s && s.targets || []).find(x => x[0] === t) || [, ""])[1]; }
+function sportBlocks(blocks, L, s, target) {
+  return blocks.filter(([, sets]) => Number(LV3(sets, L)) !== 0).map(([n, sets, reps]) => { let r = LV3(reps, L); if (r === "{long}") r = LV3((s.long || {})[target] || ["30 min", "45 min", "60 min"], L) + " easy";
+    return { name: n, sets: Math.max(1, Number(LV3(sets, L)) || 1), reps: String(r), load: "bodyweight", rest_sec: 60 }; });
+}
+// a week for a sport: its sessions and two sport-specific strength days, on the training days the person chose
+function sportPlanDays(p) {
+  const s = SPORTS[p.sport]; if (!s || !s.sessions) return null;
+  const L = { beginner: 0, intermediate: 1, advanced: 2 }[LEVEL_FROM_YEARS(Number(p.training_years) || 0)] || 0;
+  const target = p.sport_target || (s.targets && s.targets[0][0]);
+  const D = Math.max(2, Math.min(6, Number(p.days_per_week) || 3)), nStr = D <= 3 ? 1 : 2, slots = SPORT_DAYS[D];
+  const strPos = nStr === 1 ? [Math.floor(D / 2)] : [1, D - 2 > 1 ? D - 2 : D - 1];
+  let si = 0, ti = 0;
+  return slots.map((day, i) => {
+    if (strPos.includes(i)) { const [title, focus, blocks] = s.strength[ti++ % s.strength.length]; return { day, title, focus, kind: "strength", exercises: sportBlocks(blocks, L, s, target).map(x => ({ ...x, load: "", rest_sec: 90 })) }; }
+    const [title, focus, blocks] = s.sessions[s.order[si++ % s.order.length]];
+    return { day, title, focus, kind: "sport", exercises: sportBlocks(blocks, L, s, target) };
+  });
+}
+function sportGuide(p) {
+  const s = SPORTS[p.sport]; if (!s || !s.sessions) return null;
+  const target = p.sport_target || (s.targets && s.targets[0][0]);
+  return { sport: p.sport, label: s.label, target, targetLabel: sportTargetLabel(p.sport, target), goal: (s.goal || {})[target] || "", how: s.how || [], fuel: s.fuel || "", test: s.test || "" };
+}
+function applySport(plan, p) {   // a sport: its sessions and sport strength days, and how to reach the goal (meals and targets stay)
+  if (!plan) return plan; const sd = sportPlanDays(p || {}), out = Object.assign({}, plan);
+  if (sd) { out.days = sd; out.sportGuide = sportGuide(p); } else delete out.sportGuide;
+  return out;
+}
+function sportGuideHtml(plan) {
+  const g = plan && plan.sportGuide; if (!g) return "";
+  const days = plan.days || [], nS = days.filter(d => d.kind === "sport").length, nT = days.filter(d => d.kind === "strength").length;
+  return `<section class="card sportcard" style="gap:10px">
+    <div class="row" style="gap:10px"><span class="sporticon" aria-hidden="true">${ic(SPORTS[g.sport] && SPORTS[g.sport].icon || "flag")}</span>
+      <span class="grow"><span class="caption">Your sport plan</span><span class="strong" style="display:block">${esc(g.label)}${g.targetLabel ? ` · ${esc(g.targetLabel)}` : ""}</span></span></div>
+    ${g.goal ? `<p style="margin:0">${esc(g.goal)}</p>` : ""}
+    <p class="caption" style="margin:0">Each week: ${nS} ${esc(g.label.toLowerCase())} session${nS === 1 ? "" : "s"} and ${nT} strength day${nT === 1 ? "" : "s"} built for ${esc(g.label.toLowerCase())}.</p>
+    <details class="sportguide" ${ui.sportGuideOpen ? "open" : ""}><summary class="strong">How to reach your goal</summary>
+      <ul class="sportlist">${g.how.map(x => `<li>${esc(x)}</li>`).join("")}</ul>
+      ${g.fuel ? `<p class="strong" style="margin:8px 0 2px">Food and drink</p><p class="caption" style="margin:0;color:var(--ink)">${esc(g.fuel)}</p>` : ""}
+      ${g.test ? `<p class="strong" style="margin:8px 0 2px">Check your progress</p><p class="caption" style="margin:0;color:var(--ink)">${esc(g.test)}</p>` : ""}
+    </details></section>`;
+}
+// how long one exercise takes: timed work ("30 min", "2 min hard, 2 min walk", "5 km", "800 m hard") counts its time,
+// a set of reps about 45 s, plus the rest between sets
+function exSecs(x) {
+  const sets = Number(x.sets) || 0, rest = Number(x.rest_sec) || 60, r = String(x.reps || "").toLowerCase();
+  let per = 0;
+  for (const m of r.matchAll(/(\d+(?:\.\d+)?)(?:\s*-\s*(\d+(?:\.\d+)?))?\s*(h\b|hours?|min\b|mins?|minutes?|s\b|sec|km\b|m\b)/g)) {
+    const v = Number(m[2] || m[1]), u = m[3];
+    per += /^h/.test(u) ? v * 3600 : /^min/.test(u) ? v * 60 : u === "km" ? v * 360 : u === "m" ? v * .36 : v;
+  }
+  if (/each (leg|side|arm)/.test(r) && per) per *= 2;
+  return per ? sets * per + Math.max(0, sets - 1) * Math.min(rest, 60) : sets * (rest + 45);
+}
 const WORKOUT_LIB = [["full", "Full body", "#1F5A43"], ["abs", "Abs", "#8A4B2A"], ["arm", "Arms", "#3D4C8C"], ["shoulder", "Shoulders", "#5B3E86"], ["chest", "Back & chest", "#22566B"], ["leg", "Legs", "#6B4E1F"],
+  ["push", "Push", "#22566B", null, 1], ["pull", "Pull", "#3D4C8C", null, 1], ["upper", "Upper body", "#5B3E86", null, 1], ["lower", "Lower body", "#6B4E1F", null, 1], ["glute", "Glutes", "#7B2F3A", null, 1],
   ["bw1", "Bodyweight beginner", "#2E6B4F", "beginner"], ["bw2", "Bodyweight intermediate", "#7A5B1E", "intermediate"], ["bw3", "Bodyweight advanced", "#7B2F3A", "advanced"]];
 // no-equipment workouts by level, for anyone, whatever equipment their profile has: [name, sets, reps, rest s]
 const BW_LIB = {
@@ -9899,7 +10121,7 @@ function programsSectionHtml(minsOf) {
         ${ic("chevron")}</button>`; }).join("")}</div>`;
 }
 function renderProgram(p) {
-  const minsOf = (d) => Math.max(10, Math.round(d.exercises.reduce((n, x) => n + (Number(x.sets) || 0) * ((Number(x.rest_sec) || 60) + 45), 0) / 60 + 5));
+  const minsOf = (d) => Math.max(10, Math.round(d.exercises.reduce((n, x) => n + exSecs(x), 0) / 60 + 5));
   return `${hdr(fp3dT(p.name))}<div class="pad screen" style="padding-bottom:40px">
     <section class="card" style="gap:10px">
       <div class="row wrap" style="gap:6px"><span class="pill">${PROG_LEVEL[p.level]}</span><span class="pill">${PROG_GOAL[p.goal]}</span><span class="pill">${PROG_EQUIP[p.equipment]}</span>
@@ -9919,8 +10141,44 @@ function renderProgram(p) {
     <p class="caption progsrc"><span>Based on</span> <span data-noi18n>${esc(p.name)}</span> <span>by</span> <span data-noi18n>${esc(p.author)}</span>. <a href="${esc(p.source_url)}" target="_blank" rel="noopener noreferrer">Source</a>. <span>Described in our own words; the program's author doesn't make or endorse FitPilot.</span></p>
   </div>`;
 }
+// ---- the workout library by category: gym splits and body parts, home, cardio & HIIT, mobility, and every sport
+Object.assign(LIB_SLOTS, { push: ["push", "press", "push", "lateral", "triceps"], pull: ["pull", "row", "row", "curl", "curl"],
+  upper: ["push", "row", "press", "pull", "curl", "triceps"], lower: ["squat", "hinge", "lunge", "legcurl", "calf"], glute: ["hinge", "squat", "lunge", "hinge", "calf"] });
+const CAT_LIB = {   // [title, focus, rest seconds, [[name, sets, reps]]]
+  hiit20: ["HIIT 20", "Short bursts, short rests: 20 minutes", 20, [["Jumping jacks", 3, "40 s"], ["Burpees", 3, "30 s"], ["Mountain climbers", 3, "40 s"], ["High knees", 3, "30 s"], ["Jump squat", 3, "30 s"], ["Plank", 3, "30 s"]]],
+  tabata: ["Tabata", "20 s all-out, 10 s rest, 8 rounds a move", 10, [["Burpees", 8, "20 s"], ["Mountain climbers", 8, "20 s"], ["Jump squat", 8, "20 s"]]],
+  steady: ["Steady cardio", "Easy heart-rate work for fat loss and recovery", 0, [["Treadmill brisk walk or jog", 1, "30 min"], ["Calf stretch", 1, "60 s each leg"]]],
+  bike: ["Bike intervals", "Indoor bike, hard and easy", 60, [["Stationary bike, easy", 1, "5 min"], ["Stationary bike, hard", 8, "30 s hard, 60 s easy"], ["Stationary bike, easy", 1, "5 min"]]],
+  rope: ["Jump rope", "Footwork and conditioning", 30, [["Jump rope", 6, "1 min"], ["Jumping jacks", 3, "45 s"], ["Plank", 3, "30 s"]]],
+  morning: ["Morning mobility", "Ten minutes to wake up stiff joints", 10, [["Cat-cow", 1, "10 breaths"], ["Arm circles", 2, "30 s"], ["Hip flexor stretch", 1, "45 s each side"], ["Bodyweight squat", 2, "10 slow"], ["Child's pose", 1, "60 s"]]],
+  stretch: ["After-workout stretch", "Cool down and loosen up", 0, [["Hamstring stretch", 1, "60 s each leg"], ["Hip flexor stretch", 1, "60 s each side"], ["Calf stretch", 1, "45 s each leg"], ["Child's pose", 1, "60 s"]]],
+  back: ["Back & desk relief", "For long days sitting", 10, [["Cat-cow", 1, "10 breaths"], ["Bird dog", 2, "8 each side"], ["Glute bridge", 2, "12"], ["Wall slides", 2, "10"], ["Child's pose", 1, "60 s"]]],
+  yogaflow: ["Yoga flow", "Sun salutations and breathing", 0, [["Sun salutations", 5, "1 round, slow breathing"], ["Downward dog", 3, "5 breaths"], ["Warrior pose", 2, "30 s each side"], ["Tree pose", 2, "30 s each leg"]]],
+};
+const LIB_CATS = [["gym", "Gym"], ["home", "Home"], ["cardio", "Cardio & HIIT"], ["mobility", "Mobility"], ["sports", "Sports"]];
+const CAT_TILES = {
+  gym: [["full", "Full body", "#1F5A43"], ["push", "Push", "#22566B"], ["pull", "Pull", "#3D4C8C"], ["upper", "Upper body", "#5B3E86"], ["lower", "Lower body", "#6B4E1F"],
+    ["chest", "Back & chest", "#22566B"], ["shoulder", "Shoulders", "#5B3E86"], ["arm", "Arms", "#3D4C8C"], ["leg", "Legs", "#6B4E1F"], ["glute", "Glutes", "#7B2F3A"], ["abs", "Abs", "#8A4B2A"]],
+  home: [["bw1", "Bodyweight beginner", "#2E6B4F"], ["bw2", "Bodyweight intermediate", "#7A5B1E"], ["bw3", "Bodyweight advanced", "#7B2F3A"], ["cat:hiit20", "HIIT 20", "#8A4B2A"], ["cat:morning", "Morning mobility", "#2E6B4F"]],
+  cardio: [["cat:hiit20", "HIIT 20", "#8A4B2A"], ["cat:tabata", "Tabata", "#7B2F3A"], ["cat:steady", "Steady cardio", "#1F5A43"], ["cat:bike", "Bike intervals", "#22566B"], ["cat:rope", "Jump rope", "#5B3E86"]],
+  mobility: [["cat:morning", "Morning mobility", "#2E6B4F"], ["cat:stretch", "After-workout stretch", "#22566B"], ["cat:back", "Back & desk relief", "#6B4E1F"], ["cat:yogaflow", "Yoga flow", "#5B3E86"]],
+};
+const SPORT_COL = ["#1F5A43", "#22566B", "#3D4C8C", "#5B3E86", "#6B4E1F", "#7B2F3A", "#8A4B2A", "#2E6B4F", "#7A5B1E", "#22566B", "#3D4C8C"];
+CAT_TILES.sports = SPORT_IDS.filter(k => SPORTS[k].sessions).flatMap((k, i) => { const s = SPORTS[k], first = s.order[0];
+  return [[`sport:${k}:s:${first}`, `${s.label}: ${s.sessions[first][0]}`, SPORT_COL[i % SPORT_COL.length]], [`sport:${k}:t:0`, s.strength[0][0], SPORT_COL[(i + 3) % SPORT_COL.length]]]; });
+function catWorkout(id) {
+  const lv = { beginner: 0, intermediate: 1, advanced: 2 }[coachParams(P.profile).level] || 0;
+  if (id.startsWith("cat:")) { const c = CAT_LIB[id.slice(4)]; if (!c) return null;
+    return { day: "Extra", title: c[0], focus: c[1], exercises: c[3].map(([n, sets, reps]) => ({ name: n, sets, reps, load: "bodyweight", rest_sec: c[2] })), lib: id }; }
+  const [, sp, kind, key] = id.split(":"), s = SPORTS[sp]; if (!s || !s.sessions) return null;
+  const tg = (P.profile.sport === sp && P.profile.sport_target) || (s.targets && s.targets[0][0]);
+  if (kind === "t") { const [title, focus, blocks] = s.strength[Number(key)] || s.strength[0]; return { day: "Extra", title, focus, exercises: sportBlocks(blocks, lv, s, tg).map(x => ({ ...x, load: "", rest_sec: 90 })), lib: id }; }
+  const ss = s.sessions[key]; if (!ss) return null;
+  return { day: "Extra", title: `${s.label}: ${ss[0]}`, focus: ss[1], exercises: sportBlocks(ss[2], lv, s, tg), lib: id };
+}
 function libWorkout(id) {
   if (String(id).startsWith("prog:")) return progDay(id);
+  if (/^(cat|sport):/.test(String(id))) return catWorkout(String(id));
   const pr = P.profile, c = coachParams(pr), name = (WORKOUT_LIB.find(x => x[0] === id) || [])[1] || id;
   let exercises;
   if (BW_LIB[id]) { const lv = (WORKOUT_LIB.find(x => x[0] === id) || [])[3];
@@ -9966,7 +10224,7 @@ function renderPlanEx(d, j) {
   const pid = exPhotoFor(x.name);   // real photos of a person doing it (public domain); the illustration if there are none
   const fig = (part, n, cap) => { const ss = [...(pid ? exPhotoSrcs(pid, n - 1) : []), exArt(mo.id, part)];
     return `<figure class="gfig${pid ? " gphoto" : ""}"><img src="${esc(ss[0])}" data-srcs="${esc(JSON.stringify(ss))}" alt="${esc(x.name)}: ${esc(cap.toLowerCase())}" loading="${n > 1 ? "lazy" : "eager"}" data-gfallback="${mo.id}"><figcaption><span class="gnum">${n}</span>${cap}</figcaption></figure>`; };
-  return `<div class="pdhero pex gbook" style="--wl:${ui.pdv.kind === "lib" ? (WORKOUT_LIB.find(z => z[0] === ui.pdv.id) || [])[2] : ui.pdv.kind === "custom" ? esc(d.col || "var(--brand-deep)") : "var(--brand-deep)"}">
+  return `<div class="pdhero pex gbook" style="--wl:${ui.pdv.kind === "lib" ? ((WORKOUT_LIB.find(z => z[0] === ui.pdv.id) || [])[2] || "#1F5A43") : ui.pdv.kind === "custom" ? esc(d.col || "var(--brand-deep)") : "var(--brand-deep)"}">
       <button class="ib pdback" id="back" aria-label="Back">${ic("back")}</button>
       <div class="gplate" role="group" aria-label="How the movement looks">${fig("start", 1, "Start position")}${fig("finish", 2, "Finish position")}${pid ? `<p class="gcredit">Photos: free-exercise-db, public domain</p>` : ""}${kg ? `<span class="prkg num">${esc(wtShow(kg))} ${wtUnit()}</span>` : ""}</div>
     </div>
@@ -9995,7 +10253,7 @@ function renderPlan() {
   const feat = todays || (plan ? (plan.days.find(d => WEEK.indexOf(d.day) > WEEK.indexOf(td)) || plan.days[0]) : null);
   const wLock = workoutsLocked();
   if (wLock) { ui.pdv = null; ui.pex = null; if (ui.planView === "workout" && !ui.planViewPicked) ui.planView = "diet"; }
-  if (plan && ui.pdv) { const vd = planViewDay(); if (vd) { if (!ui.planMeta) ui.planMeta = { setsOf: (d) => d.exercises.reduce((n, x) => n + (Number(x.sets) || 0), 0), minsOf: (d) => Math.max(10, Math.round(d.exercises.reduce((n, x) => n + (Number(x.sets) || 0) * ((Number(x.rest_sec) || 60) + 45), 0) / 60 + 5)) };
+  if (plan && ui.pdv) { const vd = planViewDay(); if (vd) { if (!ui.planMeta) ui.planMeta = { setsOf: (d) => d.exercises.reduce((n, x) => n + (Number(x.sets) || 0), 0), minsOf: (d) => Math.max(10, Math.round(d.exercises.reduce((n, x) => n + exSecs(x), 0) / 60 + 5)) };
     if (ui.pdv.kind === "lib" && ui.libDay && ui.libDay.lib === ui.pdv.id) return renderPlanDay(ui.libDay); if (ui.pdv.kind === "custom" && ui.libDay) return renderPlanDay(ui.libDay); return renderPlanDay(vd); } ui.pdv = null; ui.pex = null; }
   if (plan && ui.prog && !wLock) { const pg = PROGRAMS.find(x => x.id === ui.prog); if (pg) return renderProgram(pg); ui.prog = null; }
   let h = `${planHead("plan")}<div class="pad screen">`;
@@ -10005,7 +10263,7 @@ function renderPlan() {
     const pw = programWeek(), mon = mondayOf(tk), goal = GOALS.find(g => g.id === pr.goal);
     const doneOn = (day) => workouts.list.some(x => x.d === addDays(mon, WEEK.indexOf(day)));
     const setsOf = (d) => d.exercises.reduce((n, x) => n + (Number(x.sets) || 0), 0);
-    const minsOf = (d) => Math.max(10, Math.round(d.exercises.reduce((n, x) => n + (Number(x.sets) || 0) * ((Number(x.rest_sec) || 60) + 45), 0) / 60 + 5));
+    const minsOf = (d) => Math.max(10, Math.round(d.exercises.reduce((n, x) => n + exSecs(x), 0) / 60 + 5));
     const doneN = plan.days.filter(d => doneOn(d.day)).length, avgMin = Math.round(plan.days.reduce((n, d) => n + minsOf(d), 0) / plan.days.length);
     ui.planMeta = { setsOf, minsOf };
     const d0 = days.get(tk); if (!d0 && !ui.planDayLoading) { ui.planDayLoading = true; loadDay(tk).then(() => { ui.planDayLoading = false; if (screen === "plan") render(); }); }
@@ -10055,6 +10313,7 @@ function renderPlan() {
       // the week as day cards: the next workout carries START; tap a card for that day's exercises
       const nextI = plan.days.indexOf(todays && !doneOn(td) ? todays : (plan.days.find(d => WEEK.indexOf(d.day) > WEEK.indexOf(td) && !doneOn(d.day)) || plan.days.find(d => !doneOn(d.day)) || feat));
       let k = 0;
+      h += sportGuideHtml(plan);
       h += `<div class="wkdays">${WEEK.map(n => { const pd = plan.days.find(d => d.day === n);
         if (!pd) return `<div class="wkday rest ${n === td ? "now" : ""}"><span class="wkn"><span class="tiny">${n}</span>${ic("moon")}</span><span class="grow"><span class="strong" style="display:block">Rest day</span><span class="caption">A walk or some stretching is enough.</span></span></div>`;
         const i = plan.days.indexOf(pd), dn = doneOn(n), isNext = i === nextI && !dn; k++;
@@ -10068,13 +10327,12 @@ function renderPlan() {
           ${isNext ? `<button class="btn wkstart" data-start="${i}" id="start-feat">${ic("play")}Start ${n === td ? "today's workout" : "next workout"}</button>` : ""}
         </section>`; }).join("")}</div>`;
       h += customSectionHtml(minsOf);
-      h += `<div class="between" style="margin-top:6px"><h2 class="title" style="margin:0">Workout library</h2><span class="caption">Extra workouts by body part</span></div>
-        <div class="wlib">${WORKOUT_LIB.filter(x => !x[3]).map(([id, name, col]) => { const w = libWorkout(id);
-          return `<button class="wltile" data-lib="${id}" style="--wl:${col}"><span class="wlmeta"><span class="tiny"><span>${w.exercises.length} exercises</span> · <span>${minsOf(w)} min</span></span><span class="wlname">${esc(name)}</span></span><span class="wlfig" aria-hidden="true" data-snap="${esc(w.exercises[0].name)}" data-px="240">${moveSvg(moveFor(w.exercises[0].name).id, 92)}</span></button>`; }).join("")}</div>`;
-      { const myLv = coachParams(pr).level;   // the same three levels as the gym and home plans, with nothing but the floor and a chair
-        h += `<div class="between" style="margin-top:6px"><h2 class="title" style="margin:0">Bodyweight workouts</h2><span class="caption">No equipment, by level</span></div>
-        <div class="wlib">${WORKOUT_LIB.filter(x => x[3]).map(([id, name, col, lv]) => { const w = libWorkout(id);
-          return `<button class="wltile" data-lib="${id}" style="--wl:${col}"><span class="wlmeta"><span class="tiny"><span>${w.exercises.length} exercises</span> · <span>${minsOf(w)} min</span></span><span class="wlname">${esc(LEVEL_INFO[lv].title)}</span>${lv === myLv ? `<span class="wllv">Right for you</span>` : ""}</span><span class="wlfig" aria-hidden="true" data-snap="${esc(w.exercises[0].name)}" data-px="240">${moveSvg(moveFor(w.exercises[0].name).id, 92)}</span></button>`; }).join("")}</div>`; }
+      { const cat = ui.libCat || "gym", myLv = coachParams(pr).level;
+        h += `<div class="between" style="margin-top:6px"><h2 class="title" style="margin:0">Workout library</h2><span class="caption">Ready workouts by category</span></div>
+        <div class="row wrap libcats" role="tablist" aria-label="Workout categories">${LIB_CATS.map(([k, l]) => `<button class="chip" role="tab" data-libcat="${k}" aria-selected="${cat === k}" aria-pressed="${cat === k}">${l}</button>`).join("")}</div>
+        <div class="wlib">${(CAT_TILES[cat] || []).map(([id, name, col]) => { const w = libWorkout(id); if (!w || !w.exercises.length) return "";
+          const lv = (WORKOUT_LIB.find(x => x[0] === id) || [])[3];
+          return `<button class="wltile" data-lib="${esc(id)}" style="--wl:${col}"><span class="wlmeta"><span class="tiny"><span>${w.exercises.length} exercises</span> · <span>${minsOf(w)} min</span></span><span class="wlname">${esc(name)}</span>${lv && lv === myLv ? `<span class="wllv">Right for you</span>` : ""}</span><span class="wlfig" aria-hidden="true" data-snap="${esc(w.exercises[0].name)}" data-px="240">${moveSvg(moveFor(w.exercises[0].name).id, 92)}</span></button>`; }).join("")}</div>`; }
       h += programsSectionHtml(minsOf);
     } else {
       h += `<section class="card" style="gap:12px">${plan.summary ? `<p>${esc(plan.summary)}</p>` : ""}
@@ -10239,6 +10497,8 @@ function bindPlan() {
   $$("[data-pday]").forEach(b => b.onclick = () => openDay({ kind: "plan", i: Number(b.dataset.pday) }));
   $$("[data-pday-open]").forEach(b => b.onclick = () => openDay({ kind: "plan", i: Number(b.dataset.pdayOpen) }));
   $$("[data-lib]").forEach(b => b.onclick = () => openDay({ kind: "lib", id: b.dataset.lib }));
+  { const sg = $(".sportguide"); if (sg) sg.ontoggle = () => { ui.sportGuideOpen = sg.open; }; }
+  $$("[data-libcat]").forEach(b => b.onclick = () => { ui.libCat = b.dataset.libcat; const y = window.scrollY; render(); window.scrollTo(0, y); });
   $$("[data-prog]").forEach(b => b.onclick = () => { ui.prog = b.dataset.prog; window.scrollTo(0, 0); render(); });
   $$("[data-progf]").forEach(b => b.onclick = () => { ui.progF = b.dataset.progf; buzz(6); render(); });
   if (ui.prog && !ui.pdv) { const back = $("#back"); if (back) back.onclick = () => { ui.prog = null; window.scrollTo(0, 0); render(); }; }
@@ -10277,7 +10537,7 @@ function bindPlan() {
   });
   const regen = async () => {
     ui.planStatus = { text: "Writing a fresh workout and meal plan. This takes about a minute." }; render();
-    try { P.plan = cleanPlan(await aiPrompt("plan", () => sample.json(PLAN_PROMPT(P.profile, P.targets), { cache: false, local: () => localPlan(P.profile, P.targets), task: { kind: "plan", data: { profile: P.profile, targets: P.targets } } }))); delete P.planError; ui.planStatus = null; await saveProfile(); toast("New plan ready"); }
+    try { P.plan = cleanPlan(await aiPrompt("plan", () => sample.json(PLAN_PROMPT(P.profile, P.targets), { cache: false, local: () => localPlan(P.profile, P.targets), task: { kind: "plan", data: { profile: P.profile, targets: P.targets } } }))); P.plan = applySport(P.plan, P.profile); delete P.planError; ui.planStatus = null; await saveProfile(); toast("New plan ready"); }
     catch (e) { ui.planStatus = { text: errText(e), err: true }; }
     if (screen === "plan") render();
   };
