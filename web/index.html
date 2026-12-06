@@ -12132,7 +12132,7 @@ const PRO_SCREENS = { plan: ["Workouts", "dumbbell"], coach: ["AI Coach", "spark
   strength: ["Strength & PRs", "dumbbell"], autopilot: ["Autopilot", "auto"], insights: ["Smart Insights", "spark"] };
 const proLocked = (scr) => workoutsLocked() && !!PRO_SCREENS[scr];
 const lockTag = (id) => proLocked(id) ? `<span class="protag">${ic("lock")}Pro</span>` : "";
-function proForWorkouts() { if (canBuy()) openUpgrade(); else toast("This is part of FitPilot Pro."); }
+function proForWorkouts() { if (canBuy()) openUpgrade("plan"); else toast("This is part of FitPilot Pro."); }
 function proLockHtml(scr) { const [name, icon] = PRO_SCREENS[scr] || ["This", "spark"];
   return `<section class="card prolock" id="pro-lock"><span class="wklock-ic">${ic(icon)}</span>
     <h2 class="prolock-h">${esc(name)} is part of FitPilot Pro</h2>
@@ -12147,7 +12147,7 @@ function workoutLockHtml(small) {
     <button class="btn sm" data-wk-pro style="align-self:flex-start">${ic("spark")}${canBuy() ? "Go Pro" : "See Pro"}</button></section>`;
 }
 document.addEventListener("click", (e) => { const b = e.target.closest && e.target.closest("[data-wk-pro]"); if (b) { e.preventDefault(); e.stopPropagation(); proForWorkouts(); } }, true);
-function showTrialEnded() { if (!trialOver() || screen === "upgrade") return; ui.trialShown = true; ui.drawer = false; ui.sheet = "trial"; renderLayer(); }
+function showTrialEnded() { if (!trialOver() || screen === "upgrade") return; if (canBuy()) return openUpgrade(null, null); ui.trialShown = true; ui.drawer = false; ui.sheet = "trial"; renderLayer(); }
 
 // ---- free version and ads ----
 const ADS = { cfg: null, started: false, busy: false, due: false };
@@ -12392,7 +12392,8 @@ const wtUnit = () => (US() ? "lb" : "kg");
 const wtHint = () => (US() ? "Enter a weight in lb, for example 160" : "Enter a weight in kg, for example 72.5");
 i18nStart();
 function markFreeUsedUp() { const N = promptMax(); LSX.set("fp:free", { day: dayKey(), used: Math.max(freeUsed(), Number.isFinite(N) ? N : freeMax()) }); }
-function showFreeLimit(msg) { ui.freeMsg = msg || null; ui.drawer = false; ui.sheet = "freelimit"; renderLayer(); }
+function showFreeLimit(msg) { if (canBuy() && access().mode === "free" && screen !== "upgrade") return openUpgrade(null, msg || "You've used today's free AI prompts. Go Pro for more.");
+  ui.freeMsg = msg || null; ui.drawer = false; ui.sheet = "freelimit"; renderLayer(); }
 function showFreeIntro() { LSX.set("fp:freeIntro", 1); ui.freeIntroSeen = true; ui.drawer = false; ui.sheet = "freeintro"; renderLayer(); }
 // the free version's one-time intro is still to come (it opens on the journal); the visit's first ad waits for it
 // The app opens straight into the journal with no sheets to answer; the free version's limits show in the strip
@@ -12523,7 +12524,7 @@ function bindAdsPrivacy() {
   const ap = $("#ads-personal"); if (ap) ap.onclick = () => { LSX.set("fp:adsPersonal", LSX.get("fp:adsPersonal") === "yes" ? "no" : "yes"); render(); };
   const ac = $("#ads-consent"); if (ac) ac.onclick = () => { window.fpAds.manageConsent().catch(() => {}); };
 }
-function openUpgrade() { if (!canBuy()) return; BILL.msg = null; BILL.from = screen && screen !== "upgrade" ? screen : null; BILL.slide = 0; BILL.carHold = false; ui.sheet = null; renderLayer(); go("upgrade"); loadWeekForPaywall(); }
+function openUpgrade(want = null, note = null) { if (!canBuy()) return; BILL.msg = null; BILL.want = PRO_SCREENS[want] ? want : null; BILL.note = note; BILL.from = screen && screen !== "upgrade" ? screen : null; BILL.slide = 0; BILL.carHold = false; ui.sheet = null; renderLayer(); go("upgrade"); loadWeekForPaywall(); }
 async function loadWeekForPaywall() { try { const w = await weekStats(); BILL.week = w; if (screen === "upgrade") render(); } catch {} }
 const defaultCurrency = () => {
   const ps = BILL.cfg.providers, inr = ps.includes("razorpay"), usd = ps.includes("stripe") || ps.includes("paypal");
@@ -12619,8 +12620,8 @@ function renderPaywall() {
   return `<div class="shell fade pw">
     <div class="pw-top pad"><button class="ib" id="pw-close" aria-label="Back">${ic("back")}</button></div>
     <div class="pw-body pad">
-      <p class="pw-kick">${kicker}</p>
-      <h1 class="pw-h">${free ? `${proMax()} AI chats a day and no ads with FitPilot Pro` : locked ? "Subscribe to FitPilot Pro to continue" : "Keep going with FitPilot Pro"}</h1>
+      <p class="pw-kick">${BILL.note ? esc(BILL.note) : kicker}</p>
+      <h1 class="pw-h">${BILL.want ? `${esc(PRO_SCREENS[BILL.want][0])} ${/s$/.test(PRO_SCREENS[BILL.want][0]) ? "are" : "is"} part of FitPilot Pro` : free ? `${proMax()} AI chats a day and no ads with FitPilot Pro` : locked ? "Subscribe to FitPilot Pro to continue" : "Keep going with FitPilot Pro"}</h1>
       <ul class="pw-checks">${checks.map(t => `<li>${ic("check")}<span>${t}</span></li>`).join("")}</ul>
       <div class="pw-car" role="region" aria-roledescription="carousel" aria-label="What Pro gives you">
         <div class="pw-track" id="pw-track">${slides.map((x, i) => `<div class="pw-slide" role="group" aria-roledescription="slide" aria-label="${i + 1} of ${slides.length}"><span class="pw-sico">${ic(x.icon)}</span><p class="pw-sh">${esc(x.h)}</p><p class="pw-st">${esc(x.t)}</p></div>`).join("")}</div>
@@ -12659,7 +12660,7 @@ function renderPaywall() {
     </div></div>`;
 }
 function bindPaywall() {
-  $("#pw-close").onclick = () => { clearInterval(pwTimer); screen = BILL.from || null; BILL.from = null; BILL.msg = null; render(); };
+  $("#pw-close").onclick = () => { clearInterval(pwTimer); screen = BILL.from || null; BILL.from = null; BILL.want = null; BILL.note = null; BILL.msg = null; render(); };
   const pick = (id) => { if (BILL.plan === id) return; BILL.plan = id; BILL.focus = `[data-plan="${id}"]`; render(); };
   $$("[data-plan]").forEach(b => b.onclick = () => pick(b.dataset.plan));
   const grp = $(".pw-plans"); if (grp) grp.onkeydown = (e) => {
@@ -12675,7 +12676,7 @@ function bindPaywall() {
     const m = b.dataset.paymethod; if (BILL.busy) return; BILL.busy = m; BILL.msg = null; render();
     try {
       const r = await window.fpBilling.checkout("razorpay", BILL.pass, m, "INR", BILL.promo ? BILL.promo.code : undefined);
-      if (r && r.license) { clearInterval(pwTimer); BILL.lic = r.license; BILL.forceLocked = false; BILL.busy = null; screen = BILL.from || null; BILL.from = null; ui.sheet = null; render(); toast("Welcome to FitPilot Pro!"); buzz([30, 60, 30, 60, 90]); return; }
+      if (r && r.license) { clearInterval(pwTimer); BILL.lic = r.license; BILL.forceLocked = false; BILL.busy = null; screen = BILL.want || BILL.from || null; BILL.from = null; BILL.want = null; ui.sheet = null; render(); toast("Welcome to FitPilot Pro!"); buzz([30, 60, 30, 60, 90]); return; }
     } catch (e) { BILL.msg = { text: e && e.message ? e.message : "The payment didn't go through. You haven't been charged.", err: !(e && e.code === "cancelled") }; }
     BILL.busy = null; render();
   });
@@ -12683,7 +12684,7 @@ function bindPaywall() {
     const p = b.dataset.pay; if (BILL.busy) return; BILL.busy = p; BILL.msg = null; render();
     try {
       const r = await window.fpBilling.checkout(p, BILL.plan, null, BILL.cur, BILL.promo ? BILL.promo.code : undefined);
-      if (r && r.license) { clearInterval(pwTimer); BILL.lic = r.license; BILL.forceLocked = false; BILL.busy = null; screen = BILL.from || null; BILL.from = null; ui.sheet = null; render(); toast("Welcome to FitPilot Pro!"); buzz([30, 60, 30, 60, 90]); return; }
+      if (r && r.license) { clearInterval(pwTimer); BILL.lic = r.license; BILL.forceLocked = false; BILL.busy = null; screen = BILL.want || BILL.from || null; BILL.from = null; BILL.want = null; ui.sheet = null; render(); toast("Welcome to FitPilot Pro!"); buzz([30, 60, 30, 60, 90]); return; }
       if (r && r.redirect) { setTimeout(() => { if (BILL.busy === p) { BILL.busy = null; if (screen === "upgrade") render(); } }, 4000); return; } // leaving for Stripe or PayPal
     } catch (e) { BILL.msg = { text: e && e.message ? e.message : "The payment didn't go through. You haven't been charged.", err: !(e && e.code === "cancelled") }; }
     BILL.busy = null; render();
@@ -12702,7 +12703,7 @@ function bindPaywall() {
   rb.onclick = () => { f.hidden = !f.hidden; rb.setAttribute("aria-expanded", String(!f.hidden)); if (!f.hidden) $("#restore-code").focus(); };
   f.onsubmit = async (e) => {
     e.preventDefault(); const code = $("#restore-code").value;
-    try { BILL.lic = await window.fpBilling.restore(code); BILL.forceLocked = false; clearInterval(pwTimer); screen = BILL.from || null; BILL.from = null; ui.sheet = null; toast("Pro restored on this device"); render(); }
+    try { BILL.lic = await window.fpBilling.restore(code); BILL.forceLocked = false; clearInterval(pwTimer); screen = BILL.want || BILL.from || null; BILL.from = null; BILL.want = null; ui.sheet = null; toast("Pro restored on this device"); render(); }
     catch (er) { BILL.msg = { text: (er && er.message) || "That code didn't work.", err: true }; render(); }
   };
   if (BILL.focus) { const el = $(BILL.focus); BILL.focus = null; if (el) el.focus(); }
@@ -13178,6 +13179,8 @@ async function render() {
   if (!P || !P.targets || ob.editing) return renderOnboarding();
   if (S.day) return renderSession();
   const root = $("#root");
+  if (proLocked(screen) && canBuy()) { const want = screen;   // free version: a paid feature opens the payment form, and Back returns to where you were
+    screen = navParent === "explore" ? "explore" : navParent ? "hub:" + navParent : null; navParent = null; return openUpgrade(want); }
   if (proLocked(screen)) { root.innerHTML = `<div class="shell">${hdr(PRO_SCREENS[screen][0])}<div class="pad screen">${proLockHtml(screen)}</div></div>`;
     $("#back").onclick = () => { screen = navParent === "explore" ? "explore" : navParent ? "hub:" + navParent : null; navParent = null; render(); }; window.scrollTo(0, 0); return; }   // free version: no way in
   if (screen === "streak") { ui.weekTab = "streak"; screen = "summary"; }
