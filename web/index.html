@@ -1552,6 +1552,22 @@ body:has(#layer .fullscreen) #root .dock, body.in-session #root .dock { display:
 .card.welcome { border: 1px solid color-mix(in srgb, var(--brand) 35%, transparent); }
 .snap3d { display: block; width: 100%; height: 100%; object-fit: contain; animation: snapin .25s ease-out; }
 @keyframes snapin { from { opacity: 0; } }
+/* ---- motion: one entrance per screen, rings that draw, numbers that count, photos that move ---- */
+.snapalt { position: absolute; inset: 0; animation: snapflip 3.2s ease-in-out infinite; }
+.exthumb.is3d, .progfig.is3d { position: relative; }
+@keyframes snapflip { 0%, 30% { opacity: 0; } 50%, 80% { opacity: 1; } 100% { opacity: 0; } }
+.mv-ring .ringv { animation: ringdraw 1.1s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes ringdraw { from { stroke-dashoffset: var(--c); } }
+.mv-bar .bar i { animation: bargrow .9s cubic-bezier(.2, .8, .2, 1) both; transform-origin: left; }
+@keyframes bargrow { from { transform: scaleX(0); } }
+.mv-in { animation: mvrise .55s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--i, 0) * 55ms); }
+@keyframes mvrise { from { opacity: 0; transform: translateY(14px) scale(.985); } }
+.gplate .gfig img, .wspics img { animation: mvphoto .8s ease-out both; }
+@keyframes mvphoto { from { opacity: 0; transform: scale(1.04); } }
+.gplate.mvplay .gfig:last-of-type img { animation: mvphoto .8s ease-out both, gpulse 3.2s ease-in-out 1s infinite; }
+@keyframes gpulse { 0%, 100% { filter: none; } 50% { filter: brightness(1.06) saturate(1.08); } }
+@media (prefers-reduced-motion: reduce) { .snapalt, .mv-ring .ringv, .mv-bar .bar i, .mv-in, .gplate .gfig img, .wspics img { animation: none !important; } .snapalt { display: none; } }
+
 @media (prefers-reduced-motion: reduce) { .snap3d { animation: none; } }
 .pdfig.is3d { width: 200px; height: 200px; top: 24px; right: -4px; }
 .exthumb.is3d { overflow: hidden; }
@@ -3274,7 +3290,7 @@ function ring(size, stroke, value, color, inner = "", track = "var(--sunken)") {
   const r = (size - stroke) / 2, c = 2 * Math.PI * r, v = Math.max(0, Math.min(1, value || 0));
   return `<span class="ring" style="width:${size}px;height:${size}px"><svg width="${size}" height="${size}" aria-hidden="true">
     <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="${track}" stroke-width="${stroke}"/>
-    <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="${color}" stroke-width="${stroke}" stroke-linecap="round" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c * (1 - v)).toFixed(1)}"/>
+    <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="${color}" stroke-width="${stroke}" stroke-linecap="round" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c * (1 - v)).toFixed(1)}" class="ringv" style="--c:${c.toFixed(1)}"/>
   </svg>${inner}</span>`;
 }
 const bar = (v, color = "var(--brand)", track) => `<div class="bar" ${track ? `style="background:${track}"` : ""}><i style="width:${(Math.max(0, Math.min(1, v || 0)) * 100).toFixed(1)}%;background:${color}"></i></div>`;
@@ -8657,10 +8673,40 @@ function fp3dThumbs() {   // exercise thumbnails: a real start photo, else the s
   document.querySelectorAll("[data-snap]:not([data-snapping])").forEach(el => { el.dataset.snapping = "1";
     const ss = exPhotoSrcs(exPhotoFor(el.dataset.snap) || "Bodyweight_Squat", 0); let k = 0;
     const img = new Image(); img.alt = ""; img.className = "snap3d"; img.decoding = "async";
-    img.onload = () => { if (el.isConnected) { img.classList.toggle("snapphoto", /exercise-photos|free-exercise-db/.test(img.src)); el.replaceChildren(img); el.classList.add("is3d"); } };
+    img.onload = () => { if (!el.isConnected) return; img.classList.toggle("snapphoto", /exercise-photos|free-exercise-db/.test(img.src)); el.replaceChildren(img); el.classList.add("is3d");
+      if (!el.closest(".wkthumbs")) {   // the finish photo fades in and out over the start one: the exercise moves
+        const alt = new Image(); alt.alt = ""; alt.decoding = "async"; alt.className = "snap3d snapphoto snapalt";
+        alt.style.animationDelay = `${(-Math.random() * 3).toFixed(2)}s`;
+        alt.onload = () => { if (el.isConnected) el.appendChild(alt); }; alt.src = img.src.replace(/\/0\.jpg$/, "/1.jpg"); } };
     img.onerror = () => { k += 1; if (k < ss.length) img.src = ss[k]; else el.classList.add("nophoto"); }; img.src = ss[0]; });
 }
 { let t = 0; new MutationObserver(() => { clearTimeout(t); t = setTimeout(fp3dThumbs, 60); }).observe(document.documentElement, { childList: true, subtree: true }); }
+
+// ---- motion: when a new screen opens, its cards rise in one after another, rings draw, bars grow and numbers count up.
+// A redraw of the same screen (a tap, a set ticked) stays still, so the motion never gets in the way. Off with reduced motion.
+const fpMotion = (() => {
+  let last = "", t = 0; const still = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };
+  const keyOf = () => { const r = document.querySelector("#layer .fullscreen h1, #layer .sheet h2, #root h1, #root .hdr"); return (r ? r.textContent : "") + "|" + (document.querySelector("#layer .fullscreen, #layer .sheet") ? "L" : "R"); };
+  const count = (el) => { const m = el.textContent.trim().match(/^([^\d]*)([\d,]+(?:\.\d+)?)(.*)$/); if (!m || el.dataset.mvc) return;
+    const to = Number(m[2].replace(/,/g, "")), dec = (m[2].split(".")[1] || "").length, comma = m[2].includes(","); if (!isFinite(to) || to <= 0) return;
+    el.dataset.mvc = "1"; const t0 = performance.now(), dur = Math.min(1200, 500 + to * 4);
+    const fmtN = (v) => { const x = v.toFixed(dec); return comma ? Number(x).toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec }) : x; };
+    const step = (now) => { if (!el.isConnected) return; const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      el.textContent = m[1] + fmtN(to * e) + m[3]; if (k < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step); };
+  const play = () => { const key = keyOf(); if (key === last) return; last = key; if (still()) return;
+    const scope = document.querySelector("#layer .fullscreen, #layer .sheet") || document.querySelector("#root");
+    if (!scope) return;
+    scope.classList.remove("mv-ring", "mv-bar"); void scope.offsetWidth; scope.classList.add("mv-ring", "mv-bar");
+    setTimeout(() => scope.classList.remove("mv-bar"), 1400);
+    let i = 0; scope.querySelectorAll(".screen > .card, .screen > section, .screen > .row, .wkday, .wltile, .pdrow, .wsex, .pdstats > div, .gsec, .libcats, .progcard").forEach(el => {
+      if (i > 14) return; el.style.setProperty("--i", i++); el.classList.remove("mv-in"); void el.offsetWidth; el.classList.add("mv-in");
+      el.addEventListener("animationend", () => el.classList.remove("mv-in"), { once: true }); });
+    scope.querySelectorAll(".hero-num, .pdstats .num, .ring .tiny.num, .ring .num").forEach(count);
+    const gp = scope.querySelector(".gplate"); if (gp) gp.classList.add("mvplay"); };
+  new MutationObserver(() => { clearTimeout(t); t = setTimeout(play, 30); }).observe(document.documentElement, { childList: true, subtree: true });
+  return { play };
+})();
 
 // ---- My workouts: workouts you build yourself, kept with your plan ----
 const CW_COLORS = ["#1F5A43", "#8A4B2A", "#3D4C8C", "#5B3E86", "#22566B", "#7A3B4F", "#4F5B2A", "#2F3A40"];
