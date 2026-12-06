@@ -6405,8 +6405,6 @@ function exPhotoFor(name) {
 }
 // where the photos load from, tried in turn: next to the page (the website and store apps ship the common ones, and the
 // server fetches any other), the server for the store apps, then the public set on GitHub
-// the target-muscle pictures: the same real photos with the worked muscles painted on (tools/paint_muscles.py), start and
-// finish; the anatomy map (front and back) where a photo couldn't be painted, or if the painted photo doesn't load
 function exPhotoSrcs(id, n) {
   const c = window.FITPILOT_CONFIG || {}, path = `exercise-photos/${encodeURIComponent(id)}/${n}.jpg`;
   const out = [path];
