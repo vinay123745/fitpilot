@@ -68,48 +68,26 @@ Do this **after step 6**. Play Console lets you create subscriptions only once t
 - [ ] `https://fitpilotcoach.com/privacy.html` and `https://fitpilotcoach.com/delete-account.html` open.
 - [ ] You have a Google Play developer account (25 USD, one time). Personal accounts need an ID check.
 
-## 4. Build the Android app (no coding, about 10 minutes)
+## 4. Build the Android app (phone-only, no website needed)
 
-1. Go to **pwabuilder.com**, enter `https://fitpilotcoach.com` and press **Start**.
-2. Choose **Package for stores → Android → Generate package**. Under **All settings**, fill in:
+FitPilot for Android carries the whole app inside it (folder `mobile/`, built with Capacitor):
 
-   | Field | Value |
-   |---|---|
-   | Package ID | `com.fitpilotcoach.app` (it can never be changed later) |
-   | App name | `FitPilot` |
-   | Short name | `FitPilot` |
-   | App version | `1.0.0` |
-   | Version code | `1` (add 1 for every update you upload) |
-   | Host | `fitpilotcoach.com` |
-   | Start URL | `/?source=play` (**important**: this is what turns off selling in the app) |
-   | Theme colour, Background colour, Navigation colour | `#0F3B2C` |
-   | Display mode | Standalone |
-   | Notification delegation | On |
-   | Location delegation | Off |
-   | Google Play billing | **On** (this is what lets the app use Google Play's payment sheet) |
-   | Signing key | Create new |
+- It needs no website and works offline: food logging from the built-in food tables, plans, workouts with photos, trackers, the quiz, the notebook, and the coach, answered by FitPilot's own engine on the phone.
+- Photo logging and the AI service are left out.
+- Pro is sold with Google Play Billing (`pro_monthly`, `pro_yearly`) and checked on the phone.
+- Package `com.fitpilotcoach.app`, target Android 16 (API 36), runs on Android 7 and newer.
 
-3. Download the zip. It contains:
-   - `app-release-bundle.aab`, which you upload to Play;
-   - an `.apk` to test on your phone;
-   - `signing.keystore` and `signing-key-info.txt`. **Keep these two safe and private, with a backup.** You need them for every update.
-   - `assetlinks.json`.
-4. Install the `.apk` on your Android phone and check that it opens without a browser address bar.
+**Build it, either way:**
+- **GitHub:** connect GitHub to Claude (claude.ai → Settings → Connectors → GitHub). The **Android build** workflow then makes the `.aab` and an APK.
+- **Android Studio:**
+  1. Unzip `FitPilot-Android-Studio.zip` and open `mobile/android`.
+  2. Choose Build → Generate Signed App Bundle or APK.
+  3. Pick `fitpilot-upload.keystore` with alias `fitpilot` (the password is in `KEEP-THIS-SAFE.txt`).
 
-## 5. Link the app to your website
-
-Without this link, the app shows a browser bar at the top.
-
-1. In Play Console, open your app → **Test and release → Setup → App signing**, and copy the **SHA-256 certificate fingerprint**. Play re-signs your app, so use this one, not your upload key's.
-2. In Render → Environment, set:
-   - `ANDROID_SHA256` to that fingerprint (it looks like `AB:CD:…`, 32 pairs);
-   - `ANDROID_PACKAGE` to `com.fitpilotcoach.app`.
-3. Redeploy, then open `https://fitpilotcoach.com/.well-known/assetlinks.json`. It should show your package name and fingerprint.
-4. If you also want the version you sideloaded to work full screen, add the fingerprint from `signing-key-info.txt` to `ANDROID_SHA256` as well, separated by a comma.
+**Keep the upload key safe** (`FitPilot-upload-key.zip`). Every update must be signed with it.
 
 ## 6. Play Console: create the app
 
-When the app is live, set `PLAY_STORE_URL` in Render to `https://play.google.com/store/apps/details?id=com.fitpilotcoach.app`. From then on, the website's "Download" button on Android phones opens the Play Store listing.
 
 
 **Create app:**
