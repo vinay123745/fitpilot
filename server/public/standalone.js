@@ -40,27 +40,31 @@
   // which payment methods the sheet shows for each button
   function methodBlock(m) {
     if (m === "card") return { method: "card" };
+    if (m === "paypal") return { method: "wallet", wallets: ["paypal"] };
     if (m === "amazonpay") return { method: "wallet", wallets: ["amazonpay"] };
     if (m === "gpay") return { method: "upi", flows: ["intent", "qr"], apps: ["google_pay"] };
     if (m === "phonepe") return { method: "upi", flows: ["intent", "qr"], apps: ["phonepe"] };
     return { method: "upi", flows: ["intent", "qr"] };
   }
-  function razorpay(plan, method, promo) {
-    return Promise.all([loadRazorpay(), call("/api/pay/razorpay/start", { plan: plan, promo: promo })]).then(function (r) {
+  function razorpay(plan, method, promo, currency) {
+    currency = String(currency || "INR").toUpperCase();
+    return Promise.all([loadRazorpay(), call("/api/pay/razorpay/start", { plan: plan, promo: promo, currency: currency })]).then(function (r) {
       var o = r[1];
       LS.set("fp:pending", { provider: "razorpay", order_id: o.order_id || null, subscription_id: o.subscription_id || null, at: now() });
       return new Promise(function (resolve, reject) {
         var done = false;
         var opts = {
-          key: o.key, name: "FitPilot", description: "FitPilot Pro", currency: "INR", theme: { color: "#0E7A55" },
+          key: o.key, name: "FitPilot", description: "FitPilot Pro", currency: o.currency || currency, theme: { color: "#0E7A55" },
           handler: function (resp) {
             done = true;
             call("/api/pay/razorpay/verify", { order_id: resp.razorpay_order_id, subscription_id: resp.razorpay_subscription_id, payment_id: resp.razorpay_payment_id, signature: resp.razorpay_signature })
               .then(function (j) { LS.set("fp:pending", null); resolve({ license: keep(j.license) }); }, reject);
           },
           modal: { ondismiss: function () { if (!done) reject({ code: "cancelled", message: "Payment cancelled. You haven't been charged." }); } },
-          config: { display: { blocks: { pick: { name: "Pay with", instruments: [methodBlock(method)] } }, sequence: ["block.pick"], preferences: { show_default_blocks: method !== "card" && method !== "amazonpay" ? false : false } } },
         };
+        // one tapped method (Google Pay, PhonePe, card, PayPal...) opens straight on it; "any" shows every way Razorpay
+        // offers for that currency (UPI and cards in India; international cards and PayPal elsewhere)
+        if (method && method !== "any") opts.config = { display: { blocks: { pick: { name: "Pay with", instruments: [methodBlock(method)] } }, sequence: ["block.pick"], preferences: { show_default_blocks: false } } };
         if (o.order_id) { opts.order_id = o.order_id; opts.amount = o.amount; } else opts.subscription_id = o.subscription_id;
         var rz = new window.Razorpay(opts);
         rz.on("payment.failed", function (e) { done = true; reject({ code: "failed", message: (e && e.error && e.error.description ? e.error.description + ". " : "") + "You haven't been charged." }); });
@@ -96,7 +100,7 @@
     },
     preload: function () { loadRazorpay().catch(function () {}); },
     checkout: function (provider, plan, method, currency, promo) {
-      if (provider === "razorpay") return razorpay(plan, method || "upi", promo);
+      if (provider === "razorpay") return razorpay(plan, method || "any", promo, currency);
       if (provider === "stripe") return stripeCheckout(plan, currency, promo);
       return Promise.reject({ code: "failed", message: "That way to pay isn't available yet." });
     },

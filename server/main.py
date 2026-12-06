@@ -45,6 +45,10 @@ PUBLIC_URL = env("PUBLIC_URL").rstrip("/")
 LICENSE_SECRET = env("LICENSE_SECRET")
 SIGNING_OK = len(LICENSE_SECRET) >= 24 and "example" not in LICENSE_SECRET.lower()
 RZP_ID, RZP_SECRET = env("RAZORPAY_KEY_ID"), env("RAZORPAY_KEY_SECRET")
+# Razorpay International Payments (switch it on in the Razorpay Dashboard: Account & Settings > International payments).
+# With it on, people in every country pay through Razorpay in their own currency with Visa, Mastercard, Amex or PayPal;
+# India keeps UPI, Google Pay, PhonePe, cards and netbanking. RAZORPAY_INTERNATIONAL=0 keeps Razorpay to India only.
+RZP_INTL = env_bool("RAZORPAY_INTERNATIONAL", True)
 STRIPE_KEY = env("STRIPE_SECRET_KEY")
 TRIAL_DAYS = env_int("TRIAL_DAYS", 7)
 FREE_TIER = env_bool("FREE_TIER_ENABLED", True)
@@ -438,17 +442,31 @@ RZP_PLANS: dict[str, str] = {}
 RZP_LOCK = threading.Lock()
 
 
-def rzp_plan(plan: str, amount: int) -> str:
-    pinned = env(f"RAZORPAY_PLAN_{plan.upper()}")
-    if pinned and amount == minor("INR", PRICE_TABLE["prices"]["INR"][plan]):
+RZP_ZERO_DEC = {"JPY", "KRW", "VND", "CLP", "PYG", "UGX", "XAF", "XOF"}   # Razorpay's currencies without cents (IDR has 2)
+
+
+def rzp_minor(cur: str, v: float) -> int:
+    return int(round(v)) if cur in RZP_ZERO_DEC else int(round(v * 100))
+
+
+def rzp_currency(cur: str) -> str:
+    cur = str(cur or "INR").upper()
+    if cur not in PRICE_TABLE["prices"] or (cur != "INR" and not RZP_INTL):
+        raise Err(400, "bad_plan", "That currency isn't available.")
+    return cur
+
+
+def rzp_plan(plan: str, amount: int, cur: str = "INR") -> str:
+    pinned = env(f"RAZORPAY_PLAN_{plan.upper()}") if cur == "INR" else ""
+    if pinned and amount == rzp_minor("INR", PRICE_TABLE["prices"]["INR"][plan]):
         return pinned
-    key = f"{plan}:{amount}"
+    key = f"{plan}:{cur}:{amount}"
     with RZP_LOCK:
         if key not in RZP_PLANS:
             p = rzp("POST", "/plans", {"period": "monthly" if plan == "monthly" else "yearly", "interval": 1,
-                                        "item": {"name": f"FitPilot Pro {plan}", "amount": amount, "currency": "INR"}})
+                                        "item": {"name": f"FitPilot Pro {plan}", "amount": amount, "currency": cur}})
             RZP_PLANS[key] = p["id"]
-            log(f"Razorpay plan created: {plan} {amount} paise = {p['id']} (set RAZORPAY_PLAN_{plan.upper()} to keep it)")
+            log(f"Razorpay plan created: {plan} {cur} {amount} = {p['id']}" + (f" (set RAZORPAY_PLAN_{plan.upper()} to keep it)" if cur == "INR" else ""))
         return RZP_PLANS[key]
 
 
@@ -456,31 +474,32 @@ def rzp_start(body: dict) -> dict:
     plan, promo = body.get("plan"), body.get("promo")
     if plan not in PLAN_DAYS:
         raise Err(400, "bad_plan", "Pick a plan first.")
-    amount = minor("INR", price_of("INR", plan, promo))
-    notes = {"plan": plan, "promo": str(promo or "")[:24]}
+    cur = rzp_currency(body.get("currency"))
+    amount = rzp_minor(cur, price_of(cur, plan, promo))
+    notes = {"plan": plan, "promo": str(promo or "")[:24], "currency": cur}
     if plan in ("monthly", "yearly"):
-        sub = rzp("POST", "/subscriptions", {"plan_id": rzp_plan(plan, amount), "total_count": 120 if plan == "monthly" else 10,
+        sub = rzp("POST", "/subscriptions", {"plan_id": rzp_plan(plan, amount, cur), "total_count": 120 if plan == "monthly" else 10,
                                               "customer_notify": 1, "notes": notes})
-        return {"key": RZP_ID, "subscription_id": sub["id"], "amount": amount, "currency": "INR"}
-    order = rzp("POST", "/orders", {"amount": amount, "currency": "INR", "receipt": "fp_" + secrets.token_hex(6), "notes": notes})
-    return {"key": RZP_ID, "order_id": order["id"], "amount": amount, "currency": "INR"}
+        return {"key": RZP_ID, "subscription_id": sub["id"], "amount": amount, "currency": cur}
+    order = rzp("POST", "/orders", {"amount": amount, "currency": cur, "receipt": "fp_" + secrets.token_hex(6), "notes": notes})
+    return {"key": RZP_ID, "order_id": order["id"], "amount": amount, "currency": cur}
 
 
 def rzp_pass_licence(order: dict, pay: dict) -> dict:
     plan = (order.get("notes") or {}).get("plan")
     if plan not in ("pass1", "pass3", "pass12"):
         raise Err(402, "failed", PAY_FAIL)
-    if pay.get("order_id") != order["id"] or int(pay.get("amount", -1)) != int(order["amount"]) or pay.get("currency") != "INR":
+    if pay.get("order_id") != order["id"] or int(pay.get("amount", -1)) != int(order["amount"]) or pay.get("currency") != order.get("currency"):
         raise Err(402, "failed", PAY_FAIL)
     if pay.get("status") == "authorized":                       # automatic capture is off: capture it ourselves
-        pay = rzp("POST", f"/payments/{pay['id']}/capture", {"amount": order["amount"], "currency": "INR"})
+        pay = rzp("POST", f"/payments/{pay['id']}/capture", {"amount": order["amount"], "currency": order.get("currency") or "INR"})
     if pay.get("status") != "captured":
         raise Err(402, "failed", PAY_FAIL)
     now = int(time.time())
     days = PLAN_DAYS[plan]
     log("licence issued: razorpay pass", plan, pay["id"][-6:])
     return licence({"plan": plan, "provider": "razorpay_pass", "pid": pay["id"], "prepaid": True, "ends": now + days * 86400,
-                    "exp": now + (days + 3) * 86400, "paid": {"at": now, "amount": order["amount"] / 100, "cur": "INR"}})
+                    "exp": now + (days + 3) * 86400, "paid": {"at": now, "amount": order["amount"] / (1 if order.get("currency") in RZP_ZERO_DEC else 100), "cur": order.get("currency") or "INR"}})
 
 
 def rzp_sub_licence(sub: dict) -> dict:
@@ -877,11 +896,13 @@ def rate_ok(key: str, per_min: int) -> bool:
 
 def config() -> dict:
     ps = providers()
-    pay_with = {c: [p for p in v if p in ps] for c, v in PRICE_TABLE["pay_with"].items()}
+    rz = "razorpay" in ps   # Razorpay first everywhere it can take the currency, then Stripe where it's set up
+    pay_with = {c: (["razorpay"] if rz and (c == "INR" or RZP_INTL) else []) + [p for p in v if p in ps and p != "razorpay"]
+                for c, v in PRICE_TABLE["pay_with"].items()}
     ads_client = env("ADSENSE_CLIENT")
     slots = {k: env(f"ADSENSE_SLOT_{k.upper()}") for k in ("banner", "side", "big", "rail", "under")}
     return {
-        "enabled": bool(ps), "providers": ps, "currencies": {"razorpay": "INR", "stripe": "USD"},
+        "enabled": bool(ps), "providers": ps, "currencies": {"razorpay": "INR", "stripe": "USD"}, "razorpay_international": RZP_INTL,
         "prices": PRICE_TABLE["prices"], "pay_with": pay_with, "passes": PRICE_TABLE["passes"] if "razorpay" in ps else {},
         "countries": PRICE_TABLE["countries"], "base": "USD", "base_usd": BASE_USD, "rates_source": RATES["source"], "rates_at": RATES["at"], "trial_days": TRIAL_DAYS, "promos": bool(promo_codes()),
         "razorpay_key": RZP_ID if "razorpay" in ps else None,
