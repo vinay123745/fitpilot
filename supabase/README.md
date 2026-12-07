@@ -66,5 +66,5 @@ browser tab and comes back to the app at `com.fitpilotcoach.app://login-callback
 5. **Instagram** has no sign-in for apps any more (Meta ended it in December 2024); Facebook covers the same Meta accounts.
 
 ## Official Facebook and Instagram pages
-Sign-in, Explore, the side menu and Settings show "Follow FitPilot.ai" buttons. They open `instagram.com/fitpilotcoach` and `facebook.com/fitpilotcoach`.
+Sign-in, Explore, the side menu and Settings show "Follow FitPilot.ai" buttons. They open `instagram.com/fitpilot.official` and `facebook.com/fitpilotcoach`.
 To use different pages, change `FP_SOCIAL` near the top of the main script in `web/index.html`.
