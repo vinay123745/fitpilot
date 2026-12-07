@@ -526,6 +526,80 @@ def fp_run(kind, data, messages, lang):
       if (plan) { if (!lic || !lic.active || lic.plan !== plan) saveLic({ license: "PLAY." + plan, plan, provider: "play", renews: t + DAYS[plan] * 86400, exp: t + (DAYS[plan] + 3) * 86400, active: true, paid: { at: t, amount: 0, cur: "" } }); }
       else if (lic && lic.provider === "play" && st.isReady !== false) saveLic(Object.assign({}, lic, { active: false, exp: t - 1 }));
     }
+    // ---------- email accounts on the phone: Supabase Auth (6-digit codes by email), the weekly summary email setting,
+    // and each day's totals sent up so the Monday email can be written. The app still works offline once you're in.
+    const SB = window.__FP_SB && window.__FP_SB.url && window.__FP_SB.key ? window.__FP_SB : null;
+    const SBK = "fp:app:sb";
+    const sbErr = (j, st) => {
+      const c = (j && (j.error_code || j.code || j.error)) || "", m = String((j && (j.msg || j.message || j.error_description)) || "");
+      const say = { invalid_credentials: "That email or password isn't right.", invalid_grant: "That email or password isn't right.",
+        email_not_confirmed: "Confirm your email first: enter the code we sent you.", user_already_exists: "There's already an account with this email. Log in instead.",
+        email_exists: "There's already an account with this email. Log in instead.", weak_password: "Use at least 8 characters for your password.",
+        otp_expired: "That code is wrong or has expired. Send a new one.", over_email_send_rate_limit: "Too many emails sent. Wait a minute and try again.",
+        over_request_rate_limit: "Too many tries. Wait a minute and try again.", email_address_invalid: "Enter a valid email address.", same_password: "Choose a password you haven't used here before." };
+      return { code: String(c), status: st, message: say[c] || (st === 429 ? say.over_request_rate_limit : /invalid.*(otp|token)|expired/i.test(m) ? say.otp_expired : m || "Something went wrong. Try again.") };
+    };
+    async function sb(path, { method = "POST", body, tok, prefer } = {}) {
+      if (!SB) throw { code: "accounts_off", message: "Accounts aren't switched on in this version yet." };
+      let r; try {
+        r = await fetch(SB.url.replace(/\/$/, "") + path, { method, headers: Object.assign({ apikey: SB.key, "Content-Type": "application/json", Authorization: "Bearer " + (tok || SB.key) }, prefer ? { Prefer: prefer } : {}), body: body ? JSON.stringify(body) : undefined });
+      } catch { throw { code: "offline", message: "No internet connection. Connect and try again." }; }
+      const t = await r.text(); let j = null; try { j = t ? JSON.parse(t) : null; } catch {}
+      if (!r.ok) throw sbErr(j, r.status);
+      return j;
+    }
+    const sess = () => LS.get(SBK);
+    const keep = (s) => { if (!s || !s.access_token) return null; const u = s.user || {}, md = u.user_metadata || {};
+      const v = { access_token: s.access_token, refresh_token: s.refresh_token, expires_at: s.expires_at || (now() + (s.expires_in || 3600)), account: { id: u.id, email: u.email, name: md.name || "" } };
+      LS.set(SBK, v); return v; };
+    async function tokenNow() {
+      const s = sess(); if (!s) throw { code: "signed_out", message: "Log in first." };
+      if (s.expires_at - 60 > now()) return s.access_token;
+      try { return keep(await sb("/auth/v1/token?grant_type=refresh_token", { body: { refresh_token: s.refresh_token } })).access_token; }
+      catch (e) { if (e && e.status && e.status < 500) LS.set(SBK, null); throw e.code === "offline" ? e : { code: "signed_out", message: "Your session has ended. Log in again." }; }
+    }
+    const signedIn = (s) => { const v = keep(s); return { account: v.account, license: lic }; };
+    const NATIVE_ACCOUNT = {
+      gate: !!SB, codes: true, noCountry: true,
+      current: () => { const s = sess(); return s ? s.account : null; },
+      async signup(d) {
+        const j = await sb("/auth/v1/signup", { body: { email: d.email, password: d.password, data: { name: d.name || "" } } });
+        if (j && j.access_token) return signedIn(j);
+        // an address that already has a confirmed account comes back with no identities: say so rather than wait for a code
+        const u = (j && (j.user || j)) || {}; if (Array.isArray(u.identities) && !u.identities.length) throw { code: "email_taken", message: "There's already an account with this email. Log in instead." };
+        return { needsCode: true, email: d.email };
+      },
+      async login(d) {
+        try { return signedIn(await sb("/auth/v1/token?grant_type=password", { body: { email: d.email, password: d.password } })); }
+        catch (e) { if (e.code === "email_not_confirmed") { try { await sb("/auth/v1/resend", { body: { type: "signup", email: d.email } }); } catch {} return { needsCode: true, email: d.email }; } throw e; }
+      },
+      async verify(email, code, kind = "signup") {
+        const token = String(code || "").replace(/\D/g, "");
+        if (token.length < 6) throw { code: "bad_code", message: "Enter the 6-digit code from the email." };
+        if (kind === "recovery") return signedIn(await sb("/auth/v1/verify", { body: { type: "recovery", email, token } }));
+        try { return signedIn(await sb("/auth/v1/verify", { body: { type: "email", email, token } })); }
+        catch (e) { if (e.status !== 400 && e.status !== 403) throw e; return signedIn(await sb("/auth/v1/verify", { body: { type: "signup", email, token } })); }
+      },
+      resend: (email, kind = "signup") => kind === "recovery" ? sb("/auth/v1/recover", { body: { email } }) : sb("/auth/v1/resend", { body: { type: "signup", email } }),
+      recover: (email) => sb("/auth/v1/recover", { body: { email } }),
+      async setPassword(pw) { const t = await tokenNow(); await sb("/auth/v1/user", { method: "PUT", tok: t, body: { password: pw } }); return true; },
+      async sync() { try { await tokenNow(); return { account: NATIVE_ACCOUNT.current(), license: lic }; } catch { return null; } },
+      logout() { const s = sess(); LS.set(SBK, null); if (s) sb("/auth/v1/logout", { tok: s.access_token }).catch(() => {}); },
+      async remove(password) {
+        const me = NATIVE_ACCOUNT.current(); if (!me) throw { code: "signed_out", message: "Log in first." };
+        let s; try { s = keep(await sb("/auth/v1/token?grant_type=password", { body: { email: me.email, password } })); }
+        catch (e) { throw e.code === "offline" ? e : { code: "bad_login", message: "That password isn't right." }; }
+        await sb("/rest/v1/rpc/delete_my_account", { tok: s.access_token, body: {} });
+        LS.set(SBK, null); return { ok: true, deleted: true };
+      },
+      async prefs() { const t = await tokenNow(), me = NATIVE_ACCOUNT.current();
+        const r = await sb("/rest/v1/profiles?select=weekly_email&id=eq." + encodeURIComponent(me.id), { method: "GET", tok: t }); return (r && r[0]) || { weekly_email: true }; },
+      async setPrefs(p) { const t = await tokenNow(), me = NATIVE_ACCOUNT.current();
+        let tz = ""; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch {}
+        await sb("/rest/v1/profiles?on_conflict=id", { tok: t, prefer: "resolution=merge-duplicates,return=minimal", body: [Object.assign({ id: me.id, tz }, p)] }); return true; },
+      async syncStats(rows) { if (!rows || !rows.length) return 0; const t = await tokenNow(), me = NATIVE_ACCOUNT.current();
+        await sb("/rest/v1/daily_stats?on_conflict=user_id,day", { tok: t, prefer: "resolution=merge-duplicates,return=minimal", body: rows.map(r => Object.assign({ user_id: me.id }, r)) }); return rows.length; },
+    };
     const price = (st, id) => { const p = st.get(id), o = p && p.offers && p.offers[0], ph = o && o.pricingPhases && o.pricingPhases[o.pricingPhases.length - 1];
       return ph ? { value: ph.priceMicros / 1e6, cur: ph.currency } : null; };
     Object.assign(window.fpBilling, {
@@ -554,7 +628,7 @@ def fp_run(kind, data, messages, lang):
       async cancel() { throw { code: "play", message: "Cancel it in the Play Store: Profile › Payments & subscriptions › Subscriptions." }; },
       async history() { if (!lic) throw { code: "none", message: "No purchase on this phone." };
         return { provider: "play", plan: lic.plan, business: { name: "FitPilot", product: "FitPilot Pro", url: null }, payments: [] }; },
-      handleReturn: async () => null, preload() {}, account: null, inviteCode: null, applyInvite: null, gift: () => null, redeemGift: null, pause: null, resume: null, promo: null,
+      handleReturn: async () => null, preload() {}, account: NATIVE_ACCOUNT, inviteCode: null, applyInvite: null, gift: () => null, redeemGift: null, pause: null, resume: null, promo: null,
       async restore() { throw { code: "bad_license", message: "In the app, Pro comes from your Google Play account: tap Restore purchases." }; },
     });
     LS.set("fp:freeIntro", 1);
@@ -2662,7 +2736,7 @@ a.sh-t { color: inherit; text-decoration: none; }
 .drawer { width: min(312px, 86vw); border-radius: 0 28px 28px 0; padding-left: max(14px, env(safe-area-inset-left, 0px)); padding-right: 14px; gap: 2px; }
 .drawer .brand, .side .brand { padding: 4px 8px 14px; font-size: 19px; letter-spacing: -.01em; }
 .mecard { display: flex; align-items: center; gap: 12px; padding: 12px; margin: 0 0 14px; border-radius: 18px; background: var(--raised); border: 1px solid var(--line); box-shadow: 0 6px 18px rgba(12,20,24,.05); }
-.mecard .avatar { width: 42px; height: 42px; flex: none; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 17px; color: #fff; background: linear-gradient(135deg, #2FBF8F, #0F8F6C); }
+.mecard .avatar, .card > .row > .avatar { width: 42px; height: 42px; flex: none; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 17px; color: #fff; background: linear-gradient(135deg, #2FBF8F, #0F8F6C); }
 .mecard .strong, .mecard .caption { display: block; }
 .mecard .caption { font-size: 12px; line-height: 16px; }
 .mebar { display: block; height: 4px; margin-top: 6px; border-radius: 4px; background: var(--sunken); overflow: hidden; }
@@ -2865,6 +2939,7 @@ html.pf .authscreen { left: var(--pfx); right: var(--pfx); }
 .authgo { margin-top: 2px; }
 .authnote { margin: 0; font-size: 12.5px; line-height: 1.5; color: rgba(12,20,24,.6); text-align: center; }
 .authnote a { color: inherit; }
+.linkbtn { border: 0; background: none; padding: 6px 2px; min-height: 32px; font: inherit; font-weight: 600; color: var(--accent, #0F3B2C); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 /* ===== Notebook: a Notion-style workspace (plain page, warm greys, system type, tree of pages) ===== */
 .nbwrap { --nn-bg: #FFFFFF; --nn-side: #FBFBFA; --nn-ink: #37352F; --nn-mut: rgba(55,53,47,.62); --nn-faint: rgba(55,53,47,.42); --nn-hov: rgba(55,53,47,.07); --nn-line: rgba(55,53,47,.1); --nn-sel: rgba(35,131,226,.14);
   --nn-font: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, "Apple Color Emoji", Arial, sans-serif, "Segoe UI Emoji", "Segoe UI Symbol";
@@ -3935,7 +4010,7 @@ function renderOnboarding() {
     <div class="card">${BUILD_STEPS.map((l, i) => `<div class="row" style="gap:12px"><span class="check ${i < ob.buildIdx ? "on" : ""}">${i < ob.buildIdx ? ic("check") : i + 1}</span>
       <span class="${i === ob.buildIdx ? "strong" : i < ob.buildIdx ? "" : "muted"}">${l}</span></div>`).join("")}</div>`;
   $("#root").innerHTML = ob.step === 0 ? welcomeHtml() : `<div class="shell pad screen fade" style="padding-top:20px">${top}${body}</div>`;
-  $("#layer").innerHTML = "";
+  if (ui.sheet === "auth") renderLayer(); else $("#layer").innerHTML = "";   // the sign-up screen stays on top until you're in
   bindOnboarding();
 }
 // FitPilot's mark, an AI fitness coach in one letter: a polished-brass italic F with a wing-tip top arm, a heartbeat for the middle arm and a glowing AI spark where the beat ends, on deep forest green (the same as the app icon).
@@ -4992,11 +5067,12 @@ window.addEventListener("resize", () => { if (window.innerWidth >= 1024 && ui.dr
 { let cw0 = chartW(), tm = 0; window.addEventListener("resize", () => { clearTimeout(tm); tm = setTimeout(() => {
   const w = chartW(); if (Math.abs(w - cw0) < 40 || !document.querySelector("#root svg.chart") || S.day) return;
   const ae = document.activeElement; if (ae && ae.matches && ae.matches("input, textarea, select")) return; cw0 = w; const y = scrollY; render(); requestAnimationFrame(() => scrollTo(0, y)); }, 250); }); }
-window.addEventListener("keydown", (e) => { if (e.key === "Escape" && ui.scanning) { (ui.cam ? closeCam : closeScanner)(); return; } if (e.key === "Escape") { const wsx = document.getElementById("ws-close"); if (wsx && !ui.sheet) { wsx.click(); return; } const obb = document.getElementById("ob-cancel") || (ob.editing ? document.getElementById("ob-back") : null); if (obb && !ui.sheet) { obb.click(); return; } if (ui.drawer || ui.sheet) { ui.drawer = false; ui.sheet = null; renderLayer(); } else if (ui.datePop) { ui.datePop = false; render(); } else if (screen && !S.day) { const g = navParent && !screen.startsWith("hub:") && screen !== "explore" && (navParent === "explore" || groupOf(screen) === navParent) ? navParent : null; if (g) go(g === "explore" ? "explore" : "hub:" + g); else { navParent = null; screen = null; render(); } } } });
+window.addEventListener("keydown", (e) => { if (e.key === "Escape" && ui.scanning) { (ui.cam ? closeCam : closeScanner)(); return; } if (e.key === "Escape") { const wsx = document.getElementById("ws-close"); if (wsx && !ui.sheet) { wsx.click(); return; } const obb = document.getElementById("ob-cancel") || (ob.editing ? document.getElementById("ob-back") : null); if (obb && !ui.sheet) { obb.click(); return; } if (ui.sheet === "auth" && ui.auth && ui.auth.gate) return; if (ui.drawer || ui.sheet) { ui.drawer = false; ui.sheet = null; renderLayer(); } else if (ui.datePop) { ui.datePop = false; render(); } else if (screen && !S.day) { const g = navParent && !screen.startsWith("hub:") && screen !== "explore" && (navParent === "explore" || groupOf(screen) === navParent) ? navParent : null; if (g) go(g === "explore" ? "explore" : "hub:" + g); else { navParent = null; screen = null; render(); } } } });
 
 // the Android app's back button: one step back, like Escape; on the home screen it leaves the app
 (() => { const C = window.Capacitor, A = C && C.Plugins && C.Plugins.App; if (!window.__FP_NATIVE || !A) return;
   A.addListener("backButton", () => {
+    if (ui.sheet === "auth" && ui.auth && ui.auth.gate) { if (ui.auth.stage && ui.auth.stage !== "form") { ui.auth.stage = "form"; ui.auth.err = ""; renderLayer(); } else A.exitApp(); return; }
     const top = !screen && !ui.drawer && !ui.sheet && !ui.scanning && !ui.datePop && !document.getElementById("ws-close") && !document.querySelector(".fullscreen, .authscreen, #rv-zoom, .zoomer");
     if (top) A.exitApp(); else window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
   }); })();
@@ -12696,7 +12772,7 @@ function renderPaywall() {
   const via = { play: "Paid through Google Play: cards, UPI, Google Pay and Play balance", razorpay: cur === "INR" ? "Google Pay, any UPI app or card · secured by Razorpay" : "Visa, Mastercard, Amex or PayPal · secured by Razorpay", stripe: "Google Pay or card · secured by Stripe", paypal: "Pay with your PayPal account" }[main];
   const free = a.mode === "free", noAds = !!(ADS.cfg && ADS.cfg.ads && ADS.cfg.ads.enabled);
   const kicker = free ? "You're on the free version" : locked ? (a.expired ? "Your Pro plan has ended" : `Your ${a.days || 7}-day free trial has ended`) : `${a.left} day${a.left === 1 ? "" : "s"} left in your free trial`;
-  const checks = free ? ["Workout plans with 3D and picture guides", "The AI Coach, Notebook and Nutrition Guide", `${proMax()} AI chats a day, with photo logging`, "No ads", "Cancel anytime, no commitment"]
+  const checks = free ? ["Workout plans with picture guides", "The AI Coach, Notebook and Nutrition Guide", `${proMax()} AI chats a day, with photo logging`, "No ads", "Cancel anytime, no commitment"]
     : ["Unlimited food and workout entries", "Photo logging, AI coach and new plans", ...(noAds ? ["No ads"] : []), "Cancel anytime, no commitment"];
   return `<div class="shell fade pw">
     <div class="pw-top pad"><button class="ib" id="pw-close" aria-label="Back">${ic("back")}</button></div>
@@ -12825,57 +12901,106 @@ function acctGuessCountry() { const L = acctCountries(), has = (c) => L.some(x =
   if (/Calcutta|Kolkata/.test(tz) && has("IN")) return "IN"; if (reg && has(reg)) return reg; return has("XX") ? "XX" : (L[0] || {}).code; }
 function acctTakeCountry(a) { if (a && a.country) { LSX.set("fp:country", a.country); if (typeof BILL !== "undefined") BILL.country = a.country; } }
 const acctNow = () => { const a = acctApi(); try { return a ? a.current() : null; } catch { return null; } };
-function openAuth(mode = "login") { ui.drawer = false; ui.auth = { mode, busy: false, err: "", email: (ui.auth && ui.auth.email) || "" }; ui.sheet = "auth"; renderLayer(); }
+function openAuth(mode = "login", gate = false) { ui.drawer = false; ui.auth = { mode, gate, stage: "form", busy: false, err: "", email: (ui.auth && ui.auth.email) || "" }; ui.sheet = "auth"; renderLayer(); }
+// the phone app asks for an account the first time it opens (when accounts are switched on in this build)
+function authGate() { const a = acctApi(); if (window.__FP_NATIVE && a && a.gate && !acctNow() && ui.sheet !== "auth") openAuth("signup", true); }
+function authDone(r, how) {
+  const A = ui.auth || {}; acctTakeCountry(r.account);
+  ui.sheet = null; ui.auth = null; renderLayer(); render();
+  toast(how === "reset" ? `Password changed. You're logged in as ${r.account.email}.` : how === "signup" ? `Email confirmed. You're logged in as ${r.account.email}.` : `Logged in as ${r.account.email}.${r.license && r.license.active ? " Your Pro plan is on." : ""}`);
+  if (how === "signup") { const a = acctApi(); if (a && a.setPrefs) a.setPrefs({ weekly_email: true }).catch(() => {}); }   // saves the time zone too
+  acctSyncStats();
+}
 function renderAuth(L) {
-  const A = ui.auth || (ui.auth = { mode: "login" }), up = A.mode === "signup", api = acctApi();
+  const A = ui.auth || (ui.auth = { mode: "login", stage: "form" }), up = A.mode === "signup", api = acctApi(), st = A.stage || "form";
+  const head = st === "code" ? ["Check your email", `We sent a 6-digit code to <b>${esc(A.email)}</b>. Enter it to confirm your email.`]
+    : st === "forgot" ? ["Reset your password", "Enter your account's email and we'll send you a 6-digit code."]
+    : st === "reset" ? ["Choose a new password", `Enter the code we sent to <b>${esc(A.email)}</b> and your new password.`]
+    : up ? ["Create your account", A.gate ? "Sign up with your email to start. You'll get a weekly summary of your progress by email." : "Keep your Pro plan with you on every phone."]
+    : ["Welcome back", A.gate ? "Log in with your email to continue." : "Log in to get your Pro plan on this phone."];
+  const codeField = `<label class="authfield"><span>6-digit code</span><input id="au-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="123456" value="" required></label>`;
+  const pwField = (lbl, ph, ac) => `<label class="authfield"><span>${lbl}</span><span class="authpw"><input id="au-p" type="password" autocomplete="${ac}" maxlength="200" placeholder="${ph}" required><button type="button" class="authshow" id="au-show" aria-pressed="false">Show</button></span></label>`;
+  const busyTxt = st === "code" ? "Checking…" : st === "forgot" ? "Sending…" : st === "reset" ? "Saving…" : up ? "Creating your account…" : "Logging in…";
+  const goTxt = st === "code" ? "Confirm email" : st === "forgot" ? "Send code" : st === "reset" ? "Save new password" : up ? "Create account" : "Log in";
   L.innerHTML = `<div class="authscreen" role="dialog" aria-modal="true" aria-labelledby="au-h">
     <div class="authwrap">
-      <button class="iconbtn authx" id="au-x" aria-label="Close">${ic("close")}</button>
+      ${A.gate ? "" : `<button class="iconbtn authx" id="au-x" aria-label="Close">${ic("close")}</button>`}
       <div class="authbrand"><span class="mark logo">${logo()}</span>${WORDMARK_SVG}</div>
-      <h1 class="authh" id="au-h">${up ? "Create your account" : "Welcome back"}</h1>
-      <p class="authsub">${up ? "Keep your Pro plan with you on every phone." : "Log in to get your Pro plan on this phone."}</p>
-      <div class="authtabs" role="tablist" aria-label="Log in or sign up">
-        <button role="tab" class="authtab" id="au-tl" aria-selected="${!up}">Log in</button><button role="tab" class="authtab" id="au-ts" aria-selected="${up}">Sign up</button></div>
+      <h1 class="authh" id="au-h">${head[0]}</h1>
+      <p class="authsub">${head[1]}</p>
+      ${st === "form" ? `<div class="authtabs" role="tablist" aria-label="Log in or sign up">
+        <button role="tab" class="authtab" id="au-tl" aria-selected="${!up}">Log in</button><button role="tab" class="authtab" id="au-ts" aria-selected="${up}">Sign up</button></div>` : ""}
       <form class="authform" id="au-f" novalidate>
-        ${up ? `<label class="authfield"><span>Name</span><input id="au-n" type="text" autocomplete="name" maxlength="60" placeholder="Your name" value="${esc(A.name || (P.profile && P.profile.name) || "")}"></label>` : ""}
-        <label class="authfield"><span>Email</span><input id="au-e" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" maxlength="254" placeholder="you@example.com" value="${esc(A.email || "")}" required></label>
-        ${up ? `<label class="authfield"><span>Country</span><select id="au-c" autocomplete="country">${acctCountries().map(c => `<option value="${c.code}" ${c.code === (A.country || acctGuessCountry()) ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select><span class="authhint">Your Pro price is shown and charged in this country's currency.</span></label>` : ""}
-        <label class="authfield"><span>Password</span><span class="authpw"><input id="au-p" type="password" autocomplete="${up ? "new-password" : "current-password"}" minlength="${up ? 8 : 1}" maxlength="200" placeholder="${up ? "At least 8 characters" : "Your password"}" required><button type="button" class="authshow" id="au-show" aria-pressed="false">Show</button></span></label>
+        ${st === "form" && up ? `<label class="authfield"><span>Name</span><input id="au-n" type="text" autocomplete="name" maxlength="60" placeholder="Your name" value="${esc(A.name || (P && P.profile && P.profile.name) || "")}"></label>` : ""}
+        ${st === "form" || st === "forgot" ? `<label class="authfield"><span>Email</span><input id="au-e" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" maxlength="254" placeholder="you@example.com" value="${esc(A.email || "")}" required></label>` : ""}
+        ${st === "form" && up && !(api && api.noCountry) ? `<label class="authfield"><span>Country</span><select id="au-c" autocomplete="country">${acctCountries().map(c => `<option value="${c.code}" ${c.code === (A.country || acctGuessCountry()) ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select><span class="authhint">Your Pro price is shown and charged in this country's currency.</span></label>` : ""}
+        ${st === "code" || st === "reset" ? codeField : ""}
+        ${st === "form" ? pwField("Password", up ? "At least 8 characters" : "Your password", up ? "new-password" : "current-password") : st === "reset" ? pwField("New password", "At least 8 characters", "new-password") : ""}
         <p class="autherr" id="au-err" role="alert">${esc(A.err || "")}</p>
-        <button class="btn full authgo" id="au-go" type="submit" ${A.busy || !api ? "disabled" : ""}>${A.busy ? (up ? "Creating your account…" : "Logging in…") : up ? "Create account" : "Log in"}</button>
+        <p class="authnote" role="status" style="margin:0">${esc(A.note || "")}</p>
+        <button class="btn full authgo" id="au-go" type="submit" ${A.busy || !api ? "disabled" : ""}>${A.busy ? busyTxt : goTxt}</button>
       </form>
+      ${st === "code" || st === "reset" ? `<p class="authnote"><button type="button" class="linkbtn" id="au-resend">Send a new code</button> · <button type="button" class="linkbtn" id="au-back">Back</button></p>` : ""}
+      ${st === "forgot" ? `<p class="authnote"><button type="button" class="linkbtn" id="au-back">Back to log in</button></p>` : ""}
       ${!api ? `<p class="authnote">Accounts work on the FitPilot website and app.</p>` : api.preview ? `<p class="authnote">Preview: accounts are saved on this device only.</p>` : ""}
-      <p class="authnote">${up ? `By signing up you agree to the <a href="/terms" target="_blank" rel="noopener">Terms</a> and <a href="/privacy" target="_blank" rel="noopener">Privacy policy</a>.` : "Forgot your password? Write to us from the Contact page and we'll help."}</p>
+      ${st === "form" ? `<p class="authnote">${up ? `By signing up you agree to the <a href="${window.__FP_NATIVE ? "https://fitpilotcoach.com" : ""}/terms" target="_blank" rel="noopener">Terms</a> and <a href="${window.__FP_NATIVE ? "https://fitpilotcoach.com" : ""}/privacy" target="_blank" rel="noopener">Privacy policy</a>.`
+        : api && api.recover ? `<button type="button" class="linkbtn" id="au-forgot">Forgot your password?</button>` : "Forgot your password? Write to us from the Contact page and we'll help."}</p>` : ""}
     </div></div>`;
-  const close = () => { ui.sheet = null; ui.auth = null; renderLayer(); };
-  $("#au-x").onclick = close;
-  L.querySelector(".authscreen").addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
-  const keepVals = () => { A.email = $("#au-e").value; if ($("#au-n")) A.name = $("#au-n").value; if ($("#au-c")) A.country = $("#au-c").value; };
-  $("#au-tl").onclick = () => { keepVals(); A.mode = "login"; A.err = ""; renderLayer(); };
-  $("#au-ts").onclick = () => { keepVals(); A.mode = "signup"; A.err = ""; renderLayer(); };
-  $("#au-show").onclick = () => { const i = $("#au-p"), on = i.type === "password"; i.type = on ? "text" : "password"; $("#au-show").textContent = on ? "Hide" : "Show"; $("#au-show").setAttribute("aria-pressed", String(on)); };
+  const close = () => { if (A.gate) return; ui.sheet = null; ui.auth = null; renderLayer(); };
+  if ($("#au-x")) $("#au-x").onclick = close;
+  L.querySelector(".authscreen").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } });
+  const keepVals = () => { if ($("#au-e")) A.email = $("#au-e").value.trim(); if ($("#au-n")) A.name = $("#au-n").value; if ($("#au-c")) A.country = $("#au-c").value; };
+  const to = (stage, extra = {}) => { keepVals(); Object.assign(A, { stage, err: "", note: "" }, extra); renderLayer(); };
+  if ($("#au-tl")) $("#au-tl").onclick = () => to("form", { mode: "login" });
+  if ($("#au-ts")) $("#au-ts").onclick = () => to("form", { mode: "signup" });
+  if ($("#au-forgot")) $("#au-forgot").onclick = () => to("forgot");
+  if ($("#au-back")) $("#au-back").onclick = () => to("form", { mode: st === "code" ? A.mode : "login" });
+  if ($("#au-show")) $("#au-show").onclick = () => { const i = $("#au-p"), on = i.type === "password"; i.type = on ? "text" : "password"; $("#au-show").textContent = on ? "Hide" : "Show"; $("#au-show").setAttribute("aria-pressed", String(on)); };
+  if ($("#au-resend")) $("#au-resend").onclick = async () => { if (A.busy) return; A.err = ""; A.note = "Sending…"; renderLayer();
+    try { await api.resend(A.email, st === "reset" ? "recovery" : "signup"); A.note = "New code sent. Check your inbox and spam folder."; } catch (x) { A.note = ""; A.err = (x && x.message) || "Couldn't send a new code. Try again."; } renderLayer(); };
   $("#au-f").onsubmit = async (e) => {
     e.preventDefault(); if (A.busy || !api) return; keepVals();
-    const email = A.email.trim(), password = $("#au-p").value, err = (m) => { A.err = m; A.busy = false; renderLayer(); setTimeout(() => { const f = $("#au-p"); if (f) f.focus(); }, 0); };
-    if (!/^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/.test(email)) return err("Enter a valid email address.");
-    if (up && password.length < 8) return err("Use at least 8 characters for your password.");
-    if (!password) return err("Enter your password.");
-    A.busy = true; A.err = ""; renderLayer();
+    const email = A.email, pwEl = $("#au-p"), password = pwEl ? pwEl.value : "", code = $("#au-code") ? $("#au-code").value : "";
+    const err = (m) => { A.err = m; A.busy = false; renderLayer(); setTimeout(() => { const f = $("#au-code") || $("#au-p") || $("#au-e"); if (f) f.focus(); }, 0); };
+    if ((st === "form" || st === "forgot") && !/^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/.test(email)) return err("Enter a valid email address.");
+    if ((st === "code" || st === "reset") && code.replace(/\D/g, "").length < 6) return err("Enter the 6-digit code from the email.");
+    if (((st === "form" && up) || st === "reset") && password.length < 8) return err("Use at least 8 characters for your password.");
+    if (st === "form" && !password) return err("Enter your password.");
+    A.busy = true; A.err = ""; A.note = ""; renderLayer();
     try {
+      if (st === "forgot") { await api.recover(email); return to("reset", { busy: false, note: "Code sent. Check your inbox and spam folder." }); }
+      if (st === "code") return authDone(await api.verify(email, code, "signup"), "signup");
+      if (st === "reset") { const r = await api.verify(email, code, "recovery"); await api.setPassword(password); return authDone(r, "reset"); }
       const r = await (up ? api.signup({ email, password, name: (A.name || "").trim(), country: A.country || acctGuessCountry() }) : api.login({ email, password }));
-      acctTakeCountry(r.account);
-      ui.sheet = null; ui.auth = null; renderLayer(); render();
-      toast(up ? `Account created. You're logged in as ${r.account.email}.` : `Logged in as ${r.account.email}.${r.license && r.license.active ? " Your Pro plan is on." : ""}`);
+      if (r && r.needsCode) return to("code", { busy: false, note: "Didn't get it? Check your spam folder." });
+      authDone(r, up ? "signup" : "login");
     } catch (x) { err((x && x.message) || "Something went wrong. Try again."); }
   };
-  setTimeout(() => { const f = up && !$("#au-n").value ? $("#au-n") : !$("#au-e").value ? $("#au-e") : $("#au-p"); if (f) f.focus(); }, 30);
+  setTimeout(() => { const f = $("#au-code") || (up && $("#au-n") && !$("#au-n").value ? $("#au-n") : $("#au-e") && !$("#au-e").value ? $("#au-e") : $("#au-p")); if (f) f.focus(); }, 30);
 }
+// each day's totals go up to your account (when online) so the Monday summary email can be written; nothing else leaves the phone
+let acctStatsT = 0;
+function acctSyncStats() {
+  const a = acctApi(); if (!a || !a.syncStats || !acctNow() || !P) return;
+  clearTimeout(acctStatsT); acctStatsT = setTimeout(() => {
+    const rows = [], today = dayKey();
+    for (let i = 0; i < 8; i++) { const k = addDays(today, -i), d = days.get(k);
+      const s = { kcal: 0, p: 0, ex: 0 }; if (d) (d.entries || []).forEach(e => { const m = e.mult || 1; if (e.kind === "exercise") s.ex += (e.kcal || 0) * m; else { s.kcal += (e.kcal || 0) * m; s.p += (e.p || 0) * m; } });
+      const w = ((P && P.weights) || []).filter(x => x.d === k).pop(), wk = ((workouts && workouts.list) || []).filter(x => x.d === k).length;
+      if (!d && !w && !wk) continue;
+      rows.push({ day: k, kcal: Math.round(s.kcal), protein: Math.round(s.p), burned: Math.round(s.ex), workouts: wk, weight_kg: w ? w.kg : null,
+        kcal_target: (P.targets && P.targets.kcal) || null, protein_target: (P.targets && P.targets.protein) || null, logged: !!(d && (d.entries || []).some(e => e.kind !== "exercise")) }); }
+    a.syncStats(rows).catch(() => {});
+  }, 1500);
+}
+document.addEventListener("visibilitychange", () => { if (document.hidden) acctSyncStats(); });
 function accountCardHtml() {
   const me = acctNow();
   if (me) return `<section class="card" style="gap:10px"><span class="label">Account</span>
     <div class="row" style="gap:12px"><span class="avatar" aria-hidden="true">${esc(((me.name || me.email)[0] || "F").toUpperCase())}</span>
-      <span class="grow" style="min-width:0"><span class="strong clamp">${esc(me.name || "Your account")}</span><span class="caption clamp">${esc(me.email)}</span></span></div>
+      <span class="grow" style="min-width:0"><span class="strong clamp" style="display:block">${esc(me.name || "Your account")}</span><span class="caption clamp" style="display:block">${esc(me.email)}</span></span></div>
     <p class="caption">Your Pro plan is saved to this account, so it comes with you when you log in on another phone.${me.country ? ` Prices are shown for <b>${esc((acctCountries().find(c => c.code === me.country) || {}).name || me.country)}</b>.` : ""}</p>
+    ${acctApi() && acctApi().prefs ? `<label class="row" style="gap:10px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding-top:10px"><span class="grow"><span class="strong">Weekly summary email</span><span class="caption" style="display:block">Every Monday: last week's calories, protein, workouts and weight.</span></span><input type="checkbox" id="acct-weekly" role="switch" ${ui.acctWeekly === false ? "" : "checked"} style="width:22px;height:22px;flex:none"></label>` : ""}
     <div class="row wrap" style="gap:8px"><button class="btn ghost sm" id="acct-out">Log out</button><button class="btn ghost sm" id="acct-del" aria-expanded="${!!ui.acctDel}" aria-controls="acct-del-form" style="color:var(--bad,#B3261E)">Delete account</button></div>
     ${ui.acctDel ? `<form id="acct-del-form" class="col" style="gap:8px;border-top:1px solid var(--line);padding-top:10px">
       <p class="caption" style="margin:0">This deletes your account, your email and password from our server for good. Your plan and logs on this phone stay until you clear them in Settings. A Pro plan you paid for ends with the account.</p>
@@ -12891,13 +13016,20 @@ function bindAccountCard() {
   const up = $("#acct-up"), inn = $("#acct-in"), out = $("#acct-out");
   if (up) up.onclick = () => openAuth("signup");
   if (inn) inn.onclick = () => openAuth("login");
-  if (out) out.onclick = () => { const a = acctApi(); if (a) a.logout(); render(); toast("Logged out. Your plan and logs stay on this phone."); };
+  if (out) out.onclick = () => { const a = acctApi(); if (a) a.logout(); render(); toast("Logged out. Your plan and logs stay on this phone."); authGate(); };
+  const wk = $("#acct-weekly"), wa = acctApi();
+  if (wk && wa && wa.prefs) {
+    if (ui.acctWeekly === undefined) { ui.acctWeekly = null; wa.prefs().then(p => { ui.acctWeekly = p.weekly_email !== false; if (screen === "settings") render(); }).catch(() => {}); }
+    wk.onchange = async () => { const on = wk.checked; ui.acctWeekly = on;
+      try { await wa.setPrefs({ weekly_email: on }); toast(on ? "You'll get a summary email every Monday." : "Weekly summary emails are off."); }
+      catch (x) { ui.acctWeekly = !on; wk.checked = !on; toast((x && x.message) || "Couldn't save that. Try again."); } };
+  }
   const del = $("#acct-del"), no = $("#acct-del-no"), df = $("#acct-del-form");
   if (del) del.onclick = () => { ui.acctDel = !ui.acctDel; ui.acctDelMsg = null; render(); const i = $("#acct-del-pw"); if (i) i.focus(); };
   if (no) no.onclick = () => { ui.acctDel = false; ui.acctDelMsg = null; render(); };
   if (df) df.onsubmit = async (e) => { e.preventDefault(); const a = acctApi(); if (!a || !a.remove || ui.acctDelBusy) return;
     ui.acctDelBusy = true; ui.acctDelMsg = null; const pw = $("#acct-del-pw").value; render();
-    try { await a.remove(pw); ui.acctDel = false; toast("Your account is deleted."); }
+    try { await a.remove(pw); ui.acctDel = false; ui.acctWeekly = undefined; toast("Your account is deleted."); setTimeout(authGate, 400); }
     catch (er) { ui.acctDelMsg = (er && er.message) || "Couldn't delete the account. Try again."; }
     ui.acctDelBusy = false; render(); };
 }
@@ -13363,6 +13495,7 @@ async function boot() {
   else renderSide();
   writeSnap();
   billingInit();
+  authGate(); acctSyncStats();
   setTimeout(() => apRun(), 1200);
   // warm up this week's days so tapping them is instant
   const mon = mondayOf(dayKey()); WEEK.forEach((_, i) => { const k = addDays(mon, i); if (k <= dayKey() && !days.has(k)) loadDay(k); });

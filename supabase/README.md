@@ -1,0 +1,44 @@
+# FitPilot accounts and emails (Supabase + Resend)
+
+The phone app asks for an email account the first time it opens. Supabase keeps the accounts and sends the sign-up
+and password-reset codes. Resend delivers those emails and the Monday summary from `hello@fitpilotcoach.com`.
+Both are free at FitPilot's size: Supabase Free, and Resend Free (3,000 emails a month, 100 a day).
+
+No secret key is ever put in the app, in GitHub or in a chat. The app carries only the project address and its
+**anon / publishable** key, which is designed to be public; the row rules in the migration decide what it can touch.
+
+## 1. Resend (sends the emails)
+1. Sign up at resend.com. Under **Domains › Add domain**, add `fitpilotcoach.com`.
+2. Resend shows 3–4 DNS records (MX, TXT for SPF, TXT for DKIM). In **GoDaddy › My Products › fitpilotcoach.com › DNS**,
+   add each one exactly as shown. Wait until Resend says **Verified** (usually under an hour).
+3. **API Keys › Create API key**, permission **Sending access**. Copy it; it's needed in steps 2 and 4 below, and nowhere else.
+
+## 2. Supabase email settings (Dashboard › Authentication)
+1. **Sign In / Providers › Email**: Email provider on, **Confirm email** on, **Email OTP length 6**, OTP expiry 3600.
+2. **Emails › SMTP Settings** › Enable custom SMTP:
+   host `smtp.resend.com`, port `465`, username `resend`, password = the Resend API key,
+   sender email `hello@fitpilotcoach.com`, sender name `FitPilot`.
+3. **Emails › Templates**: paste `email-templates/confirm-signup.html` into **Confirm signup** (subject: *Your FitPilot code*)
+   and `email-templates/reset-password.html` into **Reset password** (subject: *Reset your FitPilot password*).
+4. **Rate limits**: raise "emails sent per hour" to 100 once SMTP is on.
+
+## 3. Database
+Run `migrations/20261207_accounts_and_weekly_email.sql` (Claude applies it through the Supabase connector, or paste it
+into **SQL Editor** and Run). It creates the profile and daily-totals tables with per-person row rules, the
+delete-my-account function, and the Monday 9:00 India-time job that sends the summary.
+
+## 4. The Resend key for the weekly email (in Supabase Vault, typed by you)
+In **SQL Editor**, run this once with your own key in place of the placeholder:
+
+    select vault.create_secret('re_your_key_here', 'resend_api_key', 'Resend key for FitPilot weekly emails');
+
+## 5. The app
+Create `mobile/supabase.json` (Claude does this from **Project Settings › API**):
+
+    { "url": "https://YOURREF.supabase.co", "key": "the anon or publishable key" }
+
+The build refuses a secret (`service_role` / `sb_secret_`) key. Then push to `main`: GitHub builds the app.
+
+## Test it
+Sign up in the app with your own email, enter the code, log a meal. To try the summary without waiting for Monday,
+run `select public.send_weekly_summaries();` in the SQL Editor the next day (it uses the last 7 full days).

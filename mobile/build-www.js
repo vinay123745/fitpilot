@@ -7,7 +7,13 @@ let html = fs.readFileSync(path.join(WEB, "index.html"), "utf8");
 // the website's server scripts aren't part of the app
 html = html.replace('<script src="config.js"></script>\n', "").replace('<script src="standalone.js"></script>\n', "");
 if (/<script src="(config|standalone)\.js">/.test(html)) throw new Error("server scripts still referenced");
-html = html.replace("<head>", '<head>\n<script>window.__FP_NATIVE = true;</script>');
+// email accounts: the Supabase project's address and its public (anon / publishable) key, from mobile/supabase.json.
+// That key is meant to ship inside apps; the database's row rules decide what it can touch. No file = no accounts.
+const SBF = path.join(__dirname, "supabase.json");
+const SBC = fs.existsSync(SBF) ? JSON.parse(fs.readFileSync(SBF, "utf8")) : null;
+if (SBC && (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(SBC.url || "") || !SBC.key || /service_role|sb_secret_/.test(SBC.key + JSON.stringify(SBC)))) throw new Error("supabase.json needs { url: https://<ref>.supabase.co, key: <anon or publishable key> } and never the secret key");
+if (SBC && /^eyJ/.test(SBC.key)) { const role = JSON.parse(Buffer.from(SBC.key.split(".")[1], "base64url").toString()).role; if (role !== "anon") throw new Error("supabase.json: use the anon key, not " + role); }
+html = html.replace("<head>", '<head>\n<script>window.__FP_NATIVE = true;' + (SBC ? " window.__FP_SB = " + JSON.stringify({ url: SBC.url, key: SBC.key }) + ";" : "") + "</script>");
 html = html.replace('<link rel="manifest" href="manifest.webmanifest">\n', "");
 // Android draws the app edge to edge: Capacitor passes the status and navigation bar sizes as --safe-area-inset-*,
 // which older WebViews don't give through env(); use them first
