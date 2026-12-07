@@ -2349,6 +2349,8 @@ body.has-side .shell.pw.pw { max-width: 560px; }
   .wl-row, .wl-total { opacity: 0; animation: wl-in .5s cubic-bezier(.2,.7,.2,1) forwards; animation-delay: calc(350ms + var(--i) * 260ms); }
   @keyframes wl-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 }
+/* the "Your first week" card on Today shares the class name: it stays card-sized, never a full-screen panel */
+.card.welcome { min-height: 0 !important; display: flex; flex-direction: column; flex-direction: column !important; background: var(--card-bg, var(--surface)); }
 @media (min-width: 1024px) {
   .welcome { flex-direction: row; }
   .wl-panel { flex: 1.15; justify-content: center; padding: 64px 7vw; gap: 40px; }
