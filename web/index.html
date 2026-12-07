@@ -347,9 +347,17 @@ def fp_run(kind, data, messages, lang):
   withEngineRoute(sample);
   sample.limits = async () => ({ maxPromptBytes: 65536, images: { maxCount: 4, maxInputBytes: 2e7, mediaTypes: ["image/jpeg", "image/png", "image/webp"] } });
   // the Android app: no AI service, so every request goes to FitPilot's own engine; photo logging isn't offered (no images)
-  const offline = async () => { throw { code: "unavailable", message: "This needs the internet version of FitPilot." }; };
-  offline.json = offline;
-  const nativeSample = withEngine(offline);
+  // the Android app: the AI is online (FitPilot's AI function on Supabase, many providers in a chain). Each call needs the
+  // pass for the prompt the person is spending (aiPrompt gets it); without one, or if every AI is busy, FitPilot's own
+  // engine answers instead so nothing gets stuck.
+  const cloudCall = async (input, asJson) => {
+    const C = window.__fpCloud, t = window.__fpTicket;
+    if (!C || !t) throw { code: "unavailable", message: "No prompt to spend." };
+    return C.ai({ messages: turnsOf(input), json: !!asJson, ticket: t });
+  };
+  const cloud = async (input, opts = {}) => { const r = await cloudCall(input, false); if (opts.onText) { try { opts.onText({ text: r.text, delta: "" }); } catch {} } return { text: r.text, truncated: false }; };
+  cloud.json = async (input) => (await cloudCall(input, true)).value;
+  const nativeSample = withEngine(cloud);
   nativeSample.limits = async () => ({ maxPromptBytes: 65536 });
   // saving a file (Download my data, the progress image) goes through the real viewer, which asks before saving
   const platformUse = window.__PLATFORM_USE;
@@ -559,6 +567,13 @@ def fp_run(kind, data, messages, lang):
       catch (e) { if (e && e.status && e.status < 500) LS.set(SBK, null); throw e.code === "offline" ? e : { code: "signed_out", message: "Your session has ended. Log in again." }; }
     }
     const signedIn = (s) => { const v = keep(s); return { account: v.account, license: lic }; };
+    // FitPilot's AI and the prompt allowance (Pro: 20 a day then 1 ad each; Free: 2 ads per prompt), all checked on the server
+    window.__fpCloud = {
+      ai: async (body) => sb("/functions/v1/ai", { tok: await tokenNow(), body }),
+      start: async (tier) => sb("/rest/v1/rpc/start_prompt", { tok: await tokenNow(), body: { tier } }),
+      adWatched: async (tier) => sb("/rest/v1/rpc/ad_watched", { tok: await tokenNow(), body: { tier } }),
+      status: async (tier) => sb("/rest/v1/rpc/my_allowance", { tok: await tokenNow(), body: { tier } }),
+    };
     const NATIVE_ACCOUNT = {
       gate: !!SB, codes: true, noCountry: true,
       current: () => { const s = sess(); return s ? s.account : null; },
@@ -840,6 +855,25 @@ def fp_run(kind, data, messages, lang):
     if (t.closest(".adpro")) { e.preventDefault(); window.dispatchEvent(new CustomEvent("fp-ads", { detail: { type: "pro" } })); return; }
     if (t.closest(".rv-ad")) toastAd();
   });
+  // Rewarded video ads (Google AdMob): watching one to the end earns credit toward an AI prompt.
+  if (NATIVE) {
+    const AM = () => window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AdMob, CFG = window.__FP_ADMOB || {};
+    let ready = null;
+    const init = () => ready || (ready = (async () => { const A = AM(); if (!A) throw new Error("no AdMob"); await A.initialize({ initializeForTesting: !!CFG.test }); return A; })().catch((e) => { ready = null; throw e; }));
+    fpAds.rewarded = async ({ npa = true, userId = "" } = {}) => {
+      const A = await init(); let earned = false;
+      const h1 = await A.addListener("onRewardedVideoAdReward", () => { earned = true; });
+      const closed = new Promise((ok) => { A.addListener("onRewardedVideoAdDismissed", () => ok()).then((h) => { closed.h = h; }); });
+      try {
+        await A.prepareRewardVideoAd({ adId: CFG.rewarded, isTesting: !!CFG.test, npa, ...(userId ? { ssv: { userId } } : {}) });
+        const item = await A.showRewardVideoAd();
+        if (item && (item.amount || item.type)) earned = true;
+        await Promise.race([closed, wait(1500)]);
+        return earned;
+      } finally { try { h1.remove(); } catch {} try { closed.h && closed.h.remove(); } catch {} }
+    };
+    fpAds.hasRewarded = () => !!AM() && !!CFG.rewarded;
+  }
   if (NATIVE) Object.assign(fpAds, { platform: "android", hasFull: () => false, prepareFull: async () => false, showFull: async () => false,
     config: async () => ({ free_tier: true, free_prompts: 100000, pro_prompts: 100000, ads: { enabled: false } }), show: async () => false, hasBig: () => false, showBig: async () => false });
   window.fpAds = fpAds;
@@ -2976,6 +3010,20 @@ html.pf .authscreen { left: var(--pfx); right: var(--pfx); }
 .authgo { margin-top: 2px; }
 .authnote { margin: 0; font-size: 12.5px; line-height: 1.5; color: rgba(12,20,24,.6); text-align: center; }
 .authnote a { color: inherit; }
+/* the "watch ads for a prompt" sheet and the no-internet screen (phone app) */
+.adgate, .offline { position: fixed; inset: 0; z-index: 400; display: grid; place-items: end center; background: rgba(8,20,15,.55); padding: 16px 16px max(16px, env(safe-area-inset-bottom, 0px)); animation: fadein .18s ease; }
+.offline { place-items: center; background: var(--surface, #fff); z-index: 450; }
+.adgate-card, .offline-card { width: 100%; max-width: 420px; box-sizing: border-box; background: var(--surface, #fff); color: var(--ink); border-radius: 22px; padding: 24px 20px 14px; display: grid; gap: 10px; justify-items: center; text-align: center; box-shadow: 0 18px 50px rgba(0,0,0,.25); }
+.offline-card { box-shadow: none; }
+.adgate-card h2, .offline-card h2 { margin: 2px 0 0; font-size: 21px; font-weight: 800; }
+.adgate-card p, .offline-card p { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.45; }
+.adgate-ic { width: 56px; height: 56px; border-radius: 18px; display: grid; place-items: center; background: color-mix(in srgb, var(--brand, #19a974) 16%, transparent); color: var(--brand-deep, #0F3B2C); }
+.adgate-ic .icon { width: 26px; height: 26px; }
+.adgate-dots { display: flex; gap: 8px; margin: 2px 0; }
+.adgate-dots span { width: 34px; height: 8px; border-radius: 99px; background: var(--line, #dfe6e2); }
+.adgate-dots span.on { background: var(--brand, #19a974); }
+.adgate-msg { min-height: 20px; font-weight: 600; color: var(--ink) !important; }
+.adgate .btn.full { width: 100%; }
 .linkbtn { border: 0; background: none; padding: 6px 2px; min-height: 32px; font: inherit; font-weight: 600; color: var(--accent, #0F3B2C); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 /* ===== Notebook: a Notion-style workspace (plain page, warm greys, system type, tree of pages) ===== */
 .nbwrap { --nn-bg: #FFFFFF; --nn-side: #FBFBFA; --nn-ink: #37352F; --nn-mut: rgba(55,53,47,.62); --nn-faint: rgba(55,53,47,.42); --nn-hov: rgba(55,53,47,.07); --nn-line: rgba(55,53,47,.1); --nn-sel: rgba(35,131,226,.14);
@@ -4242,7 +4290,7 @@ function renderJournal() {
       <div class="caption">${canImages ? "Add a note if you like, then send." : "Write what's in it, then send."}</div></div>
       <button type="button" class="ib sm" id="pending-x" aria-label="Remove photo">${ic("close")}</button></div>` : ""}
     ${trialOver() && sel <= tk ? `<div class="trialstrip"><span>${access().expired ? "Pro plan ended" : "Free trial ended"}</span><button type="button" class="trialup" data-go-upgrade>Upgrade to Pro</button></div>` : ""}
-    ${freeStripHtml(sel === tk)}
+    <div class="freestrip-slot">${freeStripHtml(sel === tk)}</div>
     <form class="compose-row" id="compose">
       <label class="sr" for="compose-text">What did you eat or exercise?</label>
       <input id="compose-text" autocomplete="off" maxlength="600" placeholder="${ui.pending ? (canImages ? "Add a note (optional)" : "What's in the photo?") : "What did you eat or exercise?"}" value="${esc(ui.draft)}" ${sel > tk ? "disabled" : ""} enterkeyhint="send">
@@ -6007,7 +6055,7 @@ async function renderCoach() {
       ${sample ? "" : `<p class="caption">The AI coach needs an internet connection.</p>`}
       <p class="caption" style="text-align:center">General guidance, not medical advice. For pain, injury or health conditions, see a professional.</p>
     </main>
-    <div class="composer"><div>${freeStripHtml()}<form class="compose-row" id="coach-form">
+    <div class="composer"><div><div class="freestrip-slot">${freeStripHtml()}</div><form class="compose-row" id="coach-form">
       <label class="sr" for="coach-text">Ask the coach</label>
       <input id="coach-text" autocomplete="off" maxlength="600" placeholder="Ask about training, food or sleep" value="${esc(ui.coachDraft || "")}" ${sample ? "" : "disabled"} enterkeyhint="send">
       <button type="submit" class="ib fill" aria-label="Send" ${sample ? "" : "disabled"}>${ic(ui.coachLive ? "timer" : "send")}</button></form><div class="underslot" aria-hidden="true"></div></div></div></div>`;
@@ -12365,7 +12413,8 @@ const trialOver = () => access().mode === "locked";
 // with ads. Everything else (workouts, the AI coach, the notebook, the nutrition guide and budget diet, strength, Autopilot
 // and insights) is Pro and the free trial only.
 const workoutsLocked = () => access().mode === "free";
-const PRO_SCREENS = { plan: ["Workouts", "dumbbell"], coach: ["AI Coach", "spark"], notes: ["Notebook", "edit"], nutrition: ["Nutrition Guide", "leaf"],
+const PRO_SCREENS = { plan: ["Workouts", "dumbbell"], coach: ["AI Coach", "spark"], nutrition: ["Nutrition Guide", "leaf"],
+  tracker: ["Daily Tracker", "list"], weight: ["Weight Tracker", "scale"], summary: ["Weekly Summary", "calendar"], progress: ["Progress", "trophy"],
   strength: ["Strength & PRs", "dumbbell"], autopilot: ["Autopilot", "auto"], insights: ["Smart Insights", "spark"] };
 const proLocked = (scr) => workoutsLocked() && !!PRO_SCREENS[scr];
 const lockTag = (id) => proLocked(id) ? `<span class="protag">${ic("lock")}Pro</span>` : "";
@@ -12373,7 +12422,7 @@ function proForWorkouts() { if (canBuy()) openUpgrade("plan"); else toast("This 
 function proLockHtml(scr) { const [name, icon] = PRO_SCREENS[scr] || ["This", "spark"];
   return `<section class="card prolock" id="pro-lock"><span class="wklock-ic">${ic(icon)}</span>
     <h2 class="prolock-h">${esc(name)} is part of FitPilot Pro</h2>
-    <p class="caption">The free version lets you log food with a few AI prompts a day, track water, sleep and habits, weigh in, and see your weekly summary, with ads.</p>
+    <p class="caption">${window.__FP_NATIVE ? "The free version has the Notebook and the food log on Today. Each AI prompt costs 2 short ads. Pro unlocks everything with 20 AI prompts a day." : "The free version lets you log food with a few AI prompts a day, track water, sleep and habits, weigh in, and see your weekly summary, with ads."}</p>
     <ul class="prolock-list">${["Your workout plan with picture guides", "The AI Coach", "Notebook", "Nutrition guide and budget diet plan", "Strength & PRs, Autopilot and insights", "Far more AI chats a day", "No ads"].map(t => `<li>${ic("check")}${t}</li>`).join("")}</ul>
     <button class="btn full" data-wk-pro>${ic("bolt")}${canBuy() ? "Go Pro" : "See Pro"}</button></section>`; }
 function workoutLockHtml(small) {
@@ -12639,6 +12688,12 @@ function showFreeIntro() { LSX.set("fp:freeIntro", 1); ui.freeIntroSeen = true; 
 const freeIntroDue = () => false;
 function freeStripHtml(show = true) {
   if (!show) return "";
+  if (aiOnline()) {
+    const st = AIQ.st; if (!st) { if (!AIQ.loading) { AIQ.loading = true; setTimeout(() => aiRefresh().finally(() => { AIQ.loading = false; }), 0); } return ""; }
+    if (st.tier !== "free") return st.daily_left > 0 ? (st.daily_left <= 5 ? `<div class="trialstrip freestrip"><span>${st.daily_left} of ${st.daily_total} AI prompts left today</span></div>` : "")
+      : `<div class="trialstrip freestrip"><span>${st.credits > 0 ? `${st.credits} ad prompt${st.credits === 1 ? "" : "s"} ready` : "Today's 20 prompts are used: 1 ad per prompt"}</span></div>`;
+    return `<div class="trialstrip freestrip"><span>${st.credits > 0 ? `${st.credits} AI prompt${st.credits === 1 ? "" : "s"} ready` : "Each AI prompt: watch 2 short ads"}</span>${canBuy() ? `<button type="button" class="trialup" data-go-upgrade>Go Pro</button>` : ""}</div>`;
+  }
   const m = access().mode;
   if ((m === "pro" || m === "trial") && freeLeft() <= 10) {   // Pro and trial: a note only near the end of the day's chats
     const n = freeLeft();
@@ -12650,7 +12705,102 @@ function freeStripHtml(show = true) {
 }
 // Every AI call the person starts goes through here: the free version's daily allowance is checked and counted,
 // and ads may follow once the answer is on screen. Setup's first plan doesn't count.
+// ---- the phone app (online): every AI prompt is paid for on the server before it's asked.
+// Pro and the trial: 20 a day, then one rewarded ad per prompt. Free: two rewarded ads per prompt.
+const AIQ = { st: null };
+const aiTier = () => { const m = access().mode; return m === "pro" || m === "trial" ? m : "free"; };
+// the plan (Pro, trial or free) is known once Google Play billing has loaded: wait for it, up to 20 seconds
+async function billingKnown() { for (let i = 0; i < 80 && !BILL.ready; i++) await new Promise(r => setTimeout(r, 250)); }
+function aiOnline() { return !!(window.__FP_NATIVE && window.__fpCloud && acctNow()); }
+async function aiRefresh() { if (!aiOnline()) return null; await billingKnown(); try { AIQ.st = await window.__fpCloud.status(aiTier()); } catch {} composerStripSync(); return AIQ.st; }
+function composerStripSync() { $$("#root .freestrip-slot").forEach(el => { el.innerHTML = freeStripHtml(); $$("[data-go-upgrade]", el).forEach(b => b.onclick = () => openUpgrade()); }); }
+// The phone app needs the internet: a full-screen note while it's offline, gone by itself when the connection is back.
+if (window.__FP_NATIVE) {
+  const net = () => {
+    const off = !navigator.onLine; let el = document.getElementById("fp-offline");
+    if (off && !el) {
+      el = document.createElement("div"); el.id = "fp-offline"; el.className = "offline"; el.setAttribute("role", "alertdialog"); el.setAttribute("aria-labelledby", "off-h");
+      el.innerHTML = `<div class="offline-card"><span class="adgate-ic">${ic("info")}</span><h2 id="off-h">No internet connection</h2>
+        <p>FitPilot needs the internet. Turn on mobile data or Wi-Fi, and it opens again by itself.</p><button class="btn full" id="off-retry">Try again</button></div>`;
+      document.body.appendChild(el);
+      el.querySelector("#off-retry").onclick = () => { if (navigator.onLine) net(); else { const p = el.querySelector("p"); p.textContent = "Still offline. Check that mobile data or Wi-Fi is on."; } };
+    } else if (!off && el) { el.remove(); aiRefresh(); }
+  };
+  window.addEventListener("online", net); window.addEventListener("offline", net);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) net(); });
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", net); else net();
+}
+// one prompt: the server's answer, or the ads sheet until the person has one (null if they close it)
+async function aiPromptPass() {
+  await billingKnown();
+  const tier = aiTier();
+  let r = await window.__fpCloud.start(tier);
+  AIQ.st = r;
+  while (!r.ok) {
+    const got = await adGate(r, tier);
+    if (!got) return null;
+    r = await window.__fpCloud.start(tier); AIQ.st = r;
+  }
+  return r;
+}
+// the sheet: "Watch 2 short ads for 1 AI prompt" (Free) or "Today's 20 are used: 1 ad for 1 more" (Pro)
+function adGate(st, tier) {
+  return new Promise((done) => {
+    const old = document.getElementById("fp-adgate"); if (old) old.remove();
+    const box = document.createElement("div"); box.id = "fp-adgate"; box.className = "adgate"; box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-labelledby", "ag-h");
+    let s = st, busy = false, msg = "";
+    const pro = tier !== "free";
+    const draw = () => {
+      const per = s.ads_per_prompt || (pro ? 1 : 2), have = s.ads_partial || 0, left = Math.max(1, per - have);
+      box.innerHTML = `<div class="adgate-card">
+        <span class="adgate-ic">${ic("play")}</span>
+        <h2 id="ag-h">${pro ? "Today's 20 AI prompts are used" : "Watch ads for an AI prompt"}</h2>
+        <p>${pro ? "Watch 1 short ad to ask one more question. Your 20 free prompts come back tomorrow." : `Free version: watch ${per} short ads to ask 1 AI question.${canBuy() ? " Pro gives you 20 prompts a day." : ""}`}</p>
+        ${per > 1 ? `<div class="adgate-dots" aria-label="${have} of ${per} ads watched">${Array.from({ length: per }, (_, i) => `<span class="${i < have ? "on" : ""}"></span>`).join("")}</div>` : ""}
+        <p class="adgate-msg" role="status">${esc(msg)}</p>
+        <button class="btn full" id="ag-go" ${busy || s.ads_left_today === 0 ? "disabled" : ""}>${busy ? '<span class="spin"></span>Loading the ad…' : s.ads_left_today === 0 ? "No more ads today" : per > 1 ? `Watch ad ${have + 1} of ${per}` : "Watch 1 ad"}</button>
+        ${!pro && canBuy() ? `<button class="btn ghost full" id="ag-pro">${ic("bolt")}Go Pro: 20 prompts a day</button>` : ""}
+        <button class="linkbtn" id="ag-x">Not now</button></div>`;
+      box.querySelector("#ag-x").onclick = () => close(false);
+      const gp = box.querySelector("#ag-pro"); if (gp) gp.onclick = () => { close(false); openUpgrade(null, "Pro gives you 20 AI prompts a day and unlocks everything."); };
+      box.querySelector("#ag-go").onclick = watch;
+    };
+    const close = (v) => { box.remove(); document.removeEventListener("keydown", esc_); done(v); };
+    const esc_ = (e) => { if (e.key === "Escape") close(false); };
+    async function watch() {
+      if (busy) return; busy = true; msg = ""; draw();
+      try {
+        if (!navigator.onLine) throw { message: "No internet connection. Connect and try again." };
+        if (!window.fpAds || !window.fpAds.rewarded) throw { message: "Ads aren't available on this phone right now." };
+        const earned = await window.fpAds.rewarded({ npa: adsNpa(), userId: (acctNow() || {}).id || "" });
+        if (!earned) { msg = "Watch the ad to the end to earn it."; return; }
+        const r = await window.__fpCloud.adWatched(tier);
+        s = r; AIQ.st = r;
+        if (!r.ok) { msg = r.reason === "too_soon" ? "Please wait a few seconds between ads." : r.reason === "daily_cap" ? "That's the most ads for today. Try again tomorrow." : "That ad didn't count. Try again."; return; }
+        if (r.credits > 0) return close(true);
+        msg = "Thanks! One more to go.";
+      } catch (e) { msg = (e && e.message) || "No ad is available right now. Try again in a minute."; }
+      finally { busy = false; if (box.isConnected) draw(); }
+    }
+    document.addEventListener("keydown", esc_);
+    draw(); document.body.appendChild(box); setTimeout(() => { const b = box.querySelector("#ag-go"); if (b) b.focus(); }, 30);
+  });
+}
 async function aiPrompt(kind, run, { sheet = true } = {}) {
+  if (aiOnline()) {
+    let pass, down = false;
+    try { pass = await aiPromptPass(); }
+    catch (e) {
+      if (e && (e.code === "offline" || e.code === "signed_out")) { const er = new Error(e.message || "No internet connection."); er.code = e.code; toast(er.message); throw er; }
+      down = true;   // the prompt service isn't answering: FitPilot's own engine answers below, so nothing gets stuck
+    }
+    if (!down) {
+      if (!pass) { const e = new Error("You need a prompt to ask the AI."); e.code = "free_limit"; throw e; }
+      window.__fpTicket = pass.ticket;
+      try { return await run(); }
+      finally { window.__fpTicket = null; composerStripSync(); setTimeout(aiRefresh, 600); }
+    }
+  }
   // free version: a few AI prompts a day, then nothing more until midnight (Go Pro for more)
   const blocked = freeBlocked(), free = access().mode === "free";
   if (free && blocked) { if (sheet) showFreeLimit(); const e = new Error(ERR.free_limit); e.code = "free_limit"; throw e; }

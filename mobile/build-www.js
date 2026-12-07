@@ -13,7 +13,15 @@ const SBF = path.join(__dirname, "supabase.json");
 const SBC = fs.existsSync(SBF) ? JSON.parse(fs.readFileSync(SBF, "utf8")) : null;
 if (SBC && (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(SBC.url || "") || !SBC.key || /service_role|sb_secret_/.test(SBC.key + JSON.stringify(SBC)))) throw new Error("supabase.json needs { url: https://<ref>.supabase.co, key: <anon or publishable key> } and never the secret key");
 if (SBC && /^eyJ/.test(SBC.key)) { const role = JSON.parse(Buffer.from(SBC.key.split(".")[1], "base64url").toString()).role; if (role !== "anon") throw new Error("supabase.json: use the anon key, not " + role); }
-html = html.replace("<head>", '<head>\n<script>window.__FP_NATIVE = true;' + (SBC ? " window.__FP_SB = " + JSON.stringify({ url: SBC.url, key: SBC.key }) + ";" : "") + "</script>");
+// AdMob: rewarded ads earn AI prompts. IDs from mobile/admob.json (Google's test ids until FitPilot's own are set);
+// the app id goes into Android's resources, the rewarded unit id into the page.
+const ADM = JSON.parse(fs.readFileSync(path.join(__dirname, "admob.json"), "utf8"));
+if (!/^ca-app-pub-\d{16}~\d{10}$/.test(ADM.appId || "") || !/^ca-app-pub-\d{16}\/\d{10}$/.test(ADM.rewardedId || "")) throw new Error("admob.json needs appId (ca-app-pub-…~…) and rewardedId (ca-app-pub-…/…)");
+const ADM_TEST = ADM.appId.startsWith("ca-app-pub-3940256099942544");
+fs.writeFileSync(path.join(__dirname, "android", "app", "src", "main", "res", "values", "admob.xml"),
+  `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <string name="admob_app_id" translatable="false">${ADM.appId}</string>\n</resources>\n`);
+html = html.replace("<head>", '<head>\n<script>window.__FP_NATIVE = true;' + (SBC ? " window.__FP_SB = " + JSON.stringify({ url: SBC.url, key: SBC.key }) + ";" : "")
+  + " window.__FP_ADMOB = " + JSON.stringify({ rewarded: ADM.rewardedId, test: ADM_TEST }) + ";</script>");
 html = html.replace('<link rel="manifest" href="manifest.webmanifest">\n', "");
 // Android draws the app edge to edge: Capacitor passes the status and navigation bar sizes as --safe-area-inset-*,
 // which older WebViews don't give through env(); use them first
