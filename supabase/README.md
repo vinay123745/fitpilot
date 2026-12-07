@@ -47,7 +47,7 @@ Sign up in the app with your own email, enter the code, log a meal. To try the s
 run `select public.send_weekly_summaries();` in the SQL Editor the next day (it uses the last 7 full days).
 
 ## Google, GitHub and Facebook sign-in
-The app shows "Continue with Google / GitHub / Facebook" only for the providers switched on in Supabase. Each one opens in a secure
+The app always shows "Continue with Google" and "Continue with Facebook" (GitHub only once it is switched on). Until a provider is switched on in Supabase, tapping it tells people to use email for now. Each one opens in a secure
 browser tab and comes back to the app at `com.fitpilotcoach.app://login-callback`.
 
 1. Supabase → **Authentication → URL Configuration → Redirect URLs** → add `com.fitpilotcoach.app://login-callback`.
@@ -66,5 +66,5 @@ browser tab and comes back to the app at `com.fitpilotcoach.app://login-callback
 5. **Instagram** has no sign-in for apps any more (Meta ended it in December 2024); Facebook covers the same Meta accounts.
 
 ## Official Facebook and Instagram pages
-Sign-in and Settings show "Follow FitPilot" buttons. They open `instagram.com/fitpilotcoach` and `facebook.com/fitpilotcoach`.
+Sign-in, Explore, the side menu and Settings show "Follow FitPilot.ai" buttons. They open `instagram.com/fitpilotcoach` and `facebook.com/fitpilotcoach`.
 To use different pages, change `FP_SOCIAL` near the top of the main script in `web/index.html`.

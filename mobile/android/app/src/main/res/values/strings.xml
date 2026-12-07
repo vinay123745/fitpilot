@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">FitPilot</string>
-    <string name="title_activity_main">FitPilot</string>
+    <string name="app_name">FitPilot.ai</string>
+    <string name="title_activity_main">FitPilot.ai</string>
     <string name="package_name">com.fitpilotcoach.app</string>
     <string name="custom_url_scheme">com.fitpilotcoach.app</string>
 </resources>
