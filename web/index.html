@@ -2923,6 +2923,18 @@ a.sh-t { color: inherit; text-decoration: none; }
 .gfig { margin: 0; display: grid; gap: 6px; }
 .gfig img, .gfig .gsvg { width: 100%; aspect-ratio: 1; object-fit: contain; display: block; border-radius: 12px; background: radial-gradient(circle at 50% 65%, #fff 0, #F2EDE2 70%); }
 .gfig.gphoto img { aspect-ratio: 4 / 3; object-fit: cover; background: #1d1f1e; }
+/* the exercise page: one full-width photo, start and finish taking turns, the label follows the photo */
+.gmovewrap { width: 100%; max-width: 560px; margin: 0 auto; }
+.gmove { position: relative; width: 100%; aspect-ratio: 4 / 3; border-radius: 18px; overflow: hidden; background: #1d1f1e; box-shadow: 0 10px 26px rgba(0,0,0,.25); }
+.gmove img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.gmove .gmove-tag { position: absolute; left: 12px; bottom: 12px; z-index: 2; display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border-radius: 99px;
+  background: rgba(247,243,234,.94); color: #1d2a24; font-size: 14px; font-weight: 700; box-shadow: 0 2px 8px rgba(0,0,0,.2); }
+.gmove .gm-start { animation: snapflipinv 3.2s ease-in-out infinite; }
+.gmove .gm-finish { opacity: 0; animation: snapflip 3.2s ease-in-out infinite; }
+.gmove .prkg { position: absolute; top: 12px; right: 12px; z-index: 2; padding: 5px 12px; border-radius: 99px; background: #0E3B2E; color: #fff; font-size: 14px; font-weight: 750; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+.gmovewrap .gcredit { margin: 8px 2px 0; color: rgba(255,255,255,.75); }
+@keyframes snapflipinv { 0%, 30% { opacity: 1; } 50%, 80% { opacity: 0; } 100% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .gmove .gm-start { animation: none; opacity: 1; } .gmove .gm-finish { display: none; } }
 .gcredit { grid-column: 1 / -1; margin: -2px 0 0; font-size: 11px; color: #7a7f7a; text-align: right; }
 .gfig.gphoto img.tall { object-fit: contain; }
 .snap3d.snapphoto { object-fit: cover; }
@@ -10492,7 +10504,13 @@ function renderPlanEx(d, j) {
     return `<figure class="gfig gphoto"><img src="${esc(ss[0])}" data-srcs="${esc(JSON.stringify(ss))}" alt="${esc(x.name)}: ${esc(cap.toLowerCase())}" loading="${n > 1 ? "lazy" : "eager"}" data-gfallback="${mo.id}"><figcaption><span class="gnum">${n}</span>${cap}</figcaption></figure>`; };
   return `<div class="pdhero pex gbook" style="--wl:${ui.pdv.kind === "lib" ? ((WORKOUT_LIB.find(z => z[0] === ui.pdv.id) || [])[2] || "#1F5A43") : ui.pdv.kind === "custom" ? esc(d.col || "var(--brand-deep)") : "var(--brand-deep)"}">
       <button class="ib pdback" id="back" aria-label="Back">${ic("back")}</button>
-      <div class="gplate" role="group" aria-label="How the movement looks">${fig("start", 1, "Start position")}${fig("finish", 2, "Finish position")}<p class="gcredit">Photos: free-exercise-db, public domain</p>${kg ? `<span class="prkg num">${esc(wtShow(kg))} ${wtUnit()}</span>` : ""}</div>
+      ${(() => { const s0 = exPhotoSrcs(pid, 0), s1 = exPhotoSrcs(pid, 1);   // one big photo that moves: start and finish take turns
+        return `<div class="gmovewrap"><div class="gmove" role="img" aria-label="${esc(x.name)}: start and finish positions, shown in turn">
+          <img src="${esc(s0[0])}" data-srcs="${esc(JSON.stringify(s0))}" alt="" data-gfallback="${mo.id}">
+          <img class="snapalt" src="${esc(s1[0])}" data-srcs="${esc(JSON.stringify(s1))}" alt="" data-gfallback="${mo.id}">
+          <span class="gmove-tag gm-start"><span class="gnum">1</span>Start position</span><span class="gmove-tag gm-finish"><span class="gnum">2</span>Finish position</span>
+          ${kg ? `<span class="prkg num">${esc(wtShow(kg))} ${wtUnit()}</span>` : ""}</div>
+          <p class="gcredit">Photos: free-exercise-db, public domain</p></div>`; })()}
     </div>
     <div class="pad screen gpage" style="padding-bottom:130px">
       <h1 class="display pexh" style="margin:0">${esc(x.name)}</h1>
@@ -10778,10 +10796,10 @@ function bindPlan() {
       if (ui.pdv.kind === "plan") await saveProfile();
       if (ui.pdv.kind === "custom") { const c = customWorkouts().find(z => z.id === ui.pdv.id); if (c && c.exercises[ui.pex]) { c.exercises[ui.pex].sets = x.sets; await saveProfile(); } }
       render(); });
-    bindZoom($$(".gfig img"));
+    bindZoom($$(".gfig img, .gmove img"));
     $$("img[data-gfallback]").forEach(im => { const ss = JSON.parse(im.dataset.srcs || "[]"); let k = 0;
       im.onload = () => { const fg = im.closest("figure"); if (fg) fg.classList.toggle("gphoto", /exercise-photos|free-exercise-db/.test(im.currentSrc || im.src)); if (im.naturalHeight > im.naturalWidth) im.classList.add("tall"); };
-      im.onerror = () => { k += 1; if (k < ss.length) { im.src = ss[k]; return; } const fg = im.closest("figure"); if (fg) fg.hidden = true; }; });
+      im.onerror = () => { k += 1; if (k < ss.length) { im.src = ss[k]; return; } const fg = im.closest("figure"); if (fg) fg.hidden = true; else im.hidden = true; }; });
     bindExPhoto($(".pexmedia"), () => { const m = $(".pexmedia"); if (m) m.hidden = true; });
     bindExPro($(".pexmedia"), () => { const m = $(".pexmedia"); ui.noPro = m && m.dataset.mv; render(); });   // images unreachable: photos or the drawing
 
