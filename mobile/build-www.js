@@ -26,6 +26,28 @@ const PHONE_CSS = `<style id="fp-phone">
 body::before { background: var(--sky-c0, var(--surface)); box-shadow: 0 1px 0 rgba(0,0,0,.02); }
 #wxlights { top: calc(var(--fp-bar) + 2px) !important; height: 24px !important; z-index: 11 !important; }
 .toast, body.ad-banner .toast, body.has-tabs .toast { top: calc(var(--fp-top) + 62px) !important; }
+/* one clear font, bundled in the app so it shows the same offline: Manrope everywhere, titles bold, small labels readable */
+@font-face { font-family: "Manrope"; font-style: normal; font-display: swap; font-weight: 200 800; src: url(fonts/manrope-latin.woff2) format("woff2-variations");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Manrope"; font-style: normal; font-display: swap; font-weight: 200 800; src: url(fonts/manrope-latin-ext.woff2) format("woff2-variations");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+:root, :root[data-skin] { --font: "Manrope", system-ui, sans-serif !important; --serif: "Manrope", system-ui, sans-serif !important; --mono: "Manrope", system-ui, sans-serif !important;
+  --italic: "Manrope", system-ui, sans-serif !important; --wl-serif: "Manrope", system-ui, sans-serif !important; }
+body { font-family: "Manrope", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+:root[data-skin] :is(.display, .hero-num, .hdr h1, .pay-hero h1, .datebtn, .greet-h, .tk-num, .pprice, .scard .head, .dialnum .v.big, .pw-h, .pw-sh) { font-weight: 700 !important; letter-spacing: -.01em !important; }
+.gh, .gh3 { font-family: "Manrope", system-ui, sans-serif !important; font-weight: 800 !important; letter-spacing: -.01em !important; }
+:root[data-skin] :is(.overline, .tk-lab, .ob-k, .ob-foot, .wday .tiny, .card > .label:first-child, .card > .between:first-child > .label, .who, .navhead, .xhead, .greet-s) {
+  font-weight: 700 !important; letter-spacing: .05em !important; font-size: 12px !important; }
+/* the workout day and exercise pages start below the status-bar strip, with a clear back arrow at the top left */
+body { padding-top: var(--fp-top); }
+.wl-panel { padding-top: 28px !important; }
+/* a workout in progress (full screen) starts below the status-bar strip too; its top bar sticks right there */
+.pdhero.gbook { padding-top: 70px; }   /* room for the back arrow above the exercise photos */
+.fullscreen { top: var(--fp-top) !important; }
+.fullscreen :is(.hdr, .top, .planhead) { top: 0 !important; }   /* the page starts below the status-bar strip, so sticky headers never cover the first card */
+.pdhero .pdback { top: 14px !important; left: 14px !important; width: 46px; height: 46px; background: #fff !important; color: #10201a !important; box-shadow: 0 2px 10px rgba(0,0,0,.25); }
+/* buttons pinned to the bottom sit on a solid bar, so the page never shows through behind them */
+.dock { background: var(--surface, #fff); box-shadow: 0 -1px 0 var(--line, rgba(0,0,0,.08)), 0 -8px 20px rgba(0,0,0,.06); }
 /* comfortable side margins on phones: cards and text never run close to the screen edges */
 .pad { padding-left: max(20px, var(--safe-area-inset-left, 0px)) !important; padding-right: max(20px, var(--safe-area-inset-right, 0px)) !important; }
 .composer > div { padding-left: max(18px, var(--safe-area-inset-left, 0px)) !important; padding-right: max(18px, var(--safe-area-inset-right, 0px)) !important; }
@@ -33,6 +55,11 @@ html::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; z-inde
   height: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)); background: var(--surface); }
 </style>
 </head>`;
+// the phone app uses its bundled font: no Google Fonts download (works offline, no font flash)
+const before = html.length;
+html = html.replace(/<link rel="preconnect" href="https:\/\/fonts\.g(oogleapis|static)\.com"[^>]*>\n?/g, "")
+  .replace(/\{ const l = document\.createElement\("link"\); l\.rel = "stylesheet"; l\.href = "https:\/\/fonts\.googleapis\.com[^"]*"; document\.head\.appendChild\(l\); \}/, "");
+if (/fonts\.googleapis\.com/.test(html) || before - html.length < 200) throw new Error("Google Fonts loader not removed");
 if (!html.includes("</head>")) throw new Error("no </head>");
 html = html.replace("</head>", PHONE_CSS);
 if (/env\(safe-area-inset-top/.test(html.replace(PHONE_CSS, ""))) throw new Error("top inset left unpatched");
@@ -40,6 +67,10 @@ fs.writeFileSync(path.join(OUT, "index.html"), html);
 const copy = (from, to) => fs.cpSync(from, to, { recursive: true });
 copy(path.join(WEB, "exercise-photos"), path.join(OUT, "exercise-photos"));
 copy(path.join(WEB, "icons"), path.join(OUT, "icons"));
+const FONT = path.join(__dirname, "node_modules", "@fontsource-variable", "manrope", "files");
+fs.mkdirSync(path.join(OUT, "fonts"));
+fs.copyFileSync(path.join(FONT, "manrope-latin-wght-normal.woff2"), path.join(OUT, "fonts", "manrope-latin.woff2"));
+fs.copyFileSync(path.join(FONT, "manrope-latin-ext-wght-normal.woff2"), path.join(OUT, "fonts", "manrope-latin-ext.woff2"));
 const PY = path.join(__dirname, "node_modules", "pyodide");
 fs.mkdirSync(path.join(OUT, "pyodide"));
 for (const f of ["pyodide.js", "pyodide.asm.js", "pyodide.asm.wasm", "python_stdlib.zip", "pyodide-lock.json"]) fs.copyFileSync(path.join(PY, f), path.join(OUT, "pyodide", f));

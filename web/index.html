@@ -1444,6 +1444,13 @@ input.nbsearch { min-height: 42px; padding: 9px 64px 9px 36px; border-radius: 12
 .nbcover::before { content: ""; position: absolute; inset: 0; background-image: radial-gradient(circle at 1px 1px, rgba(255,255,255,.16) 1px, transparent 1.4px); background-size: 14px 14px; mask-image: linear-gradient(100deg, transparent 30%, #000); }
 .nbcover::after { content: ""; position: absolute; right: -60px; top: -90px; width: 300px; height: 300px; border-radius: 50%; border: 36px solid rgba(255,255,255,.09); }
 @media (max-width: 699px) { .nbcover { height: 112px; margin-bottom: -30px; } }
+.nbcover-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; }
+.nbcover-photo::before, .nbcover-photo::after { display: none; }
+.nbicon-photo { padding: 0 !important; width: 84px; height: 84px; overflow: hidden; border-radius: 18px; }
+.nbicon-photo img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 16px; }
+.nbmenu .nbupload { flex: 1 0 100%; display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px !important; line-height: 1.2; padding: 8px 10px; border: 0; border-radius: 10px; background: var(--sunken, #eef2f0); font: inherit; font-weight: 700; color: var(--ink); cursor: pointer; margin-bottom: 6px; }
+.nbmenu .nbupload .icon { width: 18px; height: 18px; }
+.nbmenu.nbcovers .nbupload { grid-column: 1 / -1; margin-bottom: 0; }
 .nbcover-tools { position: absolute; right: 12px; bottom: 10px; z-index: 1; display: flex; gap: 6px; opacity: 0; transition: opacity .15s; }
 .nbcover:hover .nbcover-tools, .nbcover:focus-within .nbcover-tools { opacity: 1; }
 @media (hover: none) { .nbcover-tools { opacity: 1; } }
@@ -9289,6 +9296,36 @@ function bindAutopilot() {
 const NB = { index: null, page: null, open: null, q: "", menu: null, saveT: 0, saved: true, view: null, cal: null, fold: {}, cur: null, drag: null };
 const NB_KINDS = { daily: ["Daily log", "☀️"], workout: ["Workout log", "🏋️"], page: ["Page", "📝"] };
 const NB_SECTIONS = [["daily", "Daily logs"], ["workout", "Workouts"], ["page", "Pages"]];
+// ---- Notebook photos: a cover or page picture picked from the gallery, shrunk on the phone and kept in IndexedDB
+// (not in the notebook data, so saving stays fast); pages keep only the photo's id.
+const NBIMG = { cache: new Map(), db: null };
+function nbImgDb() { return NBIMG.db || (NBIMG.db = new Promise((ok, no) => { try { const r = indexedDB.open("fp-nbimg", 1); r.onupgradeneeded = () => r.result.createObjectStore("img"); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); } catch (e) { no(e); } })); }
+async function nbImgPut(dataUrl) { const id = "img" + uid(), d = await nbImgDb();
+  await new Promise((ok, no) => { const t = d.transaction("img", "readwrite"); t.objectStore("img").put(dataUrl, id); t.oncomplete = ok; t.onerror = () => no(t.error); });
+  NBIMG.cache.set(id, dataUrl); return id; }
+async function nbImgGet(id) { if (NBIMG.cache.has(id)) return NBIMG.cache.get(id); const d = await nbImgDb();
+  const v = await new Promise((ok) => { const r = d.transaction("img").objectStore("img").get(id); r.onsuccess = () => ok(r.result || null); r.onerror = () => ok(null); });
+  if (v) NBIMG.cache.set(id, v); return v; }
+function nbImgDel(id) { if (!id) return; NBIMG.cache.delete(id); nbImgDb().then(d => d.transaction("img", "readwrite").objectStore("img").delete(id)).catch(() => {}); }
+// fill every <img data-nbimg> on screen from the store
+function nbImgFill(root = document) { root.querySelectorAll("img[data-nbimg]").forEach(im => { const id = im.dataset.nbimg; if (im.dataset.filled === id) return;
+  const c = NBIMG.cache.get(id); if (c) { im.src = c; im.dataset.filled = id; return; } nbImgGet(id).then(v => { if (v && im.dataset.nbimg === id) { im.src = v; im.dataset.filled = id; } }); }); }
+new MutationObserver(() => nbImgFill()).observe(document.documentElement, { childList: true, subtree: true });
+// open the phone's gallery, then shrink the photo: a wide cover (up to 1280 px) or a square page picture (256 px)
+function nbPickPhoto(kind) { return new Promise((ok) => {
+  const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*"; inp.style.display = "none"; document.body.appendChild(inp);
+  inp.onchange = async () => { const f = inp.files && inp.files[0]; inp.remove(); if (!f) return ok(null);
+    if (!/^image\//.test(f.type) || f.size > 25 * 1024 * 1024) { toast("Choose a photo (JPG, PNG or WebP) under 25 MB."); return ok(null); }
+    try {
+      const bmp = await createImageBitmap(f, { imageOrientation: "from-image" }).catch(() => null) || await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(f); });
+      const W = bmp.width, H = bmp.height, c = document.createElement("canvas"), g = c.getContext("2d");
+      if (kind === "icon") { const s = Math.min(W, H); c.width = c.height = 256; g.drawImage(bmp, (W - s) / 2, (H - s) / 2, s, s, 0, 0, 256, 256); }
+      else { const sc = Math.min(1, 1280 / W); c.width = Math.round(W * sc); c.height = Math.round(H * sc); g.drawImage(bmp, 0, 0, c.width, c.height); }
+      ok(await nbImgPut(c.toDataURL("image/jpeg", kind === "icon" ? .86 : .8)));
+    } catch { toast("Couldn't open that photo. Try another one."); ok(null); }
+  };
+  inp.click();
+}); }
 const NB_ICONS = ["📝", "☀️", "🏋️", "🍽️", "💧", "😴", "🎯", "📊", "✅", "🔥", "💪", "🧠", "❤️", "⭐", "📌", "🌱", "🏃", "🧘", "🥗", "📚"];
 const NB_COVERS = [["#1F5A43", "#5FA37F"], ["#8A4B2A", "#D29A62"], ["#2E3A78", "#6F86D6"], ["#5B3E86", "#B08AD9"], ["#1F5566", "#5DB3C2"], ["#7A3B4F", "#D9849B"], ["#4F5B2A", "#A9B85E"], ["#2F3A40", "#7E8D96"]];
 const NB_MOODS = [["😣", "Rough"], ["🙁", "Low"], ["😐", "Okay"], ["🙂", "Good"], ["😄", "Great"]];
@@ -9524,7 +9561,7 @@ function nbPageHtml() {
       <p class="caption">Write your day, your workouts and your plans. Daily logs fill in your numbers by themselves.</p>
       <div class="nbstart">${NB_START.map((x, i) => i ? x : [x[0], x[1], "Today's log", x[3]])
         .map(([k, e, a, b]) => `<button class="nbstart-c" data-nbnew="${k}"><span class="nbstart-e" aria-hidden="true">${e}</span><span class="strong">${a}</span><span class="caption">${b}</span></button>`).join("")}</div></div>`;
-  const kindL = NB_KINDS[p.kind] || NB_KINDS.page, cov = p.cover == null ? null : NB_COVERS[p.cover % NB_COVERS.length];
+  const kindL = NB_KINDS[p.kind] || NB_KINDS.page, cov = p.coverImg ? ["#33403a", "#56645d"] : p.cover == null ? null : NB_COVERS[p.cover % NB_COVERS.length];
   const sec = (NB_SECTIONS.find(s => s[0] === p.kind) || NB_SECTIONS[2])[1];
   return `<article class="nbdoc ${p.full ? "full" : ""} ${cov ? "has-cover" : ""}">
     <div class="nbbar"><nav class="nbcrumb" aria-label="Breadcrumb">${(() => { const ch = nbChain(p);
@@ -9533,9 +9570,9 @@ function nbPageHtml() {
       <div class="nbbar-r"><span id="nb-saved" class="nbsaved caption">${tr(NB.saved ? "Saved" : "Saving…")}</span>
         <button class="ib sm nbstar ${p.fav ? "on" : ""}" id="nb-fav" aria-pressed="${!!p.fav}" aria-label="Favourite">${p.fav ? "★" : "☆"}</button>
         <button class="ib sm" id="nb-more" aria-label="Page options" aria-expanded="${!!(NB.menu && NB.menu.kind === "page")}"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><circle cx="5" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="19" cy="12" r="1.8" fill="currentColor"/></svg></button></div></div>
-    ${cov ? `<div class="nbcover" style="--c1:${cov[0]};--c2:${cov[1]}"><div class="nbcover-tools"><button id="nb-cover">${ic("edit")}<span>Change cover</span></button><button id="nb-cover-rm">Remove</button></div></div>` : ""}
+    ${cov ? `<div class="nbcover ${p.coverImg ? "nbcover-photo" : ""}" style="--c1:${cov[0]};--c2:${cov[1]}">${p.coverImg ? `<img class="nbcover-img" data-nbimg="${esc(p.coverImg)}" alt="">` : ""}<div class="nbcover-tools"><button id="nb-cover">${ic("edit")}<span>Change cover</span></button><button id="nb-cover-rm">Remove</button></div></div>` : ""}
     <div class="nbhead">
-      <button class="nbicon" id="nb-icon" aria-label="Change page icon">${esc(p.icon || kindL[1])}</button>
+      <button class="nbicon ${p.iconImg ? "nbicon-photo" : ""}" id="nb-icon" aria-label="Change page picture">${p.iconImg ? `<img data-nbimg="${esc(p.iconImg)}" alt="">` : esc(p.icon || kindL[1])}</button>
       ${cov ? "" : `<div class="nbadders"><button id="nb-cover-add">${ic("plus")}<span>Add cover</span></button></div>`}
       <h1 class="nbtitle" id="nb-title" contenteditable="true" data-noi18n data-ph="${esc(tr("Untitled"))}">${esc(p.title || "")}</h1>
       ${nbPropsHtml(p)}
@@ -9653,8 +9690,8 @@ function nbMenuHtml() {
   const pos = sheet ? "" : `style="top:${m.y}px;left:${m.x}px${m.up ? ";transform:translateY(-100%)" : ""}"`;
   if (m.kind === "slash" || m.kind === "turn") { const L = NB_TYPES.filter(([t, a]) => !q || t.startsWith(q) || a.toLowerCase().split(/[\s-]+/).some(w => w.startsWith(q)) || tr(a).toLowerCase().split(/[\s-]+/).some(w => w.startsWith(q))); m.items = L.map(x => x[0]); m.sel = Math.min(m.sel || 0, Math.max(0, L.length - 1));
     return `<div class="nbmenu${sheet}" id="nb-menu" role="listbox" ${pos}><span class="tiny nbmh">Blocks</span>${L.length ? L.map(([t, a, b], i) => `<button role="option" data-nbturn="${t}" aria-selected="${i === m.sel}"><span class="nbmi" aria-hidden="true">${NB_TYPE_IC[t]}</span><span><span class="strong">${a}</span><span class="caption">${b}</span></span></button>`).join("") : `<p class="caption" style="padding:8px">No block called that</p>`}</div>`; }
-  if (m.kind === "icon") return `<div class="nbmenu nbicons" id="nb-menu" ${pos}>${NB_ICONS.map(e => `<button data-nbico="${e}" aria-label="Icon">${e}</button>`).join("")}</div>`;
-  if (m.kind === "cover") return `<div class="nbmenu nbcovers" id="nb-menu" ${pos}>${NB_COVERS.map((c, i) => `<button data-nbcov="${i}" style="--c1:${c[0]};--c2:${c[1]}" aria-label="Cover ${i + 1}"></button>`).join("")}</div>`;
+  if (m.kind === "icon") return `<div class="nbmenu nbicons" id="nb-menu" ${pos}><button class="nbupload" data-nbupload="icon">${ic("camera")}<span>Upload from gallery</span></button>${NB.page && NB.page.iconImg ? `<button class="nbupload" data-nbupload="icon-rm">${ic("close")}<span>Remove picture</span></button>` : ""}${NB_ICONS.map(e => `<button data-nbico="${e}" aria-label="Icon">${e}</button>`).join("")}</div>`;
+  if (m.kind === "cover") return `<div class="nbmenu nbcovers" id="nb-menu" ${pos}><button class="nbupload" data-nbupload="cover">${ic("camera")}<span>Upload from gallery</span></button>${NB_COVERS.map((c, i) => `<button data-nbcov="${i}" style="--c1:${c[0]};--c2:${c[1]}" aria-label="Cover ${i + 1}"></button>`).join("")}</div>`;
   if (m.kind === "page") { const p = NB.page;
     return `<div class="nbmenu" id="nb-menu" ${pos}>
       <button data-nbpg="cover">${ic("edit")}<span>${p.cover == null ? "Add cover" : "Change cover"}</span></button>
@@ -9866,9 +9903,9 @@ function bindPage() {
   title.onpaste = (e) => { e.preventDefault(); document.execCommand("insertText", false, (e.clipboardData || window.clipboardData).getData("text/plain").replace(/\s+/g, " ")); };
   $("#nb-icon").onclick = (e) => { NB.menu = NB.menu && NB.menu.kind === "icon" ? null : nbMenuAt("icon", e.currentTarget, null, 232); nbRenderPage(); };
   const coverMenu = (btn) => { NB.menu = nbMenuAt("cover", btn, null, 232); nbRenderPage(); };
-  const ca = $("#nb-cover-add"); if (ca) ca.onclick = () => { p.cover = Math.floor(Math.random() * NB_COVERS.length); nbSave(); nbRenderPage(); };
+  const ca = $("#nb-cover-add"); if (ca) ca.onclick = () => { p.cover = Math.floor(Math.random() * NB_COVERS.length); nbSave(); nbRenderPage(); const c = $("#nb-cover"); if (c) c.click(); };
   const cc = $("#nb-cover"); if (cc) cc.onclick = (e) => coverMenu(e.currentTarget);
-  const cr = $("#nb-cover-rm"); if (cr) cr.onclick = () => { p.cover = null; nbSave(); nbRenderPage(); };
+  const cr = $("#nb-cover-rm"); if (cr) cr.onclick = () => { p.cover = null; nbImgDel(p.coverImg); p.coverImg = null; nbSave(); nbRenderPage(); };
   $("#nb-fav").onclick = () => { p.fav = !p.fav; nbSave(true).then(() => renderNotes()); toast(p.fav ? "Added to favourites" : "Removed from favourites"); };
   $("#nb-more").onclick = (e) => { NB.menu = NB.menu && NB.menu.kind === "page" ? null : nbMenuAt("page", e.currentTarget, null, 240); nbRenderPage(); };
   $("#nb-add").onclick = () => { const b = nbB("p"); p.blocks.push(b); nbSave(); nbRenderPage(b.id, 0); };
@@ -10005,8 +10042,16 @@ function nbTurn(b, t, fromSlash) {
 function bindMenu() {
   const m = NB.menu, p = NB.page; if (!m || !p) return;
   $$("#nb-menu [data-nbturn]").forEach(bt => bt.onmousedown = (e) => { e.preventDefault(); const b = p.blocks.find(x => x.id === m.id); if (b) nbTurn(b, bt.dataset.nbturn, m.kind === "slash"); });
-  $$("#nb-menu [data-nbico]").forEach(bt => bt.onclick = () => { p.icon = bt.dataset.nbico; NB.menu = null; nbSave(true); renderNotes(); });
-  $$("#nb-menu [data-nbcov]").forEach(bt => bt.onclick = () => { p.cover = Number(bt.dataset.nbcov); NB.menu = null; nbSave(); nbRenderPage(); });
+  $$("#nb-menu [data-nbico]").forEach(bt => bt.onclick = () => { p.icon = bt.dataset.nbico; nbImgDel(p.iconImg); p.iconImg = null; NB.menu = null; nbSave(true); renderNotes(); });
+  $$("#nb-menu [data-nbcov]").forEach(bt => bt.onclick = () => { p.cover = Number(bt.dataset.nbcov); nbImgDel(p.coverImg); p.coverImg = null; NB.menu = null; nbSave(); nbRenderPage(); });
+  $$("#nb-menu [data-nbupload]").forEach(bt => bt.onclick = async () => {
+    const k = bt.dataset.nbupload; NB.menu = null;
+    if (k === "icon-rm") { nbImgDel(p.iconImg); p.iconImg = null; nbSave(true); return renderNotes(); }
+    nbRenderPage(); const id = await nbPickPhoto(k); if (!id) return;
+    if (k === "icon") { nbImgDel(p.iconImg); p.iconImg = id; nbSave(true); renderNotes(); }
+    else { nbImgDel(p.coverImg); p.coverImg = id; if (p.cover == null) p.cover = 0; nbSave(); nbRenderPage(); }
+    toast(k === "icon" ? "Page picture updated" : "Cover photo updated");
+  });
   $$("#nb-menu [data-nbpg]").forEach(bt => bt.onclick = async () => {
     const op = bt.dataset.nbpg; NB.menu = null;
     if (op === "cover") { if (p.cover == null) p.cover = 0; nbSave(); nbRenderPage(); const c = $("#nb-cover"); if (c) c.click(); return; }
