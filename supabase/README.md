@@ -1,39 +1,41 @@
-# FitPilot accounts and emails (Supabase + Resend)
+# FitPilot.ai accounts and emails (Supabase + Gmail)
 
 Done already: Supabase project **fitpilot** (`lymvxofheywgxrtdqmzu`, Mumbai, free plan) with the migration below applied,
-and `mobile/supabase.json` filled in. Left to do: steps 1, 2 and 4 (Resend, the email settings, the Vault key).
+and `mobile/supabase.json` filled in. Left to do: steps 1, 2 and 4 (a Gmail app password, the email settings, the Gmail secrets).
 
 The phone app asks for an email account the first time it opens. Supabase keeps the accounts and sends the sign-up
-and password-reset codes. Resend delivers those emails and the Monday summary from `hello@fitpilotcoach.com`.
-Both are free at FitPilot's size: Supabase Free, and Resend Free (3,000 emails a month, 100 a day).
+and password-reset codes. Gmail delivers those emails and the Monday summary.
+Both are free at FitPilot's size: Supabase Free, and Gmail (about 500 emails a day).
 
 No secret key is ever put in the app, in GitHub or in a chat. The app carries only the project address and its
 **anon / publishable** key, which is designed to be public; the row rules in the migration decide what it can touch.
 
-## 1. Resend (sends the emails)
-1. Sign up at resend.com. Under **Domains › Add domain**, add `fitpilotcoach.com`.
-2. Resend shows 3–4 DNS records (MX, TXT for SPF, TXT for DKIM). In **GoDaddy › My Products › fitpilotcoach.com › DNS**,
-   add each one exactly as shown. Wait until Resend says **Verified** (usually under an hour).
-3. **API Keys › Create API key**, permission **Sending access**. Copy it; it's needed in steps 2 and 4 below, and nowhere else.
+## 1. A Gmail app password (sends the sign-up and reset codes)
+1. Use the Gmail account that should send FitPilot.ai's emails. Turn on **2-Step Verification**:
+   myaccount.google.com → Security → 2-Step Verification.
+2. myaccount.google.com/apppasswords → name it `FitPilot` → **Create**. Google shows a 16-letter password once.
+   Copy it straight into Supabase in step 2 below and the `GMAIL_APP_PASSWORD` Edge Function secret. Never paste it into the app, GitHub or a chat.
+3. Gmail sends up to about 500 emails a day, plenty for launch. Move to a domain sender later if you outgrow it.
 
-## 2. Supabase email settings (Dashboard › Authentication)
-1. **Sign In / Providers › Email**: Email provider on, **Confirm email** on, **Email OTP length 6**, OTP expiry 3600.
-2. **Emails › SMTP Settings** › Enable custom SMTP:
-   host `smtp.resend.com`, port `465`, username `resend`, password = the Resend API key,
-   sender email `hello@fitpilotcoach.com`, sender name `FitPilot`.
-3. **Emails › Templates**: paste `email-templates/confirm-signup.html` into **Confirm signup** (subject: *Your FitPilot code*)
-   and `email-templates/reset-password.html` into **Reset password** (subject: *Reset your FitPilot password*).
-4. **Rate limits**: raise "emails sent per hour" to 100 once SMTP is on.
+## 2. Supabase email settings (Dashboard → Authentication)
+1. **Sign In / Providers → Email**: Email provider on, **Confirm email** on, **Email OTP length 6**, OTP expiry 3600.
+2. **Emails → SMTP Settings → Enable custom SMTP**:
+   host `smtp.gmail.com`, port `465`, username = your full Gmail address, password = the 16-letter app password,
+   sender email = the same Gmail address, sender name `FitPilot.ai`. Save.
+3. **Emails → Templates**: paste `email-templates/confirm-signup.html` into **Confirm signup** (subject: *Your FitPilot.ai code*)
+   and `email-templates/reset-password.html` into **Reset password** (subject: *Reset your FitPilot.ai password*).
+   These show a 6-digit code (the app asks for the code). Supabase's default email sends a link instead, which the app can't use.
+4. **URL Configuration → Site URL**: `https://fitpilotcoach.com` (it is still `http://localhost:3000`).
+5. **Rate Limits**: raise "emails sent per hour" to 100 once Gmail SMTP is saved.
 
 ## 3. Database
 Run `migrations/20261207_accounts_and_weekly_email.sql` (Claude applies it through the Supabase connector, or paste it
 into **SQL Editor** and Run). It creates the profile and daily-totals tables with per-person row rules, the
 delete-my-account function, and the Monday 9:00 India-time job that sends the summary.
 
-## 4. The Resend key for the weekly email (in Supabase Vault, typed by you)
-In **SQL Editor**, run this once with your own key in place of the placeholder:
-
-    select vault.create_secret('re_your_key_here', 'resend_api_key', 'Resend key for FitPilot weekly emails');
+## 4. Gmail for the Monday summary email (Edge Function secrets, typed by you)
+Supabase → **Edge Functions → Secrets** → add `GMAIL_USER` (your Gmail address) and `GMAIL_APP_PASSWORD`
+(the same 16-letter app password from step 1). The `weekly-summary` function sends every Monday through Gmail.
 
 ## 5. The app
 Create `mobile/supabase.json` (Claude does this from **Project Settings › API**):
@@ -44,7 +46,7 @@ The build refuses a secret (`service_role` / `sb_secret_`) key. Then push to `ma
 
 ## Test it
 Sign up in the app with your own email, enter the code, log a meal. To try the summary without waiting for Monday,
-run `select public.send_weekly_summaries();` in the SQL Editor the next day (it uses the last 7 full days).
+open Edge Functions → weekly-summary and send a test request the next day (it uses the last 7 full days).
 
 ## Google, GitHub and Facebook sign-in
 The app always shows "Continue with Google" and "Continue with Facebook" (GitHub only once it is switched on). Until a provider is switched on in Supabase, tapping it tells people to use email for now. Each one opens in a secure
