@@ -9,20 +9,24 @@ on:
     paths: ["mobile/**", "web/index.html", ".github/workflows/android.yml"]
 permissions:
   contents: write
+# a newer push cancels a build still running, so two builds never race to update the android-build branch
+concurrency:
+  group: android-build
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: "22" }
-      - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: "21" }
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with: { node-version: "22", cache: npm, cache-dependency-path: mobile/package-lock.json }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: "21", cache: gradle }
       - name: Android SDK platform 36
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null
+          for i in 1 2 3; do "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null && break; echo "retrying SDK download ($i)"; sleep 15; done
       - name: App files
         working-directory: mobile
         run: npm ci && npm run sync
@@ -35,8 +39,8 @@ jobs:
           cp app/build/outputs/bundle/release/app-release.aab ../../out/FitPilot-unsigned.aab
           cp app/build/outputs/apk/release/*.apk ../../out/FitPilot-unsigned.apk
           ls -la ../../out
-      - uses: actions/upload-artifact@v4
-        with: { name: fitpilot-android, path: out/ }
+      - uses: actions/upload-artifact@v6
+        with: { name: fitpilot-android, path: out/, retention-days: 14 }
       - name: Keep the build on the android-build branch
         run: |
           git config user.name "FitPilot build"; git config user.email "build@users.noreply.github.com"
