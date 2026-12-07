@@ -1734,6 +1734,13 @@ body:has(#layer .fullscreen) #root .dock, body.in-session #root .dock { display:
 .exthumb.is3d { overflow: hidden; }
 .wlfig.is3d { display: block; width: 96px; height: 96px; }
 .pdtitle { position: absolute; left: 16px; right: 150px; bottom: 16px; display: flex; flex-direction: column; gap: 2px; }
+/* the workout day header: the photo fills the width with even margins and rounded corners, the title sits below it */
+.pdhero:not(.gbook) { min-height: 0; display: flex; flex-direction: column; padding: 76px 20px 22px; }
+.pdhero:not(.gbook) .pdfig, .pdhero:not(.gbook) .pdfig.is3d { position: relative; right: auto; top: auto; width: 100%; height: auto; aspect-ratio: 4 / 3;
+  border-radius: 18px; overflow: hidden; background: rgba(0,0,0,.18); box-shadow: 0 10px 26px rgba(0,0,0,.25); }
+.pdhero:not(.gbook) .pdfig img { position: absolute; inset: 0; width: 100% !important; height: 100% !important; max-width: none; object-fit: cover; border-radius: 0; }
+.pdhero:not(.gbook) .pdfig.nophoto { display: none; }
+.pdhero:not(.gbook) .pdtitle { position: static; margin-top: 18px; }
 .pdtitle .tiny, .pdtitle .caption { color: rgba(255,255,255,.82); }
 .pdtitle .display { color: #fff; }
 .pdhero .display, .pexh { font-family: var(--font); font-weight: 800; font-size: 30px; line-height: 34px; letter-spacing: -.02em; }
