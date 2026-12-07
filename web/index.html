@@ -1679,6 +1679,9 @@ html.nbdocked { scroll-padding-bottom: 96px; } html.nbdocked .nbwrap { padding-b
 .dock .wkstart { margin: 0; width: 100%; }
 /* workout screen: photos and details for each exercise */
 .wspics { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 8px; }
+.wspics:has(.wsmove) { display: block; }
+.wsmove { border-radius: 14px; box-shadow: none; }
+.wsmove .gmove-tag { font-size: 13px; left: 10px; bottom: 10px; }
 .wsfig { margin: 0; display: flex; flex-direction: column; gap: 4px; }
 .wsfig img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px; background: #1d1f1e; }
 .wsfig figcaption { font-size: 12px; font-weight: 650; color: var(--muted); }
@@ -10949,8 +10952,10 @@ function renderSession() {
   const total = d.exercises.reduce((n, x) => n + x.sets, 0), doneN = Object.values(S.done).filter(Boolean).length;
   const y = $(".fullscreen") ? $(".fullscreen").scrollTop : 0;
   const pics = (x) => { const pid = exPhotoFor(x.name), mv = moveFor(x.name);
-    return [0, 1].map(n => { const ss = exPhotoSrcs(pid, n);
-      return `<figure class="wsfig"><img src="${esc(ss[0])}" data-srcs="${esc(JSON.stringify(ss))}" alt="${esc(x.name)}: ${n ? "finish" : "start"} position" loading="lazy"><figcaption>${n ? "Finish" : "Start"}</figcaption></figure>`; }).join(""); };
+    const s0 = exPhotoSrcs(pid, 0), s1 = exPhotoSrcs(pid, 1);   // one photo that moves: start and finish take turns
+    return `<div class="gmove wsmove" role="img" aria-label="${esc(x.name)}: start and finish positions, shown in turn">
+      <img src="${esc(s0[0])}" data-srcs="${esc(JSON.stringify(s0))}" alt="" loading="lazy"><img class="snapalt" src="${esc(s1[0])}" data-srcs="${esc(JSON.stringify(s1))}" alt="" loading="lazy">
+      <span class="gmove-tag gm-start"><span class="gnum">1</span>Start</span><span class="gmove-tag gm-finish"><span class="gnum">2</span>Finish</span></div>`; };
   $("#layer").innerHTML = `<div class="fullscreen" role="dialog" aria-modal="true" aria-label="${esc(d.title)} workout"><div class="shell wkcol">
     <header class="hdr pad"><button class="ib" id="ws-close" aria-label="Close workout">${ic("close")}</button><div class="grow col" style="gap:4px"><span class="caption">${esc(d.title)} · ${doneN} of ${total} sets</span>${bar(doneN / total)}</div></header>
     <div class="pad screen" style="padding-bottom:140px">
