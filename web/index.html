@@ -542,7 +542,7 @@ def fp_run(kind, data, messages, lang):
     async function sb(path, { method = "POST", body, tok, prefer } = {}) {
       if (!SB) throw { code: "accounts_off", message: "Accounts aren't switched on in this version yet." };
       let r; try {
-        r = await fetch(SB.url.replace(/\/$/, "") + path, { method, headers: Object.assign({ apikey: SB.key, "Content-Type": "application/json", Authorization: "Bearer " + (tok || SB.key) }, prefer ? { Prefer: prefer } : {}), body: body ? JSON.stringify(body) : undefined });
+        r = await fetch(SB.url.replace(/\/$/, "") + path, { method, headers: Object.assign({ apikey: SB.key, "Content-Type": "application/json" }, tok ? { Authorization: "Bearer " + tok } : {}, prefer ? { Prefer: prefer } : {}), body: body ? JSON.stringify(body) : undefined });
       } catch { throw { code: "offline", message: "No internet connection. Connect and try again." }; }
       const t = await r.text(); let j = null; try { j = t ? JSON.parse(t) : null; } catch {}
       if (!r.ok) throw sbErr(j, r.status);
@@ -608,11 +608,17 @@ def fp_run(kind, data, messages, lang):
           if (!m || !y) throw 0;
           return { enabled: true, providers: ["play"], store: "play", promos: false, trial_days: 7, passes: {}, play: { skus: SKU },
             prices: { [m.cur]: { monthly: m.value, yearly: y.value } }, countries: [{ code: "PLAY", name: "Google Play", currency: m.cur }], pay_with: { [m.cur]: ["play"] } };
-        } catch { return { enabled: false, providers: [], store: "play", promos: false, trial_days: 7, passes: {}, prices: {}, countries: [], pay_with: {} }; }
+        } catch {
+          // Google Play's prices couldn't be read yet (offline, or the subscriptions aren't live): the upgrade screen still
+          // opens with FitPilot's list prices, and Google Play shows the exact price in your currency when you buy
+          return { enabled: true, providers: ["play"], store: "play", promos: false, trial_days: 7, passes: {}, play: { skus: SKU }, listPrices: true,
+            prices: { USD: { monthly: 3, yearly: 10 } }, countries: [{ code: "PLAY", name: "Google Play", currency: "USD" }], pay_with: { USD: ["play"] } };
+        }
       },
       store: () => "play",
       async checkout(provider, plan) {
-        const st = await store(), p = st.get(SKU[plan]), offer = p && p.getOffer();
+        let st; try { st = await store(); } catch (e) { storeP = null; throw { code: "unavailable", message: "Google Play couldn't be reached. Check your internet connection and that you're signed in to the Play Store, then try again." }; }
+        const p = st.get(SKU[plan]), offer = p && p.getOffer();
         if (!offer) throw { code: "failed", message: "That plan isn't available on Google Play right now." };
         const before = lic && lic.active && lic.provider === "play";
         const err = await offer.order();
@@ -12291,7 +12297,7 @@ function proLockHtml(scr) { const [name, icon] = PRO_SCREENS[scr] || ["This", "s
   return `<section class="card prolock" id="pro-lock"><span class="wklock-ic">${ic(icon)}</span>
     <h2 class="prolock-h">${esc(name)} is part of FitPilot Pro</h2>
     <p class="caption">The free version lets you log food with a few AI prompts a day, track water, sleep and habits, weigh in, and see your weekly summary, with ads.</p>
-    <ul class="prolock-list">${["Your workout plan with 3D and picture guides", "The AI Coach", "Notebook", "Nutrition guide and budget diet plan", "Strength & PRs, Autopilot and insights", "Far more AI chats a day", "No ads"].map(t => `<li>${ic("check")}${t}</li>`).join("")}</ul>
+    <ul class="prolock-list">${["Your workout plan with picture guides", "The AI Coach", "Notebook", "Nutrition guide and budget diet plan", "Strength & PRs, Autopilot and insights", "Far more AI chats a day", "No ads"].map(t => `<li>${ic("check")}${t}</li>`).join("")}</ul>
     <button class="btn full" data-wk-pro>${ic("bolt")}${canBuy() ? "Go Pro" : "See Pro"}</button></section>`; }
 function workoutLockHtml(small) {
   return `<section class="card wklock ${small ? "small" : ""}" id="wk-lock">
@@ -12887,7 +12893,7 @@ function bindPaywall() {
     BILL.slide = (BILL.slide + 1) % n; tr.scrollTo({ left: BILL.slide * tr.clientWidth, behavior: "smooth" }); $$("[data-slide]").forEach((x, j) => x.setAttribute("aria-current", String(BILL.slide === j)));
   }, 4500);
 }
-const PRO_HIGHLIGHTS = ["Workout plans with 3D and picture guides", "AI Coach for any question", "Notebook", "Nutrition Guide and Budget Diet Plan", "Strength & PRs, Autopilot and Smart Insights", "Many more AI chats a day, with photo logging", "No ads"];
+const PRO_HIGHLIGHTS = ["Workout plans with picture guides", "AI Coach for any question", "Notebook", "Nutrition Guide and Budget Diet Plan", "Strength & PRs, Autopilot and Smart Insights", "Many more AI chats a day, with photo logging", "No ads"];
 function proPitchHtml(title) {
   return `<div class="propitch"><span class="strong">${title}</span><ul class="prolock-list">${PRO_HIGHLIGHTS.map(t => `<li>${ic("check")}${t}</li>`).join("")}</ul>
     <button class="btn full" data-wk-pro>${ic("bolt")}Go Pro (Premium)</button></div>`;
@@ -12999,7 +13005,7 @@ function accountCardHtml() {
   if (me) return `<section class="card" style="gap:10px"><span class="label">Account</span>
     <div class="row" style="gap:12px"><span class="avatar" aria-hidden="true">${esc(((me.name || me.email)[0] || "F").toUpperCase())}</span>
       <span class="grow" style="min-width:0"><span class="strong clamp" style="display:block">${esc(me.name || "Your account")}</span><span class="caption clamp" style="display:block">${esc(me.email)}</span></span></div>
-    <p class="caption">Your Pro plan is saved to this account, so it comes with you when you log in on another phone.${me.country ? ` Prices are shown for <b>${esc((acctCountries().find(c => c.code === me.country) || {}).name || me.country)}</b>.` : ""}</p>
+    <p class="caption">${window.__FP_NATIVE ? "Your Pro plan comes from the Google Play account on this phone: on a new phone, tap Restore purchases." : "Your Pro plan is saved to this account, so it comes with you when you log in on another phone."}${me.country ? ` Prices are shown for <b>${esc((acctCountries().find(c => c.code === me.country) || {}).name || me.country)}</b>.` : ""}</p>
     ${acctApi() && acctApi().prefs ? `<label class="row" style="gap:10px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding-top:10px"><span class="grow"><span class="strong">Weekly summary email</span><span class="caption" style="display:block">Every Monday: last week's calories, protein, workouts and weight.</span></span><input type="checkbox" id="acct-weekly" role="switch" ${ui.acctWeekly === false ? "" : "checked"} style="width:22px;height:22px;flex:none"></label>` : ""}
     <div class="row wrap" style="gap:8px"><button class="btn ghost sm" id="acct-out">Log out</button><button class="btn ghost sm" id="acct-del" aria-expanded="${!!ui.acctDel}" aria-controls="acct-del-form" style="color:var(--bad,#B3261E)">Delete account</button></div>
     ${ui.acctDel ? `<form id="acct-del-form" class="col" style="gap:8px;border-top:1px solid var(--line);padding-top:10px">
@@ -13128,7 +13134,7 @@ function firstWeekHtml() {
   const st = welcomeStage(); if (!st || LSX.get("fp:wel:" + st) || (ui.welHid && ui.welHid[st])) return "";
   const t = P.targets || {}, perWk = (P.plan && P.plan.days && P.plan.days.length) || 3, a = access(), done = workouts.list.length, ate = loggedDays.size;
   const C = {
-    d0: ["Your plan is ready", `<span>${perWk === 1 ? "1 workout a week" : `${perWk} workouts a week`}</span> · <strong>${t.kcal || "—"} kcal</strong> · <strong>${t.protein || "—"} g protein</strong> <span>a day.</span> <span>Your first step: open today's workout. The 3D model shows which muscles each move works.</span>`, "Start today's workout", "start"],
+    d0: ["Your plan is ready", `<span>${perWk === 1 ? "1 workout a week" : `${perWk} workouts a week`}</span> · <strong>${t.kcal || "—"} kcal</strong> · <strong>${t.protein || "—"} g protein</strong> <span>a day.</span> <span>Your first step: open today's workout. Each exercise shows real photos and how to do it with good form.</span>`, "Start today's workout", "start"],
     d2: ["Your first workout is waiting", "The first one is the hardest to start. Pick today's session and press Start workout: FitPilot walks you through each set with timed rests.", "Start your first workout", "start"],
     d6done: [done === 1 ? "1 workout in your first week" : `${done} workouts in your first week`, `<span>And ${ate} ${ate === 1 ? "day" : "days"} of meals logged. Next, FitPilot reads your week and adjusts your plan to match.</span>`,
       a.mode === "trial" && canBuy() ? "Keep Pro" : "See your progress", a.mode === "trial" && canBuy() ? "pro" : "progress"],

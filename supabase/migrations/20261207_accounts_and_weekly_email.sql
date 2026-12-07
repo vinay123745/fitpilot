@@ -2,8 +2,8 @@
 -- deleting your own account (Google Play requires it), and the Monday email sent through Resend.
 -- Nothing here holds a secret: the Resend API key goes into Supabase Vault by hand (see supabase/README.md).
 
-create extension if not exists pg_cron;
-create extension if not exists pg_net;
+create extension if not exists pg_cron with schema pg_catalog;
+create extension if not exists pg_net with schema extensions;
 
 -- one row per person: their email settings
 create table if not exists public.profiles (

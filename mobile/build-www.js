@@ -26,6 +26,9 @@ const PHONE_CSS = `<style id="fp-phone">
 body::before { background: var(--sky-c0, var(--surface)); box-shadow: 0 1px 0 rgba(0,0,0,.02); }
 #wxlights { top: calc(var(--fp-bar) + 2px) !important; height: 24px !important; z-index: 11 !important; }
 .toast, body.ad-banner .toast, body.has-tabs .toast { top: calc(var(--fp-top) + 62px) !important; }
+/* comfortable side margins on phones: cards and text never run close to the screen edges */
+.pad { padding-left: max(20px, var(--safe-area-inset-left, 0px)) !important; padding-right: max(20px, var(--safe-area-inset-right, 0px)) !important; }
+.composer > div { padding-left: max(18px, var(--safe-area-inset-left, 0px)) !important; padding-right: max(18px, var(--safe-area-inset-right, 0px)) !important; }
 html::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; z-index: 7; pointer-events: none;
   height: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)); background: var(--surface); }
 </style>

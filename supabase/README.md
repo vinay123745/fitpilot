@@ -1,5 +1,8 @@
 # FitPilot accounts and emails (Supabase + Resend)
 
+Done already: Supabase project **fitpilot** (`lymvxofheywgxrtdqmzu`, Mumbai, free plan) with the migration below applied,
+and `mobile/supabase.json` filled in. Left to do: steps 1, 2 and 4 (Resend, the email settings, the Vault key).
+
 The phone app asks for an email account the first time it opens. Supabase keeps the accounts and sends the sign-up
 and password-reset codes. Resend delivers those emails and the Monday summary from `hello@fitpilotcoach.com`.
 Both are free at FitPilot's size: Supabase Free, and Resend Free (3,000 emails a month, 100 a day).
