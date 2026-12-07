@@ -45,3 +45,18 @@ The build refuses a secret (`service_role` / `sb_secret_`) key. Then push to `ma
 ## Test it
 Sign up in the app with your own email, enter the code, log a meal. To try the summary without waiting for Monday,
 run `select public.send_weekly_summaries();` in the SQL Editor the next day (it uses the last 7 full days).
+
+## Google and Facebook sign-in
+The app shows "Continue with Google / Facebook" only for the providers switched on in Supabase. Each one opens in a secure
+browser tab and comes back to the app at `com.fitpilotcoach.app://login-callback`.
+
+1. Supabase → **Authentication → URL Configuration → Redirect URLs** → add `com.fitpilotcoach.app://login-callback`.
+2. **Google:** console.cloud.google.com → APIs & Services → **OAuth consent screen** (External, app name FitPilot, your
+   email, privacy policy link) → **Credentials → Create credentials → OAuth client ID → Web application**.
+   Authorized redirect URI: `https://lymvxofheywgxrtdqmzu.supabase.co/auth/v1/callback`.
+   Copy the Client ID and Client secret into Supabase → **Authentication → Providers → Google** → Enable → Save.
+3. **Facebook:** developers.facebook.com → **Create app** → "Authenticate and request data from users with Facebook Login".
+   Facebook Login → Settings → **Valid OAuth Redirect URIs**: `https://lymvxofheywgxrtdqmzu.supabase.co/auth/v1/callback`.
+   App settings → Basic: add the privacy policy URL and a data deletion URL, then switch the app to **Live**.
+   Copy the App ID and App secret into Supabase → **Authentication → Providers → Facebook** → Enable → Save.
+4. **Instagram** has no sign-in for apps any more (Meta ended it in December 2024); Facebook covers the same Meta accounts.

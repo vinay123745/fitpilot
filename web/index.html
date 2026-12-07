@@ -558,7 +558,7 @@ def fp_run(kind, data, messages, lang):
     }
     const sess = () => LS.get(SBK);
     const keep = (s) => { if (!s || !s.access_token) return null; const u = s.user || {}, md = u.user_metadata || {};
-      const v = { access_token: s.access_token, refresh_token: s.refresh_token, expires_at: s.expires_at || (now() + (s.expires_in || 3600)), account: { id: u.id, email: u.email, name: md.name || "" } };
+      const v = { access_token: s.access_token, refresh_token: s.refresh_token, expires_at: s.expires_at || (now() + (s.expires_in || 3600)), account: { id: u.id, email: u.email, name: md.name || md.full_name || "" } };
       LS.set(SBK, v); return v; };
     async function tokenNow() {
       const s = sess(); if (!s) throw { code: "signed_out", message: "Log in first." };
@@ -574,8 +574,59 @@ def fp_run(kind, data, messages, lang):
       adWatched: async (tier) => sb("/rest/v1/rpc/ad_watched", { tok: await tokenNow(), body: { tier } }),
       status: async (tier) => sb("/rest/v1/rpc/my_allowance", { tok: await tokenNow(), body: { tier } }),
     };
+    // ---- Google / Facebook sign-in (Supabase OAuth with PKCE): the provider's page opens in a secure browser tab
+    // (Google blocks sign-in inside app web views); it returns to com.fitpilotcoach.app://login-callback with a one-time
+    // code, which is swapped for a session together with the secret made here.
+    const REDIR = "com.fitpilotcoach.app://login-callback", PKCE = "fp:app:pkce";
+    const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    const capP = (n) => window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins[n];
+    let oauthWait = null;
+    async function oauthReturn(url) {
+      if (!url || url.indexOf(REDIR) !== 0) return;
+      const B = capP("Browser"); if (B) B.close().catch(() => {});
+      const w = oauthWait;   // resolves (and clears) itself
+      const q = new URLSearchParams((url.split("?")[1] || "").split("#")[0] + "&" + (url.split("#")[1] || ""));
+      const fail = (m) => { const e = { code: "oauth_failed", message: m }; if (w) w.no(e); else toast(m); };
+      if (q.get("error")) return fail(q.get("error_description") ? q.get("error_description").replace(/\+/g, " ") : "Sign-in was cancelled.");
+      const saved = LS.get(PKCE); LS.set(PKCE, null);
+      if (!q.get("code") || !saved || !saved.ver || now() - saved.at > 900) return fail("That sign-in took too long. Try again.");
+      try {
+        const r = signedIn(await sb("/auth/v1/token?grant_type=pkce", { body: { auth_code: q.get("code"), code_verifier: saved.ver } }));
+        if (w) w.ok(r); else window.dispatchEvent(new CustomEvent("fp:oauth", { detail: r }));
+      } catch (e) { fail((e && e.message) || "Couldn't finish signing in. Try again."); }
+    }
+    let OAUTH_ON = null;
+    if (SB) fetch(SB.url.replace(/\/$/, "") + "/auth/v1/settings", { headers: { apikey: SB.key } }).then(r => r.ok ? r.json() : null)
+      .then(j => { if (j && j.external) { OAUTH_ON = { google: !!j.external.google, facebook: !!j.external.facebook }; window.dispatchEvent(new Event("fp:oauthready")); } }).catch(() => {});
+    if (capP("App")) {
+      capP("App").addListener("appUrlOpen", (ev) => oauthReturn(ev && ev.url));
+      // Android closed FitPilot during sign-in and reopened it from the sign-in link
+      if (capP("App").getLaunchUrl) capP("App").getLaunchUrl().then((r) => r && r.url && oauthReturn(r.url)).catch(() => {});
+    }
     const NATIVE_ACCOUNT = {
       gate: !!SB, codes: true, noCountry: true,
+      // only the sign-ins switched on in Supabase (Authentication → Providers) get a button
+      get oauthProviders() { return SB && capP("Browser") && OAUTH_ON ? ["google", "facebook"].filter(p => OAUTH_ON[p]) : []; },
+      async oauth(provider) {
+        if (!["google", "facebook"].includes(provider)) throw { code: "bad_provider", message: "That sign-in isn't available." };
+        if (!navigator.onLine) throw { code: "offline", message: "No internet connection. Connect and try again." };
+        const B = capP("Browser"); if (!B || !SB) throw { code: "unavailable", message: "This sign-in isn't available on this phone." };
+        const ver = b64u(crypto.getRandomValues(new Uint8Array(48)));
+        const ch = b64u(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ver)));
+        LS.set(PKCE, { ver, at: now() });
+        const url = SB.url.replace(/\/$/, "") + "/auth/v1/authorize?provider=" + provider + "&redirect_to=" + encodeURIComponent(REDIR)
+          + "&code_challenge=" + ch + "&code_challenge_method=s256" + (provider === "google" ? "&prompt=select_account" : "");
+        let closedH = null;
+        const res = new Promise((ok, no) => {
+          const end = (f) => (v) => { if (!oauthWait) return; oauthWait = null; try { closedH && closedH.remove(); } catch {} f(v); };
+          oauthWait = { ok: end(ok), no: end(no) };
+          setTimeout(() => oauthWait && oauthWait.no({ code: "timeout", message: "Sign-in took too long. Try again." }), 300000);
+        });
+        // the tab was closed without finishing: wait a moment for the return link first
+        closedH = await B.addListener("browserFinished", () => setTimeout(() => oauthWait && oauthWait.no({ code: "cancelled", message: "" }), 1500));
+        try { await B.open({ url }); } catch { if (oauthWait) oauthWait.no({ code: "unavailable", message: "Couldn't open the sign-in page." }); }
+        return res;
+      },
       current: () => { const s = sess(); return s ? s.account : null; },
       async signup(d) {
         const j = await sb("/auth/v1/signup", { body: { email: d.email, password: d.password, data: { name: d.name || "" } } });
@@ -3024,6 +3075,11 @@ html.pf .authscreen { left: var(--pfx); right: var(--pfx); }
 .adgate-dots span.on { background: var(--brand, #19a974); }
 .adgate-msg { min-height: 20px; font-weight: 600; color: var(--ink) !important; }
 .adgate .btn.full { width: 100%; }
+.authsocial { display: grid; gap: 10px; margin: 4px 0 2px; }
+.socialbtn { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 50px; font-weight: 700; background: var(--surface, #fff); border: 1px solid var(--line, #d6dfdb); }
+.socialbtn .sicon { width: 22px; height: 22px; flex: none; }
+.author { display: flex; align-items: center; gap: 12px; margin: 6px 0 0; color: var(--muted); font-size: 13px; }
+.author::before, .author::after { content: ""; flex: 1; height: 1px; background: var(--line, #dfe6e2); }
 .linkbtn { border: 0; background: none; padding: 6px 2px; min-height: 32px; font: inherit; font-weight: 600; color: var(--accent, #0F3B2C); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 /* ===== Notebook: a Notion-style workspace (plain page, warm greys, system type, tree of pages) ===== */
 .nbwrap { --nn-bg: #FFFFFF; --nn-side: #FBFBFA; --nn-ink: #37352F; --nn-mut: rgba(55,53,47,.62); --nn-faint: rgba(55,53,47,.42); --nn-hov: rgba(55,53,47,.07); --nn-line: rgba(55,53,47,.1); --nn-sel: rgba(35,131,226,.14);
@@ -4122,7 +4178,7 @@ function welcomeHtml() {
     <section class="wl-body">
       <ul class="wl-points">
         <li>Plans shaped by your body, your goal and your years of training.</li>
-        <li>${window.__FP_NATIVE ? "Meals logged from a sentence, even offline." : "Meals logged from a sentence or a photograph."}</li>
+        <li>${window.__FP_NATIVE ? "Meals logged from a sentence: just say what you ate." : "Meals logged from a sentence or a photograph."}</li>
         <li>Targets that adjust as your real results come in.</li>
       </ul>
       ${langPickerHtml("")}
@@ -13141,7 +13197,8 @@ function authDone(r, how) {
   const A = ui.auth || {}; acctTakeCountry(r.account);
   ui.sheet = null; ui.auth = null; renderLayer(); render();
   toast(how === "reset" ? `Password changed. You're logged in as ${r.account.email}.` : how === "signup" ? `Email confirmed. You're logged in as ${r.account.email}.` : `Logged in as ${r.account.email}.${r.license && r.license.active ? " Your Pro plan is on." : ""}`);
-  if (how === "signup") { const a = acctApi(); if (a && a.setPrefs) a.setPrefs({ weekly_email: true }).catch(() => {}); }   // saves the time zone too
+  if (how === "signup") { const a = acctApi(); if (a && a.setPrefs) a.setPrefs({ weekly_email: true }).catch(() => {}); }
+  else if (how === "social") { const a = acctApi(); if (a && a.setPrefs) a.setPrefs({}).catch(() => {}); }   // saves the time zone; the weekly email starts on   // saves the time zone too
   acctSyncStats();
 }
 function renderAuth(L) {
@@ -13163,6 +13220,10 @@ function renderAuth(L) {
       <p class="authsub">${head[1]}</p>
       ${st === "form" ? `<div class="authtabs" role="tablist" aria-label="Log in or sign up">
         <button role="tab" class="authtab" id="au-tl" aria-selected="${!up}">Log in</button><button role="tab" class="authtab" id="au-ts" aria-selected="${up}">Sign up</button></div>` : ""}
+      ${st === "form" && api && api.oauthProviders && api.oauthProviders.length ? `<div class="authsocial">
+        ${api.oauthProviders.includes("google") ? `<button type="button" class="btn ghost full socialbtn" data-oauth="google" ${A.busy ? "disabled" : ""}><svg class="sicon" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.2l7.9 6.2C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.2C.9 16.5 0 20.1 0 24s.9 7.5 2.6 10.8l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.3 0-11.6-4.1-13.5-9.9l-7.9 6.2C6.6 42.6 14.6 48 24 48z"/></svg>Continue with Google</button>` : ""}
+        ${api.oauthProviders.includes("facebook") ? `<button type="button" class="btn ghost full socialbtn" data-oauth="facebook" ${A.busy ? "disabled" : ""}><svg class="sicon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#1877F2"/><path fill="#fff" d="M15.1 12.9l.4-2.9h-2.8V8.2c0-.8.4-1.6 1.6-1.6h1.3V4.1s-1.1-.2-2.2-.2c-2.3 0-3.7 1.4-3.7 3.8V10H7.2v2.9h2.5V20h3V12.9h2.4z"/></svg>Continue with Facebook</button>` : ""}
+        <p class="author"><span>or with email</span></p></div>` : ""}
       <form class="authform" id="au-f" novalidate>
         ${st === "form" && up ? `<label class="authfield"><span>Name</span><input id="au-n" type="text" autocomplete="name" maxlength="60" placeholder="Your name" value="${esc(A.name || (P && P.profile && P.profile.name) || "")}"></label>` : ""}
         ${st === "form" || st === "forgot" ? `<label class="authfield"><span>Email</span><input id="au-e" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" maxlength="254" placeholder="you@example.com" value="${esc(A.email || "")}" required></label>` : ""}
@@ -13187,6 +13248,11 @@ function renderAuth(L) {
   if ($("#au-tl")) $("#au-tl").onclick = () => to("form", { mode: "login" });
   if ($("#au-ts")) $("#au-ts").onclick = () => to("form", { mode: "signup" });
   if ($("#au-forgot")) $("#au-forgot").onclick = () => to("forgot");
+  $$("[data-oauth]", L).forEach(b => b.onclick = async () => {
+    if (A.busy) return; A.busy = true; A.err = ""; A.note = b.dataset.oauth === "google" ? "Opening Google…" : "Opening Facebook…"; renderLayer();
+    try { const r = await api.oauth(b.dataset.oauth); A.busy = false; authDone(r, "social"); }
+    catch (x) { A.busy = false; A.note = ""; A.err = x && x.code === "cancelled" ? "" : (x && x.message) || "Couldn't sign in. Try again."; if (ui.sheet === "auth") renderLayer(); }
+  });
   if ($("#au-back")) $("#au-back").onclick = () => to("form", { mode: st === "code" ? A.mode : "login" });
   if ($("#au-show")) $("#au-show").onclick = () => { const i = $("#au-p"), on = i.type === "password"; i.type = on ? "text" : "password"; $("#au-show").textContent = on ? "Hide" : "Show"; $("#au-show").setAttribute("aria-pressed", String(on)); };
   if ($("#au-resend")) $("#au-resend").onclick = async () => { if (A.busy) return; A.err = ""; A.note = "Sending…"; renderLayer();
@@ -13211,6 +13277,16 @@ function renderAuth(L) {
   };
   setTimeout(() => { const f = $("#au-code") || (up && $("#au-n") && !$("#au-n").value ? $("#au-n") : $("#au-e") && !$("#au-e").value ? $("#au-e") : $("#au-p")); if (f) f.focus(); }, 30);
 }
+window.addEventListener("fp:oauthready", () => {
+  if (ui.sheet !== "auth" || (ui.auth && ui.auth.busy)) return;
+  const ids = ["au-n", "au-e", "au-p", "au-code"], vals = {}; ids.forEach(i => { const el = $("#" + i); if (el) vals[i] = el.value; });
+  const f = document.activeElement && document.activeElement.id;
+  renderLayer();   // adds the Google / Facebook buttons, keeping whatever was typed
+  ids.forEach(i => { const el = $("#" + i); if (el && vals[i] != null) el.value = vals[i]; });
+  if (f && $("#" + f)) $("#" + f).focus();
+});
+// a Google / Facebook sign-in that finished after FitPilot was reopened
+window.addEventListener("fp:oauth", (ev) => { if (ev.detail && ev.detail.account) { if (ui.sheet === "auth") authDone(ev.detail, "social"); else { render(); toast(`Logged in as ${ev.detail.account.email}.`); } } });
 // each day's totals go up to your account (when online) so the Monday summary email can be written; nothing else leaves the phone
 let acctStatsT = 0;
 function acctSyncStats() {

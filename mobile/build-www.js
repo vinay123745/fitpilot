@@ -42,6 +42,8 @@ body::before { background: var(--sky-c0, var(--surface)); box-shadow: 0 1px 0 rg
 :root, :root[data-skin] { --font: "Manrope", system-ui, sans-serif !important; --serif: "Manrope", system-ui, sans-serif !important; --mono: "Manrope", system-ui, sans-serif !important;
   --italic: "Manrope", system-ui, sans-serif !important; --wl-serif: "Manrope", system-ui, sans-serif !important; }
 body { font-family: "Manrope", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+.welcome { --wl-serif: "Manrope", system-ui, sans-serif !important; }
+.welcome :is(h1, h2, .wl-h, .wl-quote) { font-weight: 700 !important; letter-spacing: -.01em; }
 :root[data-skin] :is(.display, .hero-num, .hdr h1, .pay-hero h1, .datebtn, .greet-h, .tk-num, .pprice, .scard .head, .dialnum .v.big, .pw-h, .pw-sh) { font-weight: 700 !important; letter-spacing: -.01em !important; }
 :root[data-skin] .greet-s { font-weight: 500 !important; letter-spacing: 0 !important; font-size: 14px !important; }
 .gh, .gh3 { font-family: "Manrope", system-ui, sans-serif !important; font-weight: 800 !important; letter-spacing: -.01em !important; }
