@@ -3195,6 +3195,83 @@ html.pf .authscreen { left: var(--pfx); right: var(--pfx); }
 .nbn .nbcal-rings { display: none; }
 .nbn .nbcal .nbcal-d { border-radius: 4px; }
 .nbn .nbcal .nbcal-d.nbtd { background: #2383E2; color: #fff; box-shadow: none; }
+/* the phone's own date box (Today's day picker, tracker dates): readable in every theme */
+input[type="date"] { color-scheme: light; min-height: 46px; font-size: 16px; font-weight: 600; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 0 12px; width: 100%; box-sizing: border-box; }
+input[type="date"]::-webkit-calendar-picker-indicator { width: 22px; height: 22px; opacity: .85; cursor: pointer; }
+:root[data-skin="night"] input[type="date"], :root[data-skin="bold"] input[type="date"], :root[data-skin="ledger"] input[type="date"] { color-scheme: dark; }
+@media (prefers-color-scheme: dark) { :root:not([data-skin="light"]) input[type="date"] { color-scheme: dark; } }
+/* "Go to a date": full month calendar over a dimmed screen */
+.dcal-scrim { position: fixed; inset: 0; z-index: 2000; display: flex; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; background: rgba(8, 14, 12, .55); animation: dcal-fade .18s ease-out; }
+.dcal { box-sizing: border-box; width: 100%; max-width: 360px; background: #FFFFFF; color: #10231B; border-radius: 22px; padding: 18px 16px 16px; box-shadow: 0 24px 60px -16px rgba(0, 0, 0, .5); animation: dcal-pop .2s cubic-bezier(.2, .8, .3, 1); font-family: inherit; }
+.dcal-top { display: flex; align-items: center; justify-content: space-between; padding: 0 4px 12px; }
+.dcal-top h2 { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -.01em; color: inherit; }
+.dcal-nav { display: flex; gap: 8px; }
+.dcal-nav button { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: #EEF2F0; color: inherit; border: 0; }
+.dcal-nav button:disabled { opacity: .35; }
+.dcal-nav .icon { width: 18px; height: 18px; }
+.dcal-flip { display: inline-grid; transform: scaleX(-1); }
+.dcal-g { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.dcal-w { text-align: center; font-size: 13px; font-weight: 700; color: #4E5E57; padding-bottom: 6px; }
+.dcal-d { position: relative; aspect-ratio: 1; min-width: 0; width: 100%; padding: 0; border: 0; border-radius: 12px; background: transparent; color: #10231B; font: inherit; font-size: 16px; font-weight: 650; display: grid; place-items: center; cursor: pointer; }
+.dcal-d:hover:not(:disabled) { background: #EEF2F0; }
+.dcal-d:disabled { color: #A3AEA9; cursor: default; }
+.dcal-d.today { box-shadow: inset 0 0 0 2px var(--brand, #1F7A55); color: var(--brand, #1F7A55); font-weight: 800; }
+#dcal .dcal-d.sel { background: var(--brand, #1F7A55) !important; color: #fff !important; box-shadow: none !important; font-weight: 800; }
+#dcal .dcal-d:focus-visible { outline: 3px solid color-mix(in srgb, var(--brand, #1F7A55) 55%, transparent); outline-offset: 1px; }
+.dcal-d i, .dcal-key i { position: absolute; bottom: 5px; left: 50%; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: #F08A24; }
+.dcal-d.sel i { background: #fff; }
+.dcal-key { position: relative; margin: 12px 4px 0; padding-left: 14px; font-size: 13px; color: #4E5E57; }
+.dcal-key i { left: 3px; top: 50%; bottom: auto; margin: -2.5px 0 0; }
+.dcal-act { display: flex; gap: 10px; margin-top: 14px; }
+.dcal-act .btn { min-height: 46px; }
+.dcal-act .btn.ghost { color: #10231B; background: #fff; border: 1px solid rgba(16, 35, 27, .2); }
+:root[data-skin="night"] .dcal, :root[data-skin="bold"] .dcal, :root[data-skin="ledger"] .dcal { background: #161B1F; color: #F2F5F3; }
+:root[data-skin="night"] .dcal-nav button, :root[data-skin="bold"] .dcal-nav button, :root[data-skin="ledger"] .dcal-nav button, :root[data-skin="night"] .dcal-d:hover:not(:disabled), :root[data-skin="bold"] .dcal-d:hover:not(:disabled), :root[data-skin="ledger"] .dcal-d:hover:not(:disabled) { background: #232A2F; }
+:root[data-skin="night"] .dcal-d, :root[data-skin="bold"] .dcal-d, :root[data-skin="ledger"] .dcal-d { color: #F2F5F3; }
+:root[data-skin="night"] .dcal-d:disabled, :root[data-skin="bold"] .dcal-d:disabled, :root[data-skin="ledger"] .dcal-d:disabled { color: #5C6A64; }
+:root[data-skin="night"] .dcal-w, :root[data-skin="bold"] .dcal-w, :root[data-skin="ledger"] .dcal-w, :root[data-skin="night"] .dcal-key, :root[data-skin="bold"] .dcal-key, :root[data-skin="ledger"] .dcal-key { color: #A9B6B0; }
+:root[data-skin="night"] .dcal-d.today, :root[data-skin="bold"] .dcal-d.today, :root[data-skin="ledger"] .dcal-d.today { color: #5EF0C0; box-shadow: inset 0 0 0 2px #5EF0C0; }
+:root[data-skin="night"] .dcal-act .btn.ghost, :root[data-skin="bold"] .dcal-act .btn.ghost, :root[data-skin="ledger"] .dcal-act .btn.ghost { color: #F2F5F3; background: transparent; border-color: rgba(255, 255, 255, .25); }
+@keyframes dcal-fade { from { opacity: 0; } }
+@keyframes dcal-pop { from { opacity: 0; transform: translateY(12px) scale(.97); } }
+/* small and cute: a compact card just under the date */
+.dcal-scrim { align-items: flex-start; padding-top: calc(env(safe-area-inset-top, 0px) + 96px); background: rgba(8, 14, 12, .32); }
+.dcal { max-width: 292px; padding: 0 12px 12px; border-radius: 24px; overflow: hidden; box-shadow: 0 20px 50px -14px rgba(0, 0, 0, .45), 0 0 0 1px rgba(16, 35, 27, .06); }
+.dcal-top { display: grid; grid-template-columns: 32px 1fr 32px 32px; align-items: center; gap: 4px; margin: 0 -12px 10px; padding: 12px 10px; background: linear-gradient(135deg, #E3F6EC, #F3FBF7); }
+.dcal-top h2 { font-size: 16px; font-weight: 800; text-align: center; }
+.dcal-top button { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; border: 0; background: rgba(255, 255, 255, .8); color: inherit; padding: 0; }
+.dcal-top button:disabled { opacity: .35; }
+.dcal-top .icon { width: 15px; height: 15px; }
+.dcal-x { margin-left: 2px; background: rgba(16, 35, 27, .07) !important; }
+.dcal-g { gap: 2px; }
+.dcal-w { font-size: 11px; font-weight: 700; padding-bottom: 4px; text-transform: none; }
+.dcal-d { width: 34px; height: 34px; aspect-ratio: auto; justify-self: center; border-radius: 50%; font-size: 14px; font-weight: 650; }
+.dcal-d i { bottom: 3px; width: 4px; height: 4px; margin-left: -2px; }
+#dcal .dcal-d { display: flex !important; align-items: center; justify-content: center; padding: 0 !important; text-align: center; letter-spacing: 0; min-height: 0; }
+.dcal-d.today { box-shadow: inset 0 0 0 2px #3FAF7E; color: #1F7A55; }
+.dcal-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; padding: 0 4px; }
+.dcal-key { margin: 0; font-size: 12px; }
+.dcal-pill { border: 0; border-radius: 999px; padding: 7px 16px; font: inherit; font-size: 13px; font-weight: 750; background: var(--brand, #1F7A55); color: #fff; cursor: pointer; }
+:root[data-skin="night"] .dcal-top, :root[data-skin="bold"] .dcal-top, :root[data-skin="ledger"] .dcal-top { background: linear-gradient(135deg, #1C2A25, #161B1F); }
+:root[data-skin="night"] .dcal-top button, :root[data-skin="bold"] .dcal-top button, :root[data-skin="ledger"] .dcal-top button { background: rgba(255, 255, 255, .08); }
+:root[data-skin="night"] .dcal-x, :root[data-skin="bold"] .dcal-x, :root[data-skin="ledger"] .dcal-x { background: rgba(255, 255, 255, .12) !important; }
+:root[data-skin="night"] .dcal-pill, :root[data-skin="bold"] .dcal-pill, :root[data-skin="ledger"] .dcal-pill { background: #5EF0C0; color: #07211A; }
+@media (prefers-reduced-motion: reduce) { .dcal-scrim, .dcal { animation: none; } }
+/* calendar: clear, easy to read on phones */
+.nbn .nbcal { padding: 14px 12px 12px; }
+.nbn .nbcal-m { font-size: 19px; }
+.nbn .nbcal-y { font-size: 15px; }
+.nbn .nbcal-nav button { width: 38px; height: 38px; border-radius: 10px; background: var(--nn-hov, rgba(127,127,127,.1)); margin-left: 6px; }
+.nbn .nbcal-nav button:disabled { opacity: .35; }
+.nbn .nbcal-nav .icon { width: 18px; height: 18px; }
+.nbn .nbcal-g { row-gap: 6px; column-gap: 4px; justify-items: stretch; }
+.nbn .nbcal-w { width: auto; font-size: 13px; font-weight: 700; color: var(--ink); opacity: .7; padding-bottom: 6px; letter-spacing: 0; }
+.nbn .nbcal .nbcal-d { width: 100%; height: auto; aspect-ratio: 1; max-height: 46px; justify-self: center; max-width: 46px; border-radius: 10px; font-size: 16px; font-weight: 650; color: var(--ink); background: var(--nn-hov, rgba(127,127,127,.08)); }
+.nbn .nbcal .nbcal-d:disabled { background: none; color: var(--ink); opacity: .45; }
+.nbn .nbcal .nbcal-d.nbtd { background: var(--brand, #1F7A55); color: #fff; font-weight: 800; box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--brand, #1F7A55) 70%, transparent); }
+.nbn .nbcal .nbcal-d.nbsel { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink); }
+.nbn .nbcal-f { font-size: 13px; color: var(--ink); opacity: .8; flex-wrap: wrap; row-gap: 6px; }
+.nbn .nbcal-moods i { width: 12px; height: 12px; }
 .sportcard { border-left: 4px solid var(--brand); }
 .sporticon { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--brand-soft, rgba(15,185,138,.12)); color: var(--brand-ink); flex: none; }
 .sportguide summary { cursor: pointer; }
@@ -4390,8 +4467,7 @@ function renderJournal() {
         <button class="datebtn" id="datebtn" aria-haspopup="dialog" aria-expanded="${ui.datePop}">${esc(dateLabel(sel))}${ic("caret")}</button></div>
       <div class="row" style="gap:0">${goProBtn()}${instPillHtml()}<button class="streakbtn" id="streakbtn" aria-label="${st.cur} day streak">${ic("bolt")}${st.cur}</button>
         <button class="ib" id="sharebtn" aria-label="Share FitPilot">${ic("share")}</button></div>
-      ${ui.datePop ? `<div class="popover" role="dialog" aria-label="Pick a date"><label class="label" for="datepick">Go to a date</label>
-        <input id="datepick" type="date" max="${tk}" value="${sel}"><div class="row"><button class="btn sm grow" id="go-today">Today</button><button class="btn ghost sm" id="close-pop">Close</button></div></div>` : ""}
+
     </div>
     <div class="week" id="week" aria-label="Week of ${esc(fromKey(mon).toLocaleDateString(LOC(), { day: "numeric", month: "short" }))}. Swipe for other weeks.">
       ${week.map(w => `<button class="wday ${w.k === sel ? "sel" : ""} ${w.k > tk ? "future" : ""}" data-day="${w.k}" ${w.k === tk ? 'aria-current="date"' : ""} aria-label="${esc(fromKey(w.k).toLocaleDateString(LOC(), { weekday: "long", day: "numeric", month: "long" }))}${loggedDays.has(w.k) ? ", logged" : ""}">
@@ -4486,9 +4562,7 @@ function itemHtml(e) {
 function bindJournal() {
   $("#menu").onclick = () => { ui.drawer = true; renderLayer(); };   // shown only where there is no bottom bar
   $("#datebtn").onclick = () => { ui.datePop = !ui.datePop; render(); };
-  const dp = $("#datepick"); if (dp) { dp.onchange = () => { if (dp.value && dp.value <= dayKey()) selectDay(dp.value); }; }
-  const gt = $("#go-today"); if (gt) gt.onclick = () => selectDay(dayKey());
-  const cp = $("#close-pop"); if (cp) cp.onclick = () => { ui.datePop = false; render(); };
+  dateCalMount();
   $("#streakbtn").onclick = () => go("streak");
   $("#sharebtn").onclick = () => shareApp();
   const icg = $("#ic-go"); if (icg) icg.onclick = () => instStart();
@@ -4587,7 +4661,7 @@ function editPost(pid) {
   openEdit(spec);
 }
 async function selectDay(k) {
-  ui.datePop = false; ui.open = null; ui.status = null;
+  ui.datePop = false; ui.open = null; ui.status = null; dateCalMount();
   sel = k; await loadDay(k); render();
 }
 function changeEntry(id, act) {
@@ -9801,6 +9875,32 @@ function nbTrashHtml() {
       <button class="btn ghost sm" data-nb-restore="${esc(p.id)}">Restore</button><button class="btn ghost sm nbdanger" data-nb-purge="${esc(p.id)}">Delete forever</button></div>`).join("")}</div>
       <button class="btn ghost sm nbdanger" id="nb-empty-trash">${ic("trash")}Empty trash</button>` : `<p class="caption nbtrash-empty">Trash is empty.</p>`}
   </article>`;
+}
+// "Go to a date": a full month calendar in the middle of the screen
+function dateCalMount() {
+  let el = document.getElementById("dcal");
+  if (!ui.datePop || screen) { if (el) el.remove(); ui.dcalMonth = null; return; }
+  const tk = dayKey(), base = ui.dcalMonth || sel.slice(0, 7), [y, m] = base.split("-").map(Number);
+  const first = new Date(y, m - 1, 1), n = new Date(y, m, 0).getDate(), lead = (first.getDay() + 6) % 7;
+  const key = (d) => `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+  const dows = Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 1 + i).toLocaleDateString(LOC(), { weekday: "short" }).slice(0, 2));
+  let cells = ""; for (let i = 0; i < lead; i++) cells += `<span></span>`;
+  for (let d = 1; d <= n; d++) { const k = key(d), fut = k > tk;
+    cells += `<button class="dcal-d${k === tk ? " today" : ""}${k === sel ? " sel" : ""}" data-dcal="${k}" ${fut ? "disabled" : ""} aria-label="${esc(fromKey(k).toLocaleDateString(LOC(), { weekday: "long", day: "numeric", month: "long" }))}${loggedDays.has(k) ? ", logged" : ""}" ${k === sel ? 'aria-pressed="true"' : ""}>${d}${loggedDays.has(k) ? `<i aria-hidden="true"></i>` : ""}</button>`; }
+  const atNow = base >= tk.slice(0, 7);
+  if (!el) { el = document.createElement("div"); el.id = "dcal"; el.className = "dcal-scrim"; document.body.appendChild(el); }
+  el.innerHTML = `<div class="dcal" role="dialog" aria-modal="true" aria-labelledby="dcal-h">
+    <div class="dcal-top"><button data-dcalm="-1" aria-label="Previous month">${ic("back")}</button><h2 id="dcal-h">${esc(first.toLocaleDateString(LOC(), { month: "long", year: "numeric" }))}</h2><button data-dcalm="1" aria-label="Next month" ${atNow ? "disabled" : ""}><span class="dcal-flip">${ic("back")}</span></button><button class="dcal-x" id="dcal-close" aria-label="Close">${ic("close")}</button></div>
+    <div class="dcal-g">${dows.map(d => `<span class="dcal-w">${esc(d)}</span>`).join("")}${cells}</div>
+    <div class="dcal-foot"><span class="dcal-key"><i></i>Logged</span><button class="dcal-pill" id="dcal-today">Today</button></div></div>`;
+  const close = () => { ui.datePop = false; ui.dcalMonth = null; el.remove(); const b = $("#datebtn"); if (b) { b.setAttribute("aria-expanded", "false"); b.focus(); } };
+  el.onclick = (e) => { if (e.target === el) close(); };
+  el.onkeydown = (e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } };
+  el.querySelector("#dcal-close").onclick = close;
+  el.querySelector("#dcal-today").onclick = () => { ui.dcalMonth = null; selectDay(tk); };
+  el.querySelectorAll("[data-dcal]").forEach(b => b.onclick = () => { ui.dcalMonth = null; selectDay(b.dataset.dcal); });
+  el.querySelectorAll("[data-dcalm]").forEach(b => b.onclick = () => { const d = new Date(y, m - 1 + Number(b.dataset.dcalm), 1); ui.dcalMonth = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; dateCalMount(); });
+  if (!el.contains(document.activeElement)) (el.querySelector(".dcal-d.sel") || el.querySelector("#dcal-close")).focus({ preventScroll: true });
 }
 function nbCalHtml() {
   // a small desk calendar: days with a log are tinted by that day's mood, workouts get a flame, today is filled
