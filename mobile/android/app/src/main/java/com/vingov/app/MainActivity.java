@@ -1,4 +1,4 @@
-package com.fitpilotcoach.app;
+package com.vingov.app;
 
 import com.getcapacitor.BridgeActivity;
 

@@ -1,6 +1,6 @@
 {
-  "appId": "com.fitpilotcoach.app",
-  "appName": "FitPilot.ai",
+  "appId": "com.vingov.app",
+  "appName": "Vingov.ai",
   "webDir": "www",
   "backgroundColor": "#0F3B2C",
   "android": {
