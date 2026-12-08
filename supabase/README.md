@@ -3,7 +3,7 @@
 Done already: Supabase project **fitpilot** (`lymvxofheywgxrtdqmzu`, Mumbai, free plan) with the migration below applied,
 and `mobile/supabase.json` filled in. Left to do: steps 1, 2 and 4 (a Gmail app password, the email settings, the Gmail secrets).
 
-The phone app asks for an email account the first time it opens. Supabase keeps the accounts and sends the sign-up
+The phone app offers Google or Facebook sign-in the first time it opens (people can skip it; email sign-up was removed in 1.0.17). Supabase keeps the accounts and sends the sign-up
 and password-reset codes. Gmail delivers those emails and the Monday summary.
 Both are free at Calros's size: Supabase Free, and Gmail (about 500 emails a day).
 
