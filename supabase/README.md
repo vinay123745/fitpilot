@@ -49,23 +49,54 @@ Sign up in the app with your own email, enter the code, log a meal. To try the s
 open Edge Functions → weekly-summary and send a test request the next day (it uses the last 7 full days).
 
 ## Google, GitHub and Facebook sign-in
-The app always shows "Continue with Google" and "Continue with Facebook" (GitHub only once it is switched on). Until a provider is switched on in Supabase, tapping it tells people to use email for now. Each one opens in a secure
-browser tab and comes back to the app at `com.calros.app://login-callback`.
+The app always shows "Continue with Google" and "Continue with Facebook" (GitHub only once it is switched on).
+Each one opens a secure browser tab, the person picks their account, and the app opens again signed in
+(it returns at `com.calros.app://login-callback`). Until a provider is switched on in Supabase, tapping it says
+"use your email for now". Three things must be true for it to work with no hurdle:
 
-1. Supabase → **Authentication → URL Configuration → Redirect URLs** → add `com.calros.app://login-callback`.
-2. **Google:** console.cloud.google.com → APIs & Services → **OAuth consent screen** (External, app name Calros, your
-   email, privacy policy link) → **Credentials → Create credentials → OAuth client ID → Web application**.
-   Authorized redirect URI: `https://lymvxofheywgxrtdqmzu.supabase.co/auth/v1/callback`.
-   Copy the Client ID and Client secret into Supabase → **Authentication → Providers → Google** → Enable → Save.
-3. **Facebook:** developers.facebook.com → **Create app** → "Authenticate and request data from users with Facebook Login".
-   Facebook Login → Settings → **Valid OAuth Redirect URIs**: `https://lymvxofheywgxrtdqmzu.supabase.co/auth/v1/callback`.
-   App settings → Basic: add the privacy policy URL and a data deletion URL, then switch the app to **Live**.
-   Copy the App ID and App secret into Supabase → **Authentication → Providers → Facebook** → Enable → Save.
-4. **GitHub:** github.com → Settings → Developer settings → **OAuth Apps → New OAuth App**. Name Calros, homepage
-   `https://fitpilotcoach.com`, Authorization callback URL `https://lymvxofheywgxrtdqmzu.supabase.co/auth/v1/callback`.
-   Register, then **Generate a new client secret**. Copy the Client ID and secret into Supabase → **Authentication →
-   Providers → GitHub** → Enable → Save.
-5. **Instagram** has no sign-in for apps any more (Meta ended it in December 2024); Facebook covers the same Meta accounts.
+### A. Supabase (2 minutes)
+1. **Authentication → URL Configuration**
+   - Site URL: `https://calros.ai` (or `https://fitpilotcoach.com` until calros.ai is live)
+   - Redirect URLs → **Add URL**: `com.calros.app://login-callback` → Save.
+
+### B. Google (10 minutes) — console.cloud.google.com
+1. Top bar → **New project** → name `Calros` → Create, and make sure it is selected.
+2. **APIs & Services → OAuth consent screen** (Google Auth Platform) → **Get started**:
+   app name `Calros.ai`, support email = your Gmail, audience **External**, contact email = your Gmail → Create.
+3. **Branding**: add the app logo (`Calros-play-icon-512.png`), home page, privacy policy and terms links.
+   **Authorized domains**: `supabase.co` and your own domain (`calros.ai` or `fitpilotcoach.com`).
+4. **Audience → Publish app → Confirm** (status must say **In production**, otherwise only test users can sign in).
+   Calros only asks for name, email and photo, so Google does not need to review it.
+5. **Clients → Create client** → type **Web application**, name `Calros Supabase`.
+   Authorized redirect URIs → **Add URI**: `https://lymvxofheywgxrtdqmzu.supabase.co/auth/v1/callback` → Create.
+6. Copy the **Client ID** and **Client secret** into Supabase → **Authentication → Sign In / Providers → Google**
+   → Enable → paste both → Save.
+
+### C. Facebook (10 minutes) — developers.facebook.com
+1. **My Apps → Create app** → name `Calros.ai`, your email → use case
+   **"Authenticate and request data from users with Facebook Login"** → no business portfolio → Create.
+2. **Use cases → Authentication → Customize → Permissions**: next to **email** press **Add**
+   (public_profile is already there).
+3. **Use cases → Authentication → Customize → Settings** (Facebook Login settings):
+   **Client OAuth login** = Yes, **Web OAuth login** = Yes,
+   **Valid OAuth Redirect URIs**: `https://lymvxofheywgxrtdqmzu.supabase.co/auth/v1/callback` → Save.
+4. **App settings → Basic**: App icon (`Calros-play-icon-512.png`), Privacy policy URL, Terms URL,
+   User data deletion = **Data deletion instructions URL** (`https://fitpilotcoach.com/delete-account.html`),
+   Category **Health & fitness** → Save. Copy the **App ID** and **App secret** (Show).
+5. Supabase → **Authentication → Sign In / Providers → Facebook** → Enable → paste the App ID as "Facebook client ID"
+   and the App secret as "Facebook secret" → Save.
+6. Back in Facebook: **Publish** (top of the app dashboard, or App Mode → **Live**). In Development mode only you
+   and people you add as testers can sign in.
+
+### D. GitHub (optional, 3 minutes)
+github.com → Settings → Developer settings → **OAuth Apps → New OAuth App**: name `Calros.ai`, homepage your site,
+Authorization callback URL `https://lymvxofheywgxrtdqmzu.supabase.co/auth/v1/callback` → Register → **Generate a new client secret**.
+Paste both into Supabase → Providers → GitHub → Enable → Save.
+
+### Check
+Open the app → Sign up → **Continue with Google** → pick your account → the app opens signed in.
+Same for Facebook. If it fails, the message on screen (or Supabase → Logs → Auth) names the missing setting.
+Instagram has no sign-in for apps (Meta ended it in December 2024); Facebook covers the same Meta accounts.
 
 ## Official Facebook and Instagram pages
 Sign-in, Explore, the side menu and Settings show "Follow Calros.ai" buttons. They open `instagram.com/_fitpilot.ai` and `facebook.com/fitpilotcoach`.
