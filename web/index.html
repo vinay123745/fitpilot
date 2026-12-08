@@ -346,19 +346,21 @@ def fp_run(kind, data, messages, lang):
   };
   withEngineRoute(sample);
   sample.limits = async () => ({ maxPromptBytes: 65536, images: { maxCount: 4, maxInputBytes: 2e7, mediaTypes: ["image/jpeg", "image/png", "image/webp"] } });
-  // the Android app: no AI service, so every request goes to Calros's own engine; photo logging isn't offered (no images)
   // the Android app: the AI is online (Calros's AI function on Supabase, many providers in a chain). Each call needs the
   // pass for the prompt the person is spending (aiPrompt gets it); without one, or if every AI is busy, Calros's own
   // engine answers instead so nothing gets stuck.
-  const cloudCall = async (input, asJson) => {
-    const C = window.__fpCloud, t = window.__fpTicket;
-    if (!C || !t) throw { code: "unavailable", message: "No prompt to spend." };
-    return C.ai({ messages: turnsOf(input), json: !!asJson, ticket: t });
+  // a meal photo goes up as base64 JPEG (already shrunk to 1600 px by the app); the AI function reads it with a vision model
+  const toB64 = (blob) => new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1] || ""); r.onerror = bad; r.readAsDataURL(blob); });
+  const cloudCall = async (input, asJson, opts = {}) => {
+    const C = window.__fpCloud, t = window.__fpTicket, imgs = opts.images ? [].concat(opts.images).slice(0, 4) : [];
+    if (!C || !t) throw imgs.length ? { code: "images_unavailable", message: "Photo reading needs an internet connection." } : { code: "unavailable", message: "No prompt to spend." };
+    const images = []; for (const b of imgs) images.push({ mime: b.type || "image/jpeg", data: await toB64(b) });
+    return C.ai({ messages: turnsOf(input), json: !!asJson, ticket: t, ...(images.length ? { images } : {}) });
   };
-  const cloud = async (input, opts = {}) => { const r = await cloudCall(input, false); if (opts.onText) { try { opts.onText({ text: r.text, delta: "" }); } catch {} } return { text: r.text, truncated: false }; };
-  cloud.json = async (input) => (await cloudCall(input, true)).value;
+  const cloud = async (input, opts = {}) => { const r = await cloudCall(input, false, opts); if (opts.onText) { try { opts.onText({ text: r.text, delta: "" }); } catch {} } return { text: r.text, truncated: false }; };
+  cloud.json = async (input, opts = {}) => (await cloudCall(input, true, opts)).value;
   const nativeSample = withEngine(cloud);
-  nativeSample.limits = async () => ({ maxPromptBytes: 65536 });
+  nativeSample.limits = async () => ({ maxPromptBytes: 65536, images: { maxCount: 4, maxInputBytes: 2e7, mediaTypes: ["image/jpeg", "image/png", "image/webp"] } });
   // saving a file (Download my data, the progress image) goes through the real viewer, which asks before saving
   const platformUse = window.__PLATFORM_USE;
   window.claude = { use: async (n) => {
@@ -580,6 +582,14 @@ def fp_run(kind, data, messages, lang):
     const REDIR = "com.calros.app://login-callback", PKCE = "fp:app:pkce";
     const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
     const capP = (n) => window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins[n];
+    // meal photos: the phone's camera app or its photo picker (no storage permission needed); returns a File, or null if cancelled
+    if (capP("Camera")) window.fpPhoto = async (src) => {
+      let ph; try { ph = await capP("Camera").getPhoto({ source: src === "camera" ? "CAMERA" : "PHOTOS", resultType: "uri", quality: 85, width: 1600, correctOrientation: true, saveToGallery: false }); }
+      catch (e) { const m = String((e && e.message) || e); if (/cancel/i.test(m)) return null; if (/permission|denied/i.test(m)) throw { denied: true }; throw e; }
+      if (!ph || !ph.webPath) return null;
+      const b = await (await fetch(ph.webPath)).blob();
+      return new File([b], "meal." + (ph.format || "jpg"), { type: b.type || "image/jpeg" });
+    };
     let oauthWait = null;
     async function oauthReturn(url) {
       if (!url || url.indexOf(REDIR) !== 0) return;
@@ -4335,7 +4345,7 @@ function welcomeHtml() {
     <section class="wl-body">
       <ul class="wl-points">
         <li>Plans shaped by your body, your goal and your years of training.</li>
-        <li>${window.__FP_NATIVE ? "Meals logged from a sentence: just say what you ate." : "Meals logged from a sentence or a photograph."}</li>
+        <li>Meals logged from a sentence or a photo of your plate.</li>
         <li>Targets that adjust as your real results come in.</li>
       </ul>
       ${langPickerHtml("")}
@@ -4508,8 +4518,8 @@ function renderJournal() {
       <input id="compose-text" autocomplete="off" maxlength="600" placeholder="${ui.pending ? (canImages ? "Add a note (optional)" : "What's in the photo?") : "What did you eat or exercise?"}" value="${esc(ui.draft)}" ${sel > tk ? "disabled" : ""} enterkeyhint="send">
       <button type="button" class="ib" id="saved" aria-label="Saved foods and plan meals">${ic("bookmark")}</button>
       ${window.fpBarcode ? `<button type="button" class="ib tool" id="scan" aria-label="Scan a barcode" ${sel > tk ? "disabled" : ""}>${ic("barcode")}</button>` : ""}
-      ${window.__FP_NATIVE ? "" : `<span class="ib tool filebtn ${sel > tk ? "off" : ""}" title="Upload a photo">${ic("image")}<input id="pick-photo" type="file" accept="${PHOTO_ACCEPT}" aria-label="Upload a photo of your meal" ${sel > tk ? "disabled" : ""}></span>`}
-      ${window.__FP_NATIVE ? "" : camMode === "native" ? `<span class="ib tool filebtn ${sel > tk ? "off" : ""}" title="Take a photo">${ic("camera")}<input id="take-photo" type="file" accept="image/*" capture="environment" aria-label="Take a photo of your meal" ${sel > tk ? "disabled" : ""}></span>`
+      ${`<span class="ib tool filebtn ${sel > tk ? "off" : ""}" title="Upload a photo">${ic("image")}<input id="pick-photo" type="file" accept="${PHOTO_ACCEPT}" aria-label="Upload a photo of your meal" ${sel > tk ? "disabled" : ""}></span>`}
+      ${window.__FP_NATIVE || camMode === "native" ? `<span class="ib tool filebtn ${sel > tk ? "off" : ""}" title="Take a photo">${ic("camera")}<input id="take-photo" type="file" accept="image/*" capture="environment" aria-label="Take a photo of your meal" ${sel > tk ? "disabled" : ""}></span>`
         : camMode === "live" ? `<button type="button" class="ib tool" id="cam-live" title="Take a photo" aria-label="Take a photo of your meal" ${sel > tk ? "disabled" : ""}>${ic("camera")}</button>` : ""}
       <button type="submit" class="ib fill" id="send" aria-label="Send" ${ui.draft.trim() || (ui.pending && !ui.pending.loading) ? "" : "hidden"}>${ic("send")}</button>
     </form>

@@ -1,4 +1,4 @@
-// FitPilot AI: answers one app prompt. The app first asks the database for a prompt (start_prompt), which checks the
+// Calros AI: answers one app prompt (text, or a meal photo with a vision model). The app first asks the database for a prompt (start_prompt), which checks the
 // person's allowance (Pro: 20 a day, then ads; Free: 2 ads per prompt) and returns a short-lived pass. This function
 // only answers with that pass, then asks the AI providers in order: every free key first, paid backups last. A provider
 // that is busy, out of its free allowance or misconfigured is rested for a while (shared through the ai_rest table),
@@ -11,7 +11,10 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 
-type P = { name: string; url: string; models: string[]; key: string; paid: boolean };
+type P = { name: string; url: string; models: string[]; key: string; paid: boolean; vision: string[] };
+// models that can read a meal photo, per provider (override with <NAME>_VISION_MODEL); providers without one are skipped for photos
+const VISION: Record<string, string> = { gemini: "gemini-2.5-flash", groq: "meta-llama/llama-4-scout-17b-16e-instruct", mistral: "mistral-small-latest",
+  nvidia: "meta/llama-4-maverick-17b-128e-instruct", openrouter: "meta-llama/llama-4-maverick:free", openai: "gpt-5.4-mini", xai: "grok-4.3" };
 const env = (k: string, d = "") => (Deno.env.get(k) || d).trim();
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-fp-ticket", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, "Content-Type": "application/json" } });
@@ -19,7 +22,8 @@ const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { sta
 function provider(name: string, url: string, model: string, paid = false, keyEnv = ""): P {
   const N = name.toUpperCase();
   const models = [env(`${N}_MODEL`, model), ...env(`${N}_MODELS`).split(",")].map((m) => m.trim()).filter((m, i, a) => m && a.indexOf(m) === i);
-  return { name, url, models, key: env(keyEnv || `${N}_API_KEY`), paid };
+  const vision = [env(`${N}_VISION_MODEL`, VISION[name] || "")].filter(Boolean);
+  return { name, url, models, key: env(keyEnv || `${N}_API_KEY`), paid, vision };
 }
 function chain(): P[] {
   const cf = env("CLOUDFLARE_ACCOUNT_ID");
@@ -44,14 +48,15 @@ function chain(): P[] {
   if (!cf) c = c.filter((p) => p.name !== "cloudflare");
   for (let i = 1; i <= 5; i++) {
     const u = env(`AI_EXTRA_${i}_URL`).replace(/\/$/, ""), m = env(`AI_EXTRA_${i}_MODEL`);
-    if (u && m) c.push({ name: `extra${i}`, url: u.endsWith("/chat/completions") ? u : u + "/chat/completions", models: [m], key: env(`AI_EXTRA_${i}_KEY`), paid: false });
+    if (u && m) c.push({ name: `extra${i}`, url: u.endsWith("/chat/completions") ? u : u + "/chat/completions", models: [m], key: env(`AI_EXTRA_${i}_KEY`), paid: false,
+      vision: [env(`AI_EXTRA_${i}_VISION_MODEL`)].filter(Boolean) });
   }
   const order = env("AI_CHAIN").split(",").map((s) => s.trim()).filter(Boolean);
   if (order.length) c = [...order.flatMap((n) => c.filter((p) => p.name === n)), ...c.filter((p) => p.name.startsWith("extra"))];
   return c.filter((p) => p.key || p.name.startsWith("extra"));
 }
 
-const SYSTEM = "You are FitPilot's assistant. Be accurate, brief and practical. General fitness guidance only, never medical advice.";
+const SYSTEM = "You are Calros.ai's assistant. Be accurate, brief and practical. General fitness guidance only, never medical advice.";
 function parseJson(text: string): unknown {
   const t = text.trim().replace(/^```(?:json)?\s*|\s*```$/g, "");
   try { return JSON.parse(t); } catch { const m = t.match(/(\{[\s\S]*\}|\[[\s\S]*\])/); if (m) return JSON.parse(m[1]); throw new Error("not json"); }
@@ -66,18 +71,26 @@ Deno.serve(async (req) => {
   const jwt = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
   const { data: u } = await db.auth.getUser(jwt);
   if (!u || !u.user) return json({ code: "signed_out", message: "Log in again to use the AI." }, 401);
-  let body: { messages?: { role: string; content: string }[]; json?: boolean; ticket?: string };
+  let body: { messages?: { role: string; content: string }[]; json?: boolean; ticket?: string; images?: { mime?: string; data?: string }[] };
   try { body = await req.json(); } catch { return json({ code: "bad_request", message: "Bad request." }, 400); }
   const ticket = req.headers.get("x-fp-ticket") || body.ticket || "";
   const turns = (body.messages || []).filter((t) => t && typeof t.content === "string").slice(-20)
     .map((t) => ({ role: t.role === "assistant" ? "assistant" : "user", content: t.content.slice(0, 60000) }));
   if (!turns.length) return json({ code: "bad_request", message: "Nothing to answer." }, 400);
   if (JSON.stringify(turns).length > 120000) return json({ code: "too_long", message: "That's too long for one question." }, 413);
+  // meal photos: up to 4 JPEG / PNG / WebP images, each under about 6 MB
+  const images = (Array.isArray(body.images) ? body.images : []).slice(0, 4)
+    .filter((im) => im && typeof im.data === "string" && /^image\/(jpeg|png|webp)$/.test(im.mime || "image/jpeg") && im.data.length < 8_000_000 && /^[A-Za-z0-9+/=]+$/.test(im.data.slice(0, 200)))
+    .map((im) => ({ type: "image_url", image_url: { url: `data:${im.mime || "image/jpeg"};base64,${im.data}` } }));
+  if (Array.isArray(body.images) && body.images.length && !images.length) return json({ code: "image_rejected", message: "That photo couldn't be read. Try a clearer JPG or PNG." }, 400);
+  const usable = chain().filter((p) => !images.length || p.vision.length);
+  if (images.length && !usable.length) return json({ code: "images_unavailable", message: "Photo reading isn't set up yet. Write what's in the photo and send it." }, 503);
   const ok = await db.rpc("use_ticket", { t: ticket, uid: u.user.id });
   if (ok.error || ok.data !== true) return json({ code: "no_prompt", message: "Get a prompt first: watch an ad or wait for tomorrow." }, 402);
 
   const asJson = !!body.json;
-  const messages = [{ role: "system", content: SYSTEM + (asJson ? " Reply with one valid JSON value only: no prose, no code fences." : "") }, ...turns];
+  const msgs: { role: string; content: unknown }[] = [{ role: "system", content: SYSTEM + (asJson ? " Reply with one valid JSON value only: no prose, no code fences." : "") }, ...turns];
+  if (images.length) { const last = msgs[msgs.length - 1]; last.content = [{ type: "text", text: String(last.content) }, ...images]; }
 
   // which providers / models are resting right now
   const { data: rest } = await db.from("ai_rest").select("k, until").gt("until", new Date().toISOString());
@@ -88,21 +101,22 @@ Deno.serve(async (req) => {
   const paidLimit = Number(env("PAID_AI_DAILY_LIMIT", "500")) || 500;
   const started = Date.now();
 
-  for (const p of chain()) {
+  for (const p of usable) {
     if (resting.has(p.name)) continue;
     if (Date.now() - started > 50000) break;   // keep the whole request under a minute
-    for (const model of p.models) {
+    for (const model of images.length ? p.vision : p.models) {
       if (resting.has(`${p.name}:${model}`)) continue;
       if (p.paid) { const b = await db.rpc("ai_paid_bump", { lim: paidLimit }); if (b.data !== true) break; }
-      const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 25000);
+      const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), images.length ? 40000 : 25000);
       try {
         const r = await fetch(p.url, { method: "POST", signal: ctl.signal,
           headers: { "Content-Type": "application/json", ...(p.key ? { Authorization: `Bearer ${p.key}` } : {}) },
-          body: JSON.stringify({ model, messages, temperature: 0.4, max_tokens: 1800, ...(asJson && p.name !== "cloudflare" ? { response_format: { type: "json_object" } } : {}) }) });
+          body: JSON.stringify({ model, messages: msgs, temperature: 0.4, max_tokens: 1800, ...(asJson && p.name !== "cloudflare" ? { response_format: { type: "json_object" } } : {}) }) });
         if (r.status === 429) { const ra = Number(r.headers.get("retry-after")) || 0; const daily = /day|daily|quota|exhaust/i.test(await r.text().catch(() => ""));
           await restFor(`${p.name}:${model}`, daily ? 1800 : Math.min(600, Math.max(60, ra)), daily ? "daily limit" : "busy"); continue; }
         if (r.status === 401 || r.status === 403) { await restFor(p.name, 3600, "key refused"); break; }
         if (r.status === 402) { await restFor(p.name, 21600, "no balance"); break; }
+        if (images.length && r.status === 400) { await restFor(`${p.name}:${model}`, 60, "photo refused"); continue; }   // one bad photo shouldn't rest a model for hours
         if (r.status === 404 || (r.status === 400 && /model/i.test(await r.clone().text().catch(() => "")))) { await restFor(`${p.name}:${model}`, 21600, "model not available"); continue; }
         if (!r.ok) { await restFor(`${p.name}:${model}`, 60, `error ${r.status}`); continue; }
         const d = await r.json();
