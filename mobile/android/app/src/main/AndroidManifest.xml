@@ -22,12 +22,12 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- Google / Facebook sign-in comes back to the app here: com.vingov.app://login-callback -->
+            <!-- Google / Facebook sign-in comes back to the app here: com.calros.app://login-callback -->
             <intent-filter android:autoVerify="false">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="com.vingov.app" android:host="login-callback" />
+                <data android:scheme="com.calros.app" android:host="login-callback" />
             </intent-filter>
 
         </activity>

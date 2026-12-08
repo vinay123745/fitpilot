@@ -1,6 +1,6 @@
 {
-  "appId": "com.vingov.app",
-  "appName": "Vingov.ai",
+  "appId": "com.calros.app",
+  "appName": "Calros.ai",
   "webDir": "www",
   "backgroundColor": "#0F3B2C",
   "android": {

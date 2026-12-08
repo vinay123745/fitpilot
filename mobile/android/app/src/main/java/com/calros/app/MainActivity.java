@@ -1,4 +1,4 @@
-package com.vingov.app;
+package com.calros.app;
 
 import com.getcapacitor.BridgeActivity;
 

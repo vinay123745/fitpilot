@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Vingov.ai</string>
-    <string name="title_activity_main">Vingov.ai</string>
-    <string name="package_name">com.vingov.app</string>
-    <string name="custom_url_scheme">com.vingov.app</string>
+    <string name="app_name">Calros.ai</string>
+    <string name="title_activity_main">Calros.ai</string>
+    <string name="package_name">com.calros.app</string>
+    <string name="custom_url_scheme">com.calros.app</string>
 </resources>
