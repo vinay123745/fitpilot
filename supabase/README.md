@@ -3,7 +3,7 @@
 Done already: Supabase project **fitpilot** (`lymvxofheywgxrtdqmzu`, Mumbai, free plan) with the migration below applied,
 and `mobile/supabase.json` filled in. Left to do: steps 1, 2 and 4 (a Gmail app password, the email settings, the Gmail secrets).
 
-The phone app offers Google or Facebook sign-in the first time it opens (people can skip it; email sign-up was removed in 1.0.17). Supabase keeps the accounts and sends the sign-up
+The phone app has no sign-up or login (removed in 1.0.18). On first open it quietly gets an anonymous ID from Supabase so the AI coach and ad rewards are counted per phone. Turn this on once: Supabase → Authentication → Sign In / Providers → **Allow anonymous sign-ins** → Save. Without it the app still works and the coach uses the built-in engine. Supabase keeps the accounts and sends the sign-up
 and password-reset codes. Gmail delivers those emails and the Monday summary.
 Both are free at Calros's size: Supabase Free, and Gmail (about 500 emails a day).
 
@@ -99,5 +99,5 @@ Same for Facebook. If it fails, the message on screen (or Supabase → Logs → 
 Instagram has no sign-in for apps (Meta ended it in December 2024); Facebook covers the same Meta accounts.
 
 ## Official Facebook and Instagram pages
-Sign-in, Explore, the side menu and Settings show "Follow Calros.ai" buttons. They open `instagram.com/_fitpilot.ai` and `facebook.com/fitpilotcoach`.
+Sign-in, Explore, the side menu and Settings show "Follow Calros.ai" buttons. They open `instagram.com/_carlos.ai` and `facebook.com/fitpilotcoach`.
 To use different pages, change `FP_SOCIAL` near the top of the main script in `web/index.html`.

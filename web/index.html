@@ -629,6 +629,7 @@ def fp_run(kind, data, messages, lang):
         return res;
       },
       current: () => { const s = sess(); return s ? s.account : null; },
+      async anon() { return signedIn(await sb("/auth/v1/signup", { body: {} })); },
       async signup(d) {
         const j = await sb("/auth/v1/signup", { body: { email: d.email, password: d.password, data: { name: d.name || "" } } });
         if (j && j.access_token) return signedIn(j);
@@ -3399,7 +3400,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { width: 22px; height: 22p
 (() => {
 "use strict";
 // The app's official pages. Change these two addresses if the handles differ.
-const FP_SOCIAL = { facebook: "https://www.facebook.com/fitpilotcoach", instagram: "https://www.instagram.com/_fitpilot.ai/" };
+const FP_SOCIAL = { facebook: "https://www.facebook.com/fitpilotcoach", instagram: "https://www.instagram.com/_carlos.ai/" };
 function followHtml() {
   return `<nav class="follow" aria-label="Calros on social media"><a href="${FP_SOCIAL.instagram}" target="_blank" rel="noopener" aria-label="Calros on Instagram"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="17.3" cy="6.7" r="1.2" fill="currentColor"/></svg></a><a href="${FP_SOCIAL.facebook}" target="_blank" rel="noopener" aria-label="Calros on Facebook"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M13.5 21v-7.6h2.6l.4-3h-3V8.5c0-.9.3-1.5 1.6-1.5h1.6V4.3c-.3 0-1.2-.1-2.3-.1-2.3 0-3.9 1.4-3.9 4v2.2H8v3h2.6V21h2.9z"/></svg></a></nav>`;
 }
@@ -5067,7 +5068,7 @@ function menuHtml(attr, cur) {
       ${NAV_GROUPS.flatMap(([gid, , , , items]) => items.map(([id, icon, label]) => `<button class="navitem" data-g="${gid}" ${attr}="${id}" ${(cur === "coach" ? "plan" : cur) === id ? 'aria-current="page"' : ""}><span class="navic">${ic(icon)}</span><span class="grow">${esc(label)}</span>${lockTag(id)}</button>`)).join("")}
     </div>
     <div class="grow" style="min-height:18px"></div>
-    <div class="menufoot">${acctApi() && !acctNow() ? `<button class="navitem" data-g="settings" id="menu-login"><span class="navic">${ic("user")}</span><span class="grow">Sign in</span></button>` : ""}<button class="navitem" data-g="settings" ${attr}="settings" ${cur === "settings" ? 'aria-current="page"' : ""}><span class="navic">${ic("gear")}</span><span class="grow">Settings</span></button>
+    <div class="menufoot"><button class="navitem" data-g="settings" ${attr}="settings" ${cur === "settings" ? 'aria-current="page"' : ""}><span class="navic">${ic("gear")}</span><span class="grow">Settings</span></button>
     <div class="menufollow"><span class="tiny">Follow us</span>${followHtml()}</div>
     <p class="tiny" style="padding:6px 12px 0">General fitness guidance, not medical advice.</p></div>`;
 }
@@ -5817,7 +5818,6 @@ function installCardHtml() {
 function renderSettings() {
   return `${hdr("Settings")}<div class="pad screen">
     ${previewToolsHtml()}
-    ${accountCardHtml()}
     ${subscriptionHtml()}
     ${remindersHtml("card apsec")}
     <section class="card" style="gap:10px">${langPickerHtml("Language")}<p class="caption">Changes every screen, and the AI answers in this language too.${US() ? " Weights in lb, heights in feet and inches." : ""}</p></section>
@@ -13353,7 +13353,7 @@ function bindPaywall() {
   if (BILL.cfg && BILL.cfg.store === "play" && window.fpBilling.restoreStore) rb.onclick = async () => {
     BILL.msg = null; rb.disabled = true;
     try { const l = await window.fpBilling.restoreStore(); if (l && l.active) { BILL.lic = l; clearInterval(pwTimer); screen = BILL.want || BILL.from || null; BILL.from = null; BILL.want = null; toast("Pro restored from Google Play"); render(); return; }
-      BILL.msg = { text: "No Calros Pro subscription on this Google account. If you bought Pro on the website, sign in with the same Google or Facebook account in Settings." }; }
+      BILL.msg = { text: "No Calros Pro subscription on this Google account. If you bought Pro with another Google account, switch to it in the Play Store and tap Restore purchases." }; }
     catch (er) { BILL.msg = { text: (er && er.message) || "Google Play couldn't be reached. Try again.", err: true }; }
     render(); };
   else rb.onclick = () => { f.hidden = !f.hidden; rb.setAttribute("aria-expanded", String(!f.hidden)); if (!f.hidden) $("#restore-code").focus(); };
@@ -13396,7 +13396,11 @@ function acctTakeCountry(a) { if (a && a.country) { LSX.set("fp:country", a.coun
 const acctNow = () => { const a = acctApi(); try { return a ? a.current() : null; } catch { return null; } };
 function openAuth(mode = "login", gate = false) { ui.drawer = false; ui.auth = { mode, gate, stage: "form", busy: false, err: "", email: (ui.auth && ui.auth.email) || "" }; ui.sheet = "auth"; renderLayer(); }
 // the phone app asks for an account the first time it opens (when accounts are switched on in this build)
-function authGate() { const a = acctApi(); if (window.__FP_NATIVE && a && a.gate && !acctNow() && ui.sheet !== "auth" && !LSX.get("fp:authskip")) openAuth("login", true); }
+// there's no sign-in: the phone app quietly gets an anonymous ID so the AI coach and ad rewards are counted on the server
+function authGate() { const a = acctApi(); if (!window.__FP_NATIVE || !a || !a.anon || acctNow() || !navigator.onLine) return;
+  const k = "fp:anon:" + dayKey(); if (LSX.get(k)) return; LSX.set(k, "1");
+  a.anon().then(() => { if (a.setPrefs) a.setPrefs({ weekly_email: false }).catch(() => {}); }).catch(() => {}); }
+window.addEventListener("online", () => { try { authGate(); } catch {} });
 function authDone(r, how) {
   const A = ui.auth || {}; acctTakeCountry(r.account);
   ui.sheet = null; ui.auth = null; renderLayer(); render();
