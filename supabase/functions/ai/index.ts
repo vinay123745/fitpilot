@@ -7,7 +7,7 @@
 // Keys live only in this function's secrets (Supabase → Edge Functions → Secrets), with the names in the FitPilot
 // free AI keys guide. Free: GEMINI_API_KEY, HETZNER_API_KEY, GROQ_API_KEY, MISTRAL_API_KEY, CLOUDFLARE_API_TOKEN +
 // CLOUDFLARE_ACCOUNT_ID, CEREBRAS_API_KEY, ZAI_API_KEY, NVIDIA_API_KEY, LLM7_API_KEY, OPENROUTER_API_KEY, MODELSCOPE_API_KEY, GLM_API_KEY,
-// OLLAMA_API_KEY, QWEN_API_KEY (Alibaba Model Studio; QWEN_BASE_URL for your region). Older keys still used if you have them: SAMBANOVA_API_KEY, HF_TOKEN, CHUTES_API_KEY.
+// OLLAMA_API_KEY, QWEN_API_KEY (Alibaba Model Studio; QWEN_BASE_URL for your region), SILICONFLOW_API_KEY, COHERE_API_KEY. Older keys still used if you have them: SAMBANOVA_API_KEY, HF_TOKEN, CHUTES_API_KEY.
 // Paid backups (capped by PAID_AI_DAILY_LIMIT): DEEPSEEK_API_KEY, OPENROUTER_PAID=true (every major model through one
 // key), ANTHROPIC_API_KEY (Claude; CLAUDE_FIRST=true puts it before the free keys), OPENAI_API_KEY (GPT), XAI_API_KEY (Grok). Plus AI_EXTRA_1..5_URL/_KEY/_MODEL for any OpenAI-compatible service.
 // Each provider tries its models in order (newest free ones first); a model a key can't use is skipped for 6 hours.
@@ -19,14 +19,17 @@ type P = { name: string; url: string; models: string[]; key: string; paid: boole
 const VISION: Record<string, string[]> = {
   gemini: ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3-flash-preview", "gemini-3.1-flash-lite", "gemini-2.5-flash"],
   hetzner: ["glm-5.3-flash"],
-  groq: ["qwen/qwen3.8-27b", "meta-llama/llama-4-scout-17b-16e-instruct"],
-  mistral: ["mistral-medium-latest", "mistral-small-latest", "pixtral-12b-2409"],
-  cloudflare: ["@cf/meta/llama-4-scout-17b-16e-instruct", "@cf/mistralai/mistral-small-3.1-24b-instruct"],
+  groq: ["qwen/qwen3.8-27b", "meta-llama/llama-4-scout-17b-16e-instruct"], cerebras: ["inkling-2-small"],
+  mistral: ["mistral-medium-latest", "mistral-small-latest", "ministral-14b-latest", "ministral-8b-latest", "pixtral-12b-2409"],
+  cloudflare: ["@cf/zai-org/glm-5.3-flash", "@cf/qwen/qwen3.8-27b", "@cf/moonshotai/kimi-k2.6", "@cf/meta/llama-4-scout-17b-16e-instruct", "@cf/mistralai/mistral-small-3.1-24b-instruct"],
   zai: ["glm-4.6v-flash", "glm-4.5v"], glm: ["glm-4v-flash"],
-  nvidia: ["nvidia/nemotron-nano-12b-v2-vl", "meta/llama-4-maverick-17b-128e-instruct"],
-  openrouter: ["nvidia/nemotron-nano-12b-v2-vl:free", "google/gemma-3-27b-it:free"],
+  nvidia: ["moonshotai/kimi-k2.6", "qwen/qwen3.5-397b-a17b", "mistralai/mistral-large-3-675b-instruct-2512", "mistralai/mistral-small-4-119b-2603", "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning", "nvidia/nemotron-nano-12b-v2-vl"],
+  openrouter: ["nvidia/nemotron-3.5-super-vl:free", "google/gemma-4-31b-it:free", "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free"],
+  sambanova: [], siliconflow: [], cohere: [],
   modelscope: ["Qwen/Qwen2.5-VL-72B-Instruct"], qwen: ["qwen3-vl-plus", "qwen-vl-max", "qwen-vl-plus"],
   deepseek: [], anthropic: ["claude-haiku-5-5", "claude-sonnet-5-5"], openrouterpaid: ["openrouter/auto"], openai: ["gpt-5.4-mini"], xai: ["grok-4.3"] };
+// providers whose daily limit is for the whole key, not per model
+const WIDE = new Set(["openrouter", "llm7", "cohere", "siliconflow"]);
 const env = (k: string, d = "") => (Deno.env.get(k) || d).trim();
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-fp-ticket", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, "Content-Type": "application/json" } });
@@ -43,17 +46,23 @@ function chain(): P[] {
   let c: P[] = [
     // free keys first: the biggest free allowances lead
     provider("gemini", "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-      ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3-flash-preview", "gemini-3.1-flash-lite", "gemini-2.5-flash", "gemini-2.5-flash-lite"]),
+      ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3-flash-preview", "gemini-3.1-flash-lite", "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemma-4-31b-it", "gemma-4-26b-a4b-it"]),
     provider("hetzner", "https://inference.hetzner.com/v1/chat/completions", ["glm-5.3-flash", "glm-5.3", "kolibri-1"]),
-    provider("groq", "https://api.groq.com/openai/v1/chat/completions", ["llama-3.3-70b-versatile", "openai/gpt-oss-120b", "qwen/qwen3-32b", "moonshotai/kimi-k2-instruct", "openai/gpt-oss-20b", "llama-3.1-8b-instant"]),
+    provider("groq", "https://api.groq.com/openai/v1/chat/completions", ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b", "llama-3.3-70b-versatile", "llama-3.1-8b-instant"]),
     // Cerebras: very fast; free daily tokens where the account has them, otherwise its sign-up credit
-    provider("cerebras", "https://api.cerebras.ai/v1/chat/completions", ["gpt-oss-120b", "qwen-3-235b-a22b-instruct-2507", "llama-3.3-70b", "qwen-3-32b", "llama3.1-8b"]),
-    provider("mistral", "https://api.mistral.ai/v1/chat/completions", ["mistral-small-latest", "mistral-medium-latest", "mistral-large-latest", "open-mistral-nemo", "ministral-8b-latest"]),
-    provider("cloudflare", `https://api.cloudflare.com/client/v4/accounts/${cf}/ai/v1/chat/completions`, ["@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/openai/gpt-oss-120b", "@cf/qwen/qwen3-30b-a3b-fp8"], false, "CLOUDFLARE_API_TOKEN"),
+    provider("cerebras", "https://api.cerebras.ai/v1/chat/completions", ["gpt-oss-120b", "qwen-3.8-27b", "inkling-2-small", "qwen-3-235b-a22b-instruct-2507", "llama-3.3-70b"]),
+    provider("mistral", "https://api.mistral.ai/v1/chat/completions", ["mistral-small-latest", "mistral-medium-latest", "mistral-large-latest", "magistral-small-latest", "magistral-medium-latest", "ministral-14b-latest", "ministral-8b-latest", "ministral-3b-latest", "open-mistral-nemo"]),
+    provider("cloudflare", `https://api.cloudflare.com/client/v4/accounts/${cf}/ai/v1/chat/completions`, ["@cf/zai-org/glm-5.3-flash", "@cf/openai/gpt-oss-120b", "@cf/deepseek-ai/deepseek-v4.1-flash-1017", "@cf/qwen/qwen3.8-27b",
+      "@cf/nvidia/nemotron-3-120b-a12b", "@cf/moonshotai/kimi-k2.6", "@cf/google/gemma-4-26b-a4b-it", "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/openai/gpt-oss-20b",
+      "@cf/qwen/qwen3-30b-a3b-fp8", "@cf/ibm-granite/granite-4.0-h-micro"], false, "CLOUDFLARE_API_TOKEN"),
     provider("zai", "https://api.z.ai/api/paas/v4/chat/completions", ["glm-4.5-flash", "glm-4.7-flash", "glm-4.5-air"]),
-    provider("nvidia", "https://integrate.api.nvidia.com/v1/chat/completions", ["meta/llama-3.3-70b-instruct", "deepseek-ai/deepseek-v3.1", "openai/gpt-oss-120b", "qwen/qwen3-235b-a22b", "mistralai/mistral-medium-3-instruct", "nvidia/llama-3.3-nemotron-super-49b-v1.5"]),
+    provider("nvidia", "https://integrate.api.nvidia.com/v1/chat/completions", ["deepseek-ai/deepseek-v4-flash", "moonshotai/kimi-k2.6", "qwen/qwen3.5-397b-a17b", "mistralai/mistral-large-3-675b-instruct-2512", "z-ai/glm-5.1",
+      "minimaxai/minimax-m2.7", "deepseek-ai/deepseek-v4-pro", "nvidia/nemotron-3-super-120b-a12b", "mistralai/mistral-medium-3.5-128b", "qwen/qwen3.5-122b-a10b",
+      "mistralai/mistral-small-4-119b-2603", "stepfun-ai/step-3.5-flash", "google/gemma-4-31b-it", "bytedance/seed-oss-36b-instruct", "qwen/qwen3-next-80b-a3b-instruct",
+      "nvidia/nemotron-3-nano-30b-a3b", "openai/gpt-oss-120b", "deepseek-ai/deepseek-v3.1", "meta/llama-3.3-70b-instruct"]),
     provider("llm7", "https://api.llm7.io/v1/chat/completions", "default"),
-    provider("openrouter", "https://openrouter.ai/api/v1/chat/completions", ["openrouter/free", "deepseek/deepseek-chat-v3.1:free", "openai/gpt-oss-120b:free", "z-ai/glm-4.5-air:free", "meta-llama/llama-3.3-70b-instruct:free", "qwen/qwen3-235b-a22b:free", "mistralai/mistral-small-3.2-24b-instruct:free", "x-ai/grok-4-fast:free"]),
+    provider("openrouter", "https://openrouter.ai/api/v1/chat/completions", ["openrouter/free", "nvidia/nemotron-3-ultra-550b-a55b:free", "google/gemma-4-31b-it:free", "nvidia/nemotron-3.5-super-vl:free", "meta/muse-ember-1.1:free",
+      "nvidia/nemotron-3.5-lightning:free", "google/gemma-4-26b-a4b-it:free", "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free", "recursive/flint-v1.1:free", "liquid/lfm-3-1.7b:free"]),
     provider("modelscope", "https://api-inference.modelscope.cn/v1/chat/completions", ["Qwen/Qwen3-235B-A22B-Instruct-2507", "Qwen/Qwen2.5-72B-Instruct", "deepseek-ai/DeepSeek-V3.1"]),
     provider("glm", "https://open.bigmodel.cn/api/paas/v4/chat/completions", ["glm-4-flash", "glm-4.5-flash", "glm-z1-flash"]),
     provider("ollama", "https://ollama.com/v1/chat/completions", ["gpt-oss:120b", "deepseek-v3.1:671b", "qwen3-coder:480b"]),
@@ -61,7 +70,11 @@ function chain(): P[] {
     provider("qwen", env("QWEN_BASE_URL", "https://dashscope-intl.aliyuncs.com/compatible-mode/v1").replace(/\/(chat\/completions)?$/, "") + "/chat/completions",
       ["qwen4-max", "qwen3-max", "qwen-plus", "qwen-flash", "qwen-turbo"], false, env("QWEN_API_KEY") ? "QWEN_API_KEY" : "DASHSCOPE_API_KEY"),
     // no longer free for new sign-ups, still used when a key is set
-    provider("sambanova", "https://api.sambanova.ai/v1/chat/completions", ["Meta-Llama-3.3-70B-Instruct", "DeepSeek-V3.1", "gpt-oss-120b"]),
+    provider("sambanova", "https://api.sambanova.ai/v1/chat/completions", ["DeepSeek-V3.2", "DeepSeek-V3.1", "gpt-oss-120b", "Meta-Llama-3.3-70B-Instruct"]),
+    // SiliconFlow: a set of small models free forever (no card); Cohere: trial key, 1,000 calls a month
+    provider("siliconflow", env("SILICONFLOW_BASE_URL", "https://api.siliconflow.com/v1").replace(/\/(chat\/completions)?$/, "") + "/chat/completions",
+      ["Qwen/Qwen3-8B", "THUDM/GLM-4-9B-0414", "deepseek-ai/DeepSeek-R1-0528-Qwen3-8B", "THUDM/GLM-Z1-9B-0414"]),
+    provider("cohere", "https://api.cohere.ai/compatibility/v1/chat/completions", ["command-a-03-2025", "command-r7b-12-2024"]),
     provider("hf", "https://router.huggingface.co/v1/chat/completions", ["openai/gpt-oss-120b", "deepseek-ai/DeepSeek-V3.1", "meta-llama/Llama-3.3-70B-Instruct", "zai-org/GLM-4.5"], false, "HF_TOKEN"),
     provider("chutes", "https://llm.chutes.ai/v1/chat/completions", ["deepseek-ai/DeepSeek-V3.1", "zai-org/GLM-4.5-Air", "openai/gpt-oss-120b"]),
     // paid backups last, held to PAID_AI_DAILY_LIMIT answers a day together
@@ -141,8 +154,9 @@ Deno.serve(async (req) => {
       try {
         const r = await fetch(p.url, { method: "POST", signal: ctl.signal,
           headers: { "Content-Type": "application/json", ...(p.key ? { Authorization: `Bearer ${p.key}` } : {}) },
-          body: JSON.stringify({ model, messages: msgs, temperature: 0.4, max_tokens: 1800, ...(asJson && p.name !== "cloudflare" && p.name !== "anthropic" ? { response_format: { type: "json_object" } } : {}) }) });
+          body: JSON.stringify({ model, messages: msgs, temperature: 0.4, max_tokens: 1800, ...(asJson && !["cloudflare", "anthropic", "cohere"].includes(p.name) ? { response_format: { type: "json_object" } } : {}) }) });
         if (r.status === 429) { const ra = Number(r.headers.get("retry-after")) || 0; const daily = /day|daily|quota|exhaust/i.test(await r.text().catch(() => ""));
+          if (daily && WIDE.has(p.name)) { await restFor(p.name, 1800, "daily limit"); break; }
           await restFor(`${p.name}:${model}`, daily ? 1800 : Math.min(600, Math.max(60, ra)), daily ? "daily limit" : "busy"); continue; }
         if (r.status === 401 || r.status === 403) { await restFor(p.name, 3600, "key refused"); break; }
         if (r.status === 402) { await restFor(p.name, 21600, "no balance"); break; }
