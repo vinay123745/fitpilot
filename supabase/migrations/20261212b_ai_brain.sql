@@ -25,7 +25,7 @@ create table if not exists public.brain_foods (
 );
 create table if not exists public.brain_votes (
   k text not null references public.brain_foods(k) on delete cascade,
-  uid uuid not null,
+  uid uuid not null references auth.users (id) on delete cascade,   -- removed with the account
   at timestamptz not null default now(),
   primary key (k, uid)
 );
