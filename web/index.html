@@ -1192,6 +1192,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .fc-good, .fc-fix { display: flex; gap: 8px; margin: 0; font-size: 14px; line-height: 20px; font-weight: 500; }
 .fc-good .icon { color: #1fae6b; flex: none; } .fc-fix .icon { color: #b9851a; flex: none; }
 .fc-lines { margin: 0; padding-left: 18px; font-size: 14px; line-height: 20px; display: flex; flex-direction: column; gap: 4px; }
+.fc-pages { display: grid; grid-auto-flow: column; grid-auto-columns: 46%; gap: 10px; overflow-x: auto; padding: 4px 2px 10px; scroll-snap-type: x mandatory; }
+.fc-pages img { width: 100%; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,.18); scroll-snap-align: start; background: #FBF8F1; }
 .fc-rep-img { width: 100%; border-radius: 12px; border: 1px solid var(--line); }
 
 input, textarea { font: inherit; color: var(--ink); background: var(--raised); border: 1.5px solid var(--line); border-radius: var(--r-md); padding: 12px 14px; width: 100%; min-width: 0; min-height: 50px; }
@@ -2460,6 +2462,27 @@ body.ad-banner .toast { bottom: calc(156px + var(--ad-h, 0px) + env(safe-area-in
 @media (max-width: 1023px) { #rv-pill { right: auto; left: 50%; transform: translateX(-50%); font-size: 9.5px; line-height: 12px; padding: 0 8px 1px; opacity: .92; } }   /* phones: a thin tab at the top centre, clear of the header buttons */
 @media (min-width: 1024px) { #rv-pill { left: auto; right: 16px; transform: none; top: auto; bottom: 16px; } }
 .pw-tier { margin-bottom: 10px; }
+.fc-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 16px; background: var(--sunken); margin-bottom: 14px; }
+.fc-tabs button { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 10px; border: 0; border-radius: 12px; background: none; color: var(--muted); font: inherit; font-weight: 700; }
+.fc-tabs button[aria-selected="true"] { background: var(--card, #fff); color: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+.fc-tabs svg { width: 18px; height: 18px; }
+.fc-tabn { min-width: 22px; padding: 1px 7px; border-radius: 11px; background: var(--ink); color: var(--card, #fff); font-size: 12px; }
+.fc-progs { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin-top: 10px; }
+.fc-prog { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--card, #fff); font: inherit; color: var(--ink); text-align: left; }
+.fc-prog[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.fc-prog-n { font-weight: 800; font-size: 14px; }
+.fc-prog-s { display: flex; align-items: center; gap: 8px; }
+.fc-prog svg { width: 100%; height: 34px; }
+.fc-prog polyline { fill: none; stroke: #C9962B; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.fc-delta { font-size: 13px; font-weight: 800; }
+.fc-delta.up { color: #1F7A55; } .fc-delta.down { color: #C8473B; }
+.fc-hday { margin: 18px 4px 8px; font-size: 15px; font-weight: 800; color: var(--muted); }
+.fc-hrow { padding: 0; overflow: hidden; margin-bottom: 10px; }
+.fc-hmain { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px; border: 0; background: none; font: inherit; color: var(--ink); text-align: left; }
+.fc-hthumb { width: 54px; height: 76px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); flex: none; background: #FBF8F1; }
+.fc-hfix { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+.fc-hmore { display: flex; flex-direction: column; gap: 10px; padding: 0 12px 14px; }
+.fc-hempty { align-items: center; text-align: center; gap: 10px; padding: 28px 18px; }
 .pw-tier.n3 { grid-template-columns: 1fr 1fr 1fr; }
 .pw-tier.n3 button { font-size: 13px; padding: 9px 4px; }
 .pw-tiernote { text-align: center; margin: -2px 0 10px; }
@@ -12058,7 +12081,7 @@ async function fcRender(res, url, opts, onProg) {
 // ---- step 1 check: three still frames with the points drawn ----
 async function fcStills(res, url, idx, opts = {}) {
   const v = await fcVideoEl(url), out = [];
-  for (const i of idx) { await fcSeek(v, i / res.fps); const k = Math.min(1, 540 / Math.max(res.W, res.H)), cv = document.createElement("canvas"); cv.width = Math.round(res.W * k); cv.height = Math.round(res.H * k);
+  for (const i of idx) { await fcSeek(v, i / res.fps); const k = Math.min(1, (opts.max || 540) / Math.max(res.W, res.H)), cv = document.createElement("canvas"); cv.width = Math.round(res.W * k); cv.height = Math.round(res.H * k);
     const cx = cv.getContext("2d"); cx.drawImage(v, 0, 0, cv.width, cv.height); const P = {}; for (const kk of ["an", "kn", "hip", "sh", "el", "wr", "ear"]) P[kk] = res.J[kk][i];
     const r = fcRepAt(res, i), colors = { def: "#3DDC84" }; if (opts.graded && r) fcDef(res).checks.forEach((c, j) => { if (r.checks[j].s != null && !r.checks[j].pass) c.seg.forEach((sg) => { colors[sg] = "#FF4B3E"; }); });
     for (const kk of Object.keys(FC_SEG)) colors[kk] = colors[kk] || "#3DDC84";
@@ -12066,69 +12089,288 @@ async function fcStills(res, url, idx, opts = {}) {
   return out;
 }
 
-// ---- step 6: the one-page coach report (PDF) ----
-async function fcReport(res, url, meta) {
-  const W = 1654, H = 2339, cv = document.createElement("canvas"); cv.width = W; cv.height = H; const cx = cv.getContext("2d"), gold = "#E9B949", ink = "#F4F1E8", mute = "#9FB3AA", m = 90;
-  cx.fillStyle = "#0B100E"; cx.fillRect(0, 0, W, H);
-  cx.fillStyle = gold; cx.fillRect(0, 0, W, 14);
-  cx.fillStyle = mute; cx.font = "700 30px Manrope, sans-serif"; cx.fillText("FORM CHECK REPORT", m, 110);
-  cx.fillStyle = ink; cx.font = "800 84px Manrope, sans-serif"; cx.fillText(meta.client || "Client", m, 208);
-  cx.font = "500 38px Manrope, sans-serif"; cx.fillStyle = mute; cx.fillText(`${res.exName} · ${meta.date} · ${res.reps.length} rep${res.reps.length === 1 ? "" : "s"} · side view`, m, 270);
-  cx.textAlign = "right"; cx.fillStyle = gold; cx.font = "800 200px Manrope, sans-serif"; cx.fillText(String(res.score), W - m - 110, 250); cx.font = "700 40px Manrope, sans-serif"; cx.fillText("/100", W - m, 250);
-  cx.fillStyle = mute; cx.font = "600 26px Manrope, sans-serif"; cx.fillText("AVERAGE SCORE", W - m, 300); cx.textAlign = "left";
-  cx.fillStyle = "rgba(255,255,255,.1)"; cx.fillRect(m, 340, W - 2 * m, 2);
-  // the rep table
-  const cols = [["Rep", 90], ["Score", 130], ["Travel", 150], ["Peak m/s", 170], ["Mean m/s", 170], ["Time", 120], [fcAngLo(res), 170], [res.ex === "pushup" ? "Hip sag" : "Lean", 120], ["Checks", 150]];
-  let x = m, y = 410; cx.font = "700 26px Manrope, sans-serif"; cx.fillStyle = mute; cols.forEach(([c, w]) => { cx.fillText(c, x, y); x += w; });
-  res.reps.slice(0, 6).forEach((r, j) => { y += 58; x = m; const pass = r.checks.filter((c) => c.pass).length;
-    const vals = [String(r.n), String(r.score), `${fcR0(r.romCm)} cm`, r.peak.toFixed(2), r.mean.toFixed(2), `${r.time.toFixed(1)} s`, `${fcR0(fcAngLoV(res, r))}°`, `${fcR0(r.lean)}${res.ex === "pushup" ? " cm" : "°"}`, `${pass}/8`];
-    if (j % 2 === 0) { cx.fillStyle = "rgba(255,255,255,.04)"; cx.fillRect(m - 14, y - 40, W - 2 * m + 28, 58); }
-    vals.forEach((v, q) => { cx.fillStyle = q === 1 ? (r.score >= 85 ? "#7FE3C0" : r.score >= 65 ? gold : "#FF7A6B") : ink; cx.font = (q === 1 ? "800 " : "600 ") + "30px Manrope, sans-serif"; cx.fillText(v, x, y); x += cols[q][1]; }); });
-  y += 50; cx.fillStyle = mute; cx.font = "500 26px Manrope, sans-serif"; cx.fillText(res.reps.length > 1 ? (res.velLoss > 0 ? `Bar speed lost from the first rep to the last: ${res.velLoss}%` : `Bar speed held steady from the first rep to the last (${res.velLoss === 0 ? "no change" : "+" + -res.velLoss + "%"})`) : "One rep filmed", m, y);
-  // three frames with the lines drawn, across the page
-  y += 50; const r1 = res.reps[0], pick = [r1.s, r1.b === r1.s ? Math.round((r1.s + r1.k) / 2) : r1.b, r1.k], st = await fcStills(res, url, pick, { graded: true });
-  const labels = ["Start", res.ex === "deadlift" || res.ex === "press" || res.ex === "pushpress" ? "Mid-lift" : "Bottom", "Top"], fw = (W - 2 * m - 40) / 3, fhMax = 470;
-  st.forEach((c, j) => { const k = Math.min(fw / c.width, fhMax / c.height), dw = c.width * k, dh = c.height * k, dx = m + j * (fw + 20) + (fw - dw) / 2;
-    cx.save(); fcRound(cx, dx, y, dw, dh, 16); cx.clip(); cx.drawImage(c, dx, y, dw, dh); cx.restore();
-    cx.font = "700 24px Manrope, sans-serif"; cx.fillStyle = "rgba(11,16,14,.8)"; fcRound(cx, dx + 12, y + 12, cx.measureText(labels[j]).width + 30, 44, 12); cx.fill(); cx.fillStyle = ink; cx.font = "700 24px Manrope, sans-serif"; cx.fillText(labels[j], dx + 26, y + 42); });
-  y += Math.min(fhMax, Math.max(...st.map((c) => c.height * Math.min(fw / c.width, fhMax / c.height)))) + 80;
-  // bar speed chart (left) beside the strong points and the fix (right)
-  const chW = 520, chH = 250; cx.fillStyle = ink; cx.font = "800 34px Manrope, sans-serif"; cx.fillText("Peak bar speed", m, y);
-  const vmax = Math.max(...res.reps.map((r) => r.peak), 0.1), shown = res.reps.slice(0, 8), bw = Math.min(80, (chW - 20) / shown.length - 16);
-  shown.forEach((r, j) => { const h = Math.max(4, r.peak / vmax * (chH - 60)), bx = m + 10 + j * (bw + 16), by = y + 40 + chH - h;
-    cx.fillStyle = gold; fcRound(cx, bx, by, bw, h, 8); cx.fill(); cx.fillStyle = ink; cx.font = "700 22px Manrope, sans-serif"; cx.textAlign = "center"; cx.fillText(r.peak.toFixed(2), bx + bw / 2, by - 10);
-    cx.fillStyle = mute; cx.fillText(`rep ${r.n}`, bx + bw / 2, y + 40 + chH + 32); cx.textAlign = "left"; });
-  const wrap = (txt, x0, y0, w, lh, font, col) => { cx.font = font; cx.fillStyle = col; const words = String(txt).split(" "); let line = "", yy = y0; for (const wd of words) { const tt = line ? line + " " + wd : wd; if (cx.measureText(tt).width > w && line) { cx.fillText(line, x0, yy); line = wd; yy += lh; } else line = tt; } if (line) cx.fillText(line, x0, yy); return yy + lh; };
-  const rx = m + chW + 70, rw = W - m - rx;
-  cx.fillStyle = "#7FE3C0"; cx.font = "800 34px Manrope, sans-serif"; cx.fillText("2 strong points", rx, y);
-  let yl = y + 54; res.strong.forEach((s) => { cx.fillStyle = "#7FE3C0"; cx.beginPath(); cx.arc(rx + 12, yl - 11, 9, 0, 7); cx.fill(); yl = wrap(s.c.good, rx + 36, yl, rw - 40, 40, "500 30px Manrope, sans-serif", ink) + 10; });
-  const fy = yl + 24;
-  cx.fillStyle = gold; cx.font = "800 34px Manrope, sans-serif"; cx.fillText("1 main fix", rx, fy);
-  let yr = wrap(fcFixText(res), rx, fy + 54, rw, 40, "600 30px Manrope, sans-serif", ink);
-  y = Math.max(yr, y + 40 + chH + 60) + 50; cx.fillStyle = "rgba(255,255,255,.1)"; cx.fillRect(m, y - 50, W - 2 * m, 2);
-  cx.fillStyle = ink; cx.font = "800 34px Manrope, sans-serif"; cx.fillText("3 drills for next week", m, y); y += 20;
-  fcDrills(res).forEach(([d, sets, reps], j) => { const by = y + 20 + j * 96; cx.fillStyle = "rgba(255,255,255,.05)"; fcRound(cx, m, by, W - 2 * m, 80, 16); cx.fill();
-    cx.fillStyle = gold; cx.font = "800 32px Manrope, sans-serif"; cx.fillText(String(j + 1), m + 28, by + 52); cx.fillStyle = ink; cx.font = "600 30px Manrope, sans-serif"; cx.fillText(d, m + 80, by + 52);
-    cx.textAlign = "right"; cx.fillStyle = mute; cx.fillText(`${sets} sets × ${reps}`, W - m - 28, by + 52); cx.textAlign = "left"; });
-  // footer
-  cx.fillStyle = "rgba(255,255,255,.1)"; cx.fillRect(m, H - 150, W - 2 * m, 2);
-  cx.fillStyle = gold; cx.font = "800 34px Manrope, sans-serif"; cx.fillText(meta.brand || "Calros.ai", m, H - 88);
-  cx.fillStyle = mute; cx.font = "500 22px Manrope, sans-serif"; cx.textAlign = "right"; cx.fillText("Measured from video on the phone. General coaching feedback on technique, not medical advice.", W - m, H - 90); cx.textAlign = "left";
-  const jpg = await new Promise((ok) => cv.toBlob(ok, "image/jpeg", 0.9));
-  return { pdf: fcPdf(new Uint8Array(await jpg.arrayBuffer()), W, H), preview: cv.toDataURL("image/jpeg", 0.7) };
+// ---- step 6: the complete coach report (a 7-page PDF) ----
+// Light "paper" pages that print well: 1 summary, 2 every rep with charts, 3 the set over time, 4 the eight checks rep by rep,
+// 5 frames of the best rep and the rep to fix, 6 a 4-week plan with drills, 7 how it was measured, glossary and sources.
+async function fcReport(res, url, meta, onPage) {
+  try { await document.fonts.ready; } catch {}
+  const W = 1654, H = 2339, m = 110, CW = W - 2 * m;
+  const C = { paper: "#FBF8F1", ink: "#10201A", mute: "#5E6F67", soft: "#8A968F", line: "#E4DED0", card: "#F3EEE2", gold: "#C9962B", goldS: "#F6E9C8",
+    green: "#1F7A55", greenS: "#DDF0E6", red: "#C8473B", redS: "#F7E0DC", dark: "#10201A" };
+  const F = (w, s) => `${w} ${s}px Manrope, system-ui, sans-serif`;
+  const tone = (s) => s >= 85 ? C.green : s >= 65 ? C.gold : C.red, toneS = (s) => s >= 85 ? C.greenS : s >= 65 ? C.goldS : C.redS;
+  const def = fcDef(res), reps = res.reps, nR = reps.length, client = meta.client || "Client", brand = meta.brand || "Calros.ai";
+  const verdict = res.score >= 85 ? "Great form" : res.score >= 65 ? "Good, with one thing to fix" : "Let's fix a few things";
+  const pages = [], best = [...reps].sort((a, b) => b.score - a.score || a.n - b.n)[0];
+  const page = () => { const cv = document.createElement("canvas"); cv.width = W; cv.height = H; const cx = cv.getContext("2d"); cx.fillStyle = C.paper; cx.fillRect(0, 0, W, H); cx.textBaseline = "alphabetic"; pages.push(cv); return cx; };
+  const text = (cx, t, x, y, font, col, align = "left") => { cx.font = font; cx.fillStyle = col; cx.textAlign = align; cx.fillText(String(t), x, y); cx.textAlign = "left"; };
+  const wrap = (cx, t, x, y, w, lh, font, col) => { cx.font = font; cx.fillStyle = col; let line = "", yy = y;
+    for (const wd of String(t).split(" ")) { const tt = line ? line + " " + wd : wd; if (cx.measureText(tt).width > w && line) { cx.fillText(line, x, yy); line = wd; yy += lh; } else line = tt; }
+    if (line) cx.fillText(line, x, yy); return yy + lh; };
+  const box = (cx, x, y, w, h, r, fill, stroke) => { fcRound(cx, x, y, w, h, r); if (fill) { cx.fillStyle = fill; cx.fill(); } if (stroke) { cx.strokeStyle = stroke; cx.lineWidth = 2; cx.stroke(); } };
+  const rule = (cx, y) => { cx.fillStyle = C.line; cx.fillRect(m, y, CW, 2); };
+  const head = (cx, n, title, sub) => {   // running header and section title
+    text(cx, brand, m, 96, F(800, 30), C.gold); text(cx, `Form check report · ${client} · ${res.exName}`, W - m, 96, F(600, 24), C.soft, "right"); rule(cx, 122);
+    text(cx, `${n}`, m, 236, F(800, 40), C.gold); text(cx, title, m + 70, 236, F(800, 58), C.ink);
+    return sub ? wrap(cx, sub, m, 296, CW, 40, F(500, 28), C.mute) + 10 : 290; };
+  const frameImg = (cx, c, x, y, w, h, label, sub) => { const k = Math.min(w / c.width, h / c.height), dw = c.width * k, dh = c.height * k, dx = x + (w - dw) / 2, dy = y;
+    box(cx, x, y, w, dh, 20, C.dark); cx.save(); fcRound(cx, dx, dy, dw, dh, 20); cx.clip(); cx.drawImage(c, dx, dy, dw, dh); cx.restore();
+    if (label) { cx.font = F(800, 24); const tw = cx.measureText(label).width; box(cx, dx + 14, dy + 14, tw + 32, 46, 23, "rgba(16,32,26,.82)"); text(cx, label, dx + 30, dy + 46, F(800, 24), "#FFFFFF"); }
+    if (sub) text(cx, sub, x + w / 2, dy + dh + 40, F(600, 24), C.mute, "center");
+    return dh; };
+  const stillsFor = async (r) => fcStills(res, url, [r.s, r.b === r.s ? Math.round((r.s + r.k) / 2) : r.b, r.k], { graded: true, max: 900 });
+  const midLabel = res.ex === "deadlift" || res.ex === "press" || res.ex === "pushpress" ? "Mid-lift" : "Bottom";
+  const bars = (cx, x, y, w, h, title, unit, vals, fmt, colorOf, note) => {   // a small bar chart in a card
+    box(cx, x, y, w, h, 24, "#FFFFFF", C.line); text(cx, title, x + 30, y + 54, F(800, 30), C.ink); if (note) text(cx, note, x + w - 30, y + 54, F(600, 22), C.soft, "right");
+    const top = y + 110, base = y + h - 70, ch = base - top, vmax = Math.max(...vals.map((v) => Math.abs(v) || 0), 1e-6) * 1.12, n = vals.length;
+    const slot = (w - 60) / n, bw = Math.min(70, slot * 0.62);
+    cx.fillStyle = C.line; cx.fillRect(x + 30, base, w - 60, 2);
+    vals.forEach((v, j) => { const bh = Math.max(4, (Math.abs(v) || 0) / vmax * ch), bx = x + 30 + j * slot + (slot - bw) / 2;
+      box(cx, bx, base - bh, bw, bh, Math.min(10, bw / 2), colorOf(v, j));
+      if (n <= 16) text(cx, fmt(v), bx + bw / 2, base - bh - 12, F(700, n > 10 ? 17 : 20), C.ink, "center");
+      if (n <= 20 || j % 2 === 0) text(cx, String(j + 1), bx + bw / 2, base + 34, F(600, 20), C.soft, "center"); });
+    text(cx, unit, x + w - 30, y + h - 22, F(600, 20), C.soft, "right"); text(cx, "rep", x + 30, y + h - 22, F(600, 20), C.soft); };
+
+  // ================= page 1: summary =================
+  let cx = page(); onPage && onPage(1);
+  cx.fillStyle = C.dark; cx.fillRect(0, 0, W, 860); cx.fillStyle = C.gold; cx.fillRect(0, 0, W, 16);
+  text(cx, brand, m, 120, F(800, 36), C.gold); text(cx, meta.date, W - m, 120, F(600, 28), "#9FB3AA", "right");
+  text(cx, "FORM CHECK REPORT", m, 250, F(800, 30), "#9FB3AA");
+  cx.font = F(800, 104); let nm = client; while (cx.measureText(nm).width > 880 && nm.length > 4) nm = nm.slice(0, -2); if (nm !== client) nm += "…";
+  text(cx, nm, m, 372, F(800, 104), "#F4F1E8");
+  text(cx, res.exName, m, 460, F(700, 50), "#F4F1E8");
+  text(cx, `${nR} rep${nR === 1 ? "" : "s"} graded · filmed from the ${res.side === "L" ? "left" : "right"} side · ${res.dur.toFixed(1)} s clip`, m, 520, F(500, 30), "#9FB3AA");
+  // score ring
+  const rx = W - m - 250, ry = 420, rr = 200; cx.lineWidth = 34; cx.lineCap = "round"; cx.strokeStyle = "rgba(255,255,255,.12)"; cx.beginPath(); cx.arc(rx, ry, rr, 0, 7); cx.stroke();
+  cx.strokeStyle = res.score >= 85 ? "#7FE3C0" : res.score >= 65 ? "#E9B949" : "#FF7A6B"; cx.beginPath(); cx.arc(rx, ry, rr, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * res.score / 100); cx.stroke();
+  text(cx, String(res.score), rx, ry + 52, F(800, 150), "#F4F1E8", "center"); text(cx, "OUT OF 100", rx, ry + 108, F(700, 24), "#9FB3AA", "center");
+  box(cx, m, 610, Math.min(900, 120 + verdict.length * 22), 82, 41, cx.strokeStyle); text(cx, verdict, m + 40, 664, F(800, 34), C.dark);
+  text(cx, `Average of ${nR} rep score${nR === 1 ? "" : "s"}: ${reps.slice(0, 14).map((r) => r.score).join(" · ")}${nR > 14 ? " …" : ""}`, m, 770, F(500, 26), "#9FB3AA");
+  const hist = (meta.hist || []).slice(-11), prev = hist[hist.length - 1];
+  if (prev) { const d = res.score - prev.score; text(cx, `Last ${res.exName.toLowerCase()} check, ${fcDay(prev.at)}: ${prev.score} points · today ${res.score} (${d > 0 ? "+" : ""}${d})`, m, 820, F(700, 26), d >= 0 ? "#7FE3C0" : "#FF9A8E"); }
+  // key numbers
+  const avg = (a) => a.reduce((s, v) => s + v, 0) / Math.max(1, a.length);
+  const passAll = reps.reduce((s, r) => s + r.checks.filter((c) => c.pass).length, 0), seenAll = reps.reduce((s, r) => s + r.checks.filter((c) => c.s != null).length, 0);
+  const tiles = [["Reps graded", String(nR), ""], ["Best rep", `Rep ${best.n}`, `${best.score} points`],
+    ["Average travel", `${fcR0(avg(reps.map((r) => r.romCm)))} cm`, "how far the lift moved"], ["Top speed", `${Math.max(...reps.map((r) => r.peak)).toFixed(2)} m/s`, "fastest moment of any rep"],
+    ["Speed loss", nR > 1 ? `${Math.max(0, res.velLoss)}%` : "–", nR > 1 ? "first rep to last" : "one rep filmed"], ["Checks passed", `${passAll} of ${seenAll}`, "all reps, all checks"]];
+  const tw = (CW - 2 * 30) / 3, th = 190; tiles.forEach(([a, b, c], j) => { const x = m + (j % 3) * (tw + 30), y = 920 + Math.floor(j / 3) * (th + 26);
+    box(cx, x, y, tw, th, 24, "#FFFFFF", C.line); text(cx, a.toUpperCase(), x + 30, y + 52, F(700, 22), C.soft); text(cx, b, x + 30, y + 122, F(800, 54), C.ink); if (c) text(cx, c, x + 30, y + 164, F(500, 22), C.mute); });
+  // at a glance + hero frame
+  let gy = 920 + 2 * (th + 26) + 40; const colW = (CW - 40) * 0.56, hx = m + colW + 40, hw = CW - colW - 40;
+  text(cx, "At a glance", m, gy + 20, F(800, 40), C.ink); gy += 60;
+  res.strong.forEach((s) => { const y0 = gy; const end = wrap(cx, s.c.good, m + 74, y0 + 58, colW - 104, 38, F(600, 28), C.ink); box(cx, m, y0, colW, end - y0 + 14, 22, C.greenS);
+    wrap(cx, s.c.good, m + 74, y0 + 58, colW - 104, 38, F(600, 28), C.ink); cx.fillStyle = C.green; cx.beginPath(); cx.arc(m + 40, y0 + 48, 14, 0, 7); cx.fill(); gy = end + 34; });
+  { const y0 = gy, t = fcFixText(res), cue = res.fix ? res.fix.c.cue : null; let end = wrap(cx, t, m + 34, y0 + 110, colW - 68, 38, F(600, 28), C.ink); if (cue) end += 52;
+    box(cx, m, y0, colW, end - y0 + 10, 22, C.goldS); text(cx, "THE ONE FIX THAT WILL HELP MOST", m + 34, y0 + 56, F(800, 22), C.gold); wrap(cx, t, m + 34, y0 + 110, colW - 68, 38, F(600, 28), C.ink);
+    if (cue) text(cx, `Cue: “${cue}”`, m + 34, end - 16, F(800, 28), C.ink); gy = end + 30; }
+  const bst = await stillsFor(best);
+  frameImg(cx, bst[1], hx, 920 + 2 * (th + 26) + 100, hw, Math.min(1000, H - (920 + 2 * (th + 26) + 100) - 260), `Rep ${best.n} · ${midLabel.toLowerCase()}`, "Green lines: good form · red: the part to fix");
+  // contents
+  const toc = ["Every rep, measured", "The set over time", "The eight checks", "Frames: best rep and the rep to fix", "Your 4-week plan", "How this was measured", ...(prev ? ["Your progress"] : [])];
+  let ty = Math.max(gy + 20, H - 420); rule(cx, ty - 30); text(cx, "In this report", m, ty + 20, F(800, 28), C.ink);
+  toc.forEach((t, j) => text(cx, `${j + 2}  ${t}`, m + (j % 2) * (CW / 2), ty + 74 + Math.floor(j / 2) * 46, F(600, 26), C.mute));
+
+  // ================= page 2: every rep =================
+  cx = page(); onPage && onPage(2);
+  let y = head(cx, 2, "Every rep, measured", `Each rep of the set, measured frame by frame. Distances use your height (${res.height} cm) to turn pixels into centimetres, so they are close estimates.`);
+  const cols = [["Rep", 80], ["Score", 120], ["Travel", 150], ["Peak", 150], ["Mean", 150], ["Time", 120], [fcAngLo(res), 190], [fcAngHi(res), 190], [res.ex === "pushup" ? "Hip sag" : "Lean", 140]];
+  const rowsMax = 12, shownR = reps.slice(0, rowsMax);
+  box(cx, m, y, CW, 70, 18, C.dark); let x = m + 24; cols.forEach(([c, w]) => { text(cx, c, x, y + 46, F(700, 24), "#F4F1E8"); x += w; });
+  shownR.forEach((r, j) => { const yy = y + 70 + j * 64; if (j % 2) { cx.fillStyle = C.card; cx.fillRect(m, yy, CW, 64); } x = m + 24;
+    const vals = [r.n, r.score, `${fcR0(r.romCm)} cm`, `${r.peak.toFixed(2)} m/s`, `${r.mean.toFixed(2)} m/s`, `${r.time.toFixed(1)} s`, `${fcR0(fcAngLoV(res, r))}°`, `${fcR0(fcAngHiV(res, r))}°`, `${fcR0(r.lean)}${res.ex === "pushup" ? " cm" : "°"}`];
+    vals.forEach((v, q) => { if (q === 1) { box(cx, x - 6, yy + 12, 78, 42, 21, toneS(r.score)); text(cx, v, x + 33, yy + 42, F(800, 26), tone(r.score), "center"); } else text(cx, v, x, yy + 42, F(q === 0 ? 800 : 600, 26), C.ink); x += cols[q][1]; }); });
+  y += 70 + shownR.length * 64 + 20;
+  if (nR > rowsMax) { text(cx, `Showing the first ${rowsMax} of ${nR} reps; the charts below include every rep.`, m, y + 20, F(500, 24), C.soft); y += 40; }
+  y = wrap(cx, nR > 1 ? (res.velLoss > 0 ? `Bar speed fell ${res.velLoss}% from the first rep to the last. Under about 20% usually means good reps were left in the tank; over 30–40% means the set got close to failure.` : "Bar speed held steady from the first rep to the last: the set stayed well short of failure.") : "One rep was filmed, so speed loss across the set can't be measured.", m, y + 34, CW, 36, F(500, 26), C.mute) + 24;
+  const gw = (CW - 30) / 2, gh = Math.min(560, (H - y - 230) / 2);
+  bars(cx, m, y, gw, gh, "Score", "points", reps.map((r) => r.score), (v) => String(v), (v) => tone(v));
+  bars(cx, m + gw + 30, y, gw, gh, "Peak bar speed", "m/s", reps.map((r) => r.peak), (v) => v.toFixed(2), () => C.gold);
+  bars(cx, m, y + gh + 30, gw, gh, "Travel (range of motion)", "cm", reps.map((r) => r.romCm), (v) => String(fcR0(v)), () => C.green);
+  bars(cx, m + gw + 30, y + gh + 30, gw, gh, "Time per rep", "seconds", reps.map((r) => r.time), (v) => v.toFixed(1), () => "#6D8B7E");
+
+  // ================= page 3: the set over time =================
+  cx = page(); onPage && onPage(3);
+  y = head(cx, 3, "The set over time", "The whole clip, frame by frame. Shaded bands are the reps the tracker counted; the gold line is the height of the bar (or the part of you that moves like one), the green line its speed.");
+  const trace = (yy, hh, title, arr, lo, hi, col, zero, unit) => { box(cx, m, yy, CW, hh, 24, "#FFFFFF", C.line); text(cx, title, m + 30, yy + 56, F(800, 30), C.ink); text(cx, unit, W - m - 30, yy + 56, F(600, 22), C.soft, "right");
+    const px = m + 30, pw = CW - 60, py = yy + 90, ph = hh - 150, X = (i) => px + i / Math.max(1, res.n - 1) * pw, Y = (v) => py + ph - (v - lo) / (hi - lo || 1) * ph;
+    reps.forEach((r) => { cx.fillStyle = toneS(r.score); cx.fillRect(X(r.s), py, Math.max(2, X(r.e) - X(r.s)), ph); text(cx, `rep ${r.n}`, (X(r.s) + X(r.e)) / 2, py + 30, F(700, 20), tone(r.score), "center"); });
+    if (zero != null) { cx.fillStyle = C.line; cx.fillRect(px, Y(zero), pw, 2); }
+    cx.strokeStyle = col; cx.lineWidth = 5; cx.lineJoin = "round"; cx.beginPath(); let on = false; arr.forEach((v, i) => { if (v == null || !isFinite(v)) { on = false; return; } if (!on) { cx.moveTo(X(i), Y(v)); on = true; } else cx.lineTo(X(i), Y(v)); }); cx.stroke();
+    for (let t = 0; t <= res.dur + 0.01; t += res.dur > 16 ? 4 : 2) text(cx, `${t}s`, X(Math.min(res.n - 1, t * res.fps)), py + ph + 36, F(600, 20), C.soft, "center"); };
+  const eh = (H - y - 640) / 2;
+  trace(y, eh, "Bar height", res.E, -0.05, 1.05, C.gold, null, "bottom 0 → top 1");
+  const vAbs = Math.max(0.2, ...res.V.filter((v) => isFinite(v)).map((v) => Math.abs(v)));
+  trace(y + eh + 30, eh, "Bar speed", res.V, -vAbs * 1.1, vAbs * 1.1, C.green, 0, "m/s, up is positive");
+  y += 2 * eh + 90;
+  text(cx, "Reading the lines", m, y, F(800, 34), C.ink); y += 20;
+  [["Even, repeating waves", "the reps look alike: steady technique and tempo."], ["Speed peaks getting lower", "fatigue is building; the set is getting closer to failure."],
+   ["A flat spot or wobble mid-rep", "a sticking point or a pause, often where the form slips."], ["A rep that goes less high or less low", "shorter range than your other reps."]]
+    .forEach(([a, b]) => { y += 58; cx.fillStyle = C.gold; cx.beginPath(); cx.arc(m + 12, y - 9, 8, 0, 7); cx.fill(); cx.font = F(800, 27); text(cx, a + ":", m + 36, y, F(800, 27), C.ink); text(cx, b, m + 46 + cx.measureText(a + ":").width, y, F(500, 27), C.mute); });
+
+  // ================= page 4: the eight checks =================
+  cx = page(); onPage && onPage(4);
+  y = head(cx, 4, "The eight checks", `Each rep is scored on ${def.checks.length} checks taken from coaching guides for the ${def.name.toLowerCase()}. A check passes at 70% or better; dots show every rep, left to right.`);
+  const rowH = Math.min(232, (H - y - 200) / def.checks.length);
+  def.checks.forEach((c, j) => { const yy = y + j * rowH, ss = reps.map((r) => r.checks[j]), seen = ss.filter((s) => s.s != null), pass = seen.filter((s) => s.pass).length;
+    const mean = seen.length ? Math.round(avg(seen.map((s) => s.s)) * 100) : null, vs = seen.map((s) => s.v).filter((v) => v != null && isFinite(v)), med = vs.length ? fcMed(vs) : null;
+    box(cx, m, yy, CW, rowH - 20, 22, "#FFFFFF", C.line);
+    text(cx, String(j + 1), m + 30, yy + 54, F(800, 30), C.gold); text(cx, c.n, m + 80, yy + 54, F(800, 30), C.ink);
+    text(cx, seen.length ? `${pass} of ${seen.length} reps passed` : "not seen in this video", W - m - 30, yy + 54, F(700, 24), seen.length ? (pass === seen.length ? C.green : pass ? C.gold : C.red) : C.soft, "right");
+    // score bar
+    const bx = m + 80, bw2 = 460, by = yy + 84; box(cx, bx, by, bw2, 18, 9, C.card); if (mean != null) box(cx, bx, by, Math.max(18, bw2 * mean / 100), 18, 9, tone(mean));
+    text(cx, mean == null ? "–" : `${mean}%`, bx + bw2 + 20, by + 18, F(800, 24), mean == null ? C.soft : tone(mean));
+    text(cx, med == null ? "" : `typical: ${c.show(med)}`, bx + bw2 + 110, by + 18, F(600, 22), C.mute);
+    // a dot per rep
+    ss.slice(0, 20).forEach((s, q) => { cx.fillStyle = s.s == null ? C.line : s.pass ? C.green : C.red; cx.beginPath(); cx.arc(W - m - 30 - (Math.min(20, nR) - 1 - q) * 30 - 10, by + 9, 10, 0, 7); cx.fill(); });
+    const say = pass === seen.length && seen.length ? c.good : (typeof c.fix === "function" ? c.fix(med) : c.fix);
+    wrap(cx, say + (c.cue && !(pass === seen.length && seen.length) ? `  Cue: “${c.cue}”.` : ""), m + 80, by + 64, CW - 120, 34, F(500, 25), C.mute); });
+
+  // ================= page 5: frames =================
+  cx = page(); onPage && onPage(5);
+  y = head(cx, 5, "Frames: best rep and the rep to fix", "Three moments of each rep with the tracked joints drawn. Lines turn red on the body part a failed check is about.");
+  const worst = [...reps].sort((a, b) => a.score - b.score)[0], fh = 600;
+  const rowFrames = async (r, label, yy) => { text(cx, label, m, yy, F(800, 34), C.ink); box(cx, W - m - 150, yy - 40, 150, 52, 26, toneS(r.score)); text(cx, `${r.score} pts`, W - m - 75, yy - 4, F(800, 26), tone(r.score), "center");
+    const st = r === best ? bst : await stillsFor(r), fw = (CW - 40) / 3; let hmax = 0;
+    st.forEach((c, q) => { hmax = Math.max(hmax, frameImg(cx, c, m + q * (fw + 20), yy + 30, fw, fh, ["Start", midLabel, "Top"][q])); }); return yy + 30 + hmax + 70; };
+  y = await rowFrames(best, `Best rep: rep ${best.n}`, y + 40);
+  if (worst.n !== best.n) y = await rowFrames(worst, `The rep to fix: rep ${worst.n}`, y + 10);
+  { const failed = def.checks.map((c, j) => ({ c, s: worst.checks[j] })).filter((x) => x.s.s != null && !x.s.pass);
+    text(cx, failed.length ? `What slipped in rep ${worst.n}` : `Rep ${worst.n}: every check passed`, m, y + 10, F(800, 34), C.ink); y += 30;
+    (failed.length ? failed : []).forEach(({ c, s: st }) => { const y0 = y + 14, end = wrap(cx, `${c.n}: ${c.show(st.v)}. ${c.cue ? `Cue: “${c.cue}”.` : ""}`, m + 70, y0 + 46, CW - 100, 36, F(500, 26), C.ink);
+      box(cx, m, y0, CW, end - y0 - 6, 20, C.redS); wrap(cx, `${c.n}: ${c.show(st.v)}. ${c.cue ? `Cue: “${c.cue}”.` : ""}`, m + 70, y0 + 46, CW - 100, 36, F(500, 26), C.ink);
+      cx.fillStyle = C.red; cx.beginPath(); cx.arc(m + 36, y0 + 36, 11, 0, 7); cx.fill(); y = end + 4; });
+    y += 30; }
+  text(cx, "The ghost", m, y + 10, F(800, 34), C.ink); y += 30;
+  fcGhostLines(res).forEach((l) => { y = wrap(cx, "•  " + l, m, y + 34, CW, 36, F(500, 26), C.mute) - 10; });
+
+  // ================= page 6: plan =================
+  cx = page(); onPage && onPage(6);
+  y = head(cx, 6, "Your 4-week plan", "Built around the one fix that will help most. Do the drills twice a week before your working sets, then film the lift again in week 4 to see the change.");
+  { const t = fcFixText(res), cue = res.fix ? res.fix.c.cue : "Keep doing what you're doing"; let end = wrap(cx, t, m + 40, y + 150, CW - 80, 42, F(600, 32), C.ink);
+    box(cx, m, y + 20, CW, end - y + 64, 28, C.dark); text(cx, "THE FIX", m + 40, y + 84, F(800, 24), C.gold); wrap(cx, t, m + 40, y + 150, CW - 80, 42, F(600, 32), "#F4F1E8");
+    text(cx, `Say to yourself: “${cue}”`, m + 40, end + 34, F(800, 32), "#E9B949"); y = end + 170; }
+  text(cx, "3 drills", m, y, F(800, 40), C.ink); y += 30;
+  const why = res.fix ? `Trains: ${res.fix.c.n.toLowerCase()}` : "Keeps your strongest pattern sharp";
+  fcDrills(res).forEach(([d, sets, rr], j) => { const yy = y + j * 150; box(cx, m, yy, CW, 130, 24, "#FFFFFF", C.line);
+    box(cx, m + 26, yy + 30, 70, 70, 35, C.goldS); text(cx, String(j + 1), m + 61, yy + 78, F(800, 34), C.gold, "center");
+    text(cx, d, m + 126, yy + 62, F(800, 32), C.ink); text(cx, why, m + 126, yy + 104, F(500, 24), C.mute);
+    box(cx, W - m - 290, yy + 36, 260, 58, 29, C.card); text(cx, `${sets} sets × ${rr}`, W - m - 160, yy + 74, F(800, 28), C.ink, "center"); });
+  y += 3 * 150 + 50;
+  text(cx, "Week by week", m, y, F(800, 40), C.ink); y += 30;
+  const target = Math.min(100, res.score + (res.score >= 85 ? 5 : 10));
+  const weeks = [["Week 1", "Learn it", "Drills twice this week. Working sets at about 70% of today's weight, slow on the way down, thinking only about the cue."],
+    ["Week 2", "Groove it", "Drills twice. Back to today's working weight; film one set from the side and check the cue holds on every rep."],
+    ["Week 3", "Load it", `If the cue held in week 2, add 2.5–5 kg (or 1–2 reps). Drills once, as your warm-up.`],
+    ["Week 4", "Test it", `Film the same lift with the same camera spot and run Form Check again. Goal: ${target}+ points and the fix passing on every rep.`]];
+  weeks.forEach(([a, b, c], j) => { const yy = y + j * 170; box(cx, m, yy, CW, 150, 24, j === 3 ? C.greenS : "#FFFFFF", C.line);
+    text(cx, a, m + 34, yy + 60, F(800, 30), j === 3 ? C.green : C.gold); text(cx, b, m + 34, yy + 104, F(700, 26), C.ink); wrap(cx, c, m + 260, yy + 58, CW - 300, 36, F(500, 26), C.mute); });
+
+  // ================= page 7: method =================
+  cx = page(); onPage && onPage(7);
+  y = head(cx, 7, "How this was measured", null);
+  const meth = [`The video was read on the phone at ${res.fps} frames a second. A body-tracking model found ${res.tracked} of ${res.n} frames and placed points on your ankle, knee, hip, shoulder, elbow, wrist and ear on the side facing the camera.`,
+    `Pixels were turned into centimetres from your height (${res.height} cm), using your leg length in the frame. Speeds come from how far the bar point moved between frames. Expect a few centimetres and a few hundredths of a m/s of error.`,
+    "Reps were found where the bar point travelled from one end of its range to the other. Each rep was scored on eight checks; the score is the weighted average of the checks, and the set score the average of the reps.",
+    "Best results: film from the side at hip height, 2–4 m away, whole body in frame, good light, a plain background, the phone still."];
+  meth.forEach((t) => { y = wrap(cx, t, m, y + 10, CW, 40, F(500, 28), C.ink) + 18; });
+  y += 20; text(cx, "Glossary", m, y, F(800, 40), C.ink); y += 20;
+  [["Travel", "how far the bar point moved in a rep (range of motion)."], ["Peak speed", "the fastest the bar moved during the lifting part of a rep."],
+   ["Mean speed", "the average speed of the lifting part; the best number for tracking effort and fatigue."], ["Speed loss", "how much the speed dropped from the first rep to the last."],
+   [fcAngLo(res), "the joint angle at the deepest point of the rep."], [fcAngHi(res), "the joint angle at the top of the rep."],
+   [res.ex === "pushup" ? "Hip sag" : "Lean", res.ex === "pushup" ? "how far your hips dropped below the line from shoulder to ankle." : "how far your trunk tipped forward from upright."]]
+    .forEach(([a, b]) => { y += 52; cx.font = F(800, 27); text(cx, a, m, y, F(800, 27), C.ink); text(cx, b, m + 280, y, F(500, 27), C.mute); });
+  y += 80; text(cx, "Sources for the checks", m, y, F(800, 40), C.ink); y += 10;
+  (FC_SRC[res.ex] || [...FC_SRC.squat.slice(0, 2), ...FC_SRC.deadlift.slice(0, 2), ...FC_SRC.pushup.slice(0, 1)]).forEach(([t, u]) => { y += 50; text(cx, t, m, y, F(700, 26), C.ink); text(cx, u.replace(/^https?:\/\//, ""), m, y + 34, F(500, 22), C.soft); y += 34; });
+  y = Math.max(y + 70, H - 420); box(cx, m, y, CW, 190, 24, C.card);
+  wrap(cx, "General coaching feedback on technique, not medical advice. If something hurts, stop and see a doctor or physiotherapist. Measurements come from a phone video and are estimates.", m + 34, y + 64, CW - 68, 38, F(500, 27), C.mute);
+
+  // ================= page 8: your progress on this lift (when there are earlier checks) =================
+  if (prev) {
+    cx = page(); onPage && onPage(8);
+    y = head(cx, 8, "Your progress", `Every ${res.exName.toLowerCase()} check saved in your Form Check history, oldest first, with today's on the right.`);
+    const pts = [...hist.map((h) => ({ at: h.at, score: h.score, reps: h.reps, loss: h.velLoss, fix: h.fix })), { at: Date.now(), score: res.score, reps: nR, loss: res.velLoss, fix: fcFixText(res), now: true }];
+    const first = pts[0], chg = res.score - first.score;
+    const sumT = [["Checks", String(pts.length), "of this lift"], ["First score", String(first.score), fcDay(first.at)], ["Today", String(res.score), chg === 0 ? "same as your first" : `${chg > 0 ? "+" : ""}${chg} since your first`]];
+    const tw3 = (CW - 60) / 3; sumT.forEach(([a, b, c], j) => { const x0 = m + j * (tw3 + 30); box(cx, x0, y + 10, tw3, 170, 24, j === 2 ? toneS(res.score) : "#FFFFFF", C.line);
+      text(cx, a.toUpperCase(), x0 + 30, y + 60, F(700, 22), C.soft); text(cx, b, x0 + 30, y + 126, F(800, 54), j === 2 ? tone(res.score) : C.ink); text(cx, c, x0 + 30, y + 162, F(500, 22), C.mute); });
+    y += 220;
+    // score over time
+    const ch = 620; box(cx, m, y, CW, ch, 24, "#FFFFFF", C.line); text(cx, "Score, check by check", m + 30, y + 56, F(800, 30), C.ink); text(cx, "points out of 100", W - m - 30, y + 56, F(600, 22), C.soft, "right");
+    const px = m + 90, pw = CW - 150, py = y + 110, ph = ch - 210, X = (i) => px + (pts.length === 1 ? pw / 2 : i / (pts.length - 1) * pw), Y = (v) => py + ph - v / 100 * ph;
+    [0, 50, 65, 85, 100].forEach((v) => { cx.fillStyle = v === 85 ? C.greenS : v === 65 ? C.goldS : C.line; cx.fillRect(px, Y(v), pw, v === 85 || v === 65 ? 3 : 2); text(cx, String(v), px - 20, Y(v) + 8, F(600, 20), C.soft, "right"); });
+    cx.strokeStyle = C.gold; cx.lineWidth = 6; cx.lineJoin = "round"; cx.beginPath(); pts.forEach((q, i) => i ? cx.lineTo(X(i), Y(q.score)) : cx.moveTo(X(i), Y(q.score))); cx.stroke();
+    pts.forEach((q, i) => { cx.fillStyle = q.now ? tone(q.score) : "#FFFFFF"; cx.strokeStyle = tone(q.score); cx.lineWidth = 5; cx.beginPath(); cx.arc(X(i), Y(q.score), q.now ? 16 : 12, 0, 7); cx.fill(); cx.stroke();
+      text(cx, String(q.score), X(i), Y(q.score) - 30, F(800, q.now ? 28 : 22), tone(q.score), "center");
+      if (pts.length <= 8 || i % 2 === 0 || q.now) text(cx, q.now ? "Today" : fcDay(q.at, true), X(i), py + ph + 44, F(q.now ? 800 : 600, 20), q.now ? C.ink : C.soft, "center"); });
+    y += ch + 40;
+    // every check in a table
+    text(cx, "Every check", m, y + 10, F(800, 36), C.ink); y += 40;
+    const tc = [["Date", 300], ["Score", 140], ["Reps", 110], ["Speed loss", 180], ["Main fix", CW - 760]];
+    box(cx, m, y, CW, 64, 16, C.dark); let tx = m + 24; tc.forEach(([c, w]) => { text(cx, c, tx, y + 42, F(700, 22), "#F4F1E8"); tx += w; });
+    const rows = pts.slice().reverse().slice(0, Math.max(1, Math.floor((H - y - 260) / 60)));
+    rows.forEach((q, j) => { const yy = y + 64 + j * 60; if (j % 2) { cx.fillStyle = C.card; cx.fillRect(m, yy, CW, 60); } tx = m + 24;
+      text(cx, q.now ? "Today" : fcDay(q.at), tx, yy + 40, F(q.now ? 800 : 600, 23), C.ink); tx += tc[0][1];
+      box(cx, tx - 6, yy + 11, 78, 38, 19, toneS(q.score)); text(cx, String(q.score), tx + 33, yy + 38, F(800, 23), tone(q.score), "center"); tx += tc[1][1];
+      text(cx, String(q.reps), tx, yy + 40, F(600, 23), C.ink); tx += tc[2][1];
+      text(cx, q.reps > 1 && q.loss != null ? `${Math.max(0, q.loss)}%` : "–", tx, yy + 40, F(600, 23), C.ink); tx += tc[3][1];
+      cx.font = F(500, 21); let f = String(q.fix || ""); while (cx.measureText(f).width > tc[4][1] - 30 && f.length > 8) f = f.slice(0, -2); if (f !== String(q.fix || "")) f = f.replace(/\s+\S*$/, "") + "…";
+      text(cx, f, tx, yy + 40, F(500, 21), C.mute); });
+    // what to aim for next time
+    { const goal = Math.min(100, res.score + (res.score >= 85 ? 3 : res.score >= 65 ? 7 : 12)), y0 = Math.max(y + 64 + rows.length * 60 + 50, H - 560);
+      const best = Math.max(...pts.map((q) => q.score)), trend = pts.length > 2 ? pts.slice(-3).map((q) => q.score) : null;
+      const say = chg > 0 ? `You're up ${chg} points since your first ${res.exName.toLowerCase()} check. Keep the same camera spot so the numbers stay comparable.`
+        : chg < 0 ? `Today is ${-chg} points below your first check. A heavier weight, a tired day or a different camera angle all lower the score: film the same weight from the same spot to compare.`
+        : `Same score as your first check. Work the fix below for two weeks, then film again.`;
+      box(cx, m, y0, CW, 400, 28, C.dark); text(cx, "YOUR NEXT CHECK", m + 40, y0 + 64, F(800, 24), C.gold);
+      text(cx, `Goal: ${goal}+ points`, m + 40, y0 + 134, F(800, 52), "#F4F1E8");
+      text(cx, `Best so far ${best}${trend ? ` · last three ${trend.join(" → ")}` : ""}`, W - m - 40, y0 + 134, F(700, 26), "#9FB3AA", "right");
+      const e2 = wrap(cx, say, m + 40, y0 + 200, CW - 80, 38, F(500, 27), "#DCE5E0");
+      wrap(cx, `Focus: ${fcFixText(res)}`, m + 40, e2 + 14, CW - 80, 38, F(700, 27), "#E9B949"); }
+  }
+
+  // page footers
+  pages.forEach((p, i) => { const c2 = p.getContext("2d"); c2.fillStyle = C.line; c2.fillRect(m, H - 120, CW, 2);
+    text(c2, i === 0 ? `${brand} · Form check report` : `${client} · ${res.exName} · ${meta.date}`, m, H - 70, F(600, 22), C.soft); text(c2, `${i + 1} / ${pages.length}`, W - m, H - 70, F(800, 22), C.gold, "right"); });
+  const jpgs = []; for (const p of pages) { const b = await new Promise((ok) => p.toBlob(ok, "image/jpeg", 0.88)); jpgs.push({ jpg: new Uint8Array(await b.arrayBuffer()), w: W, h: H }); }
+  return { pdf: fcPdf(jpgs, { title: `Form check report: ${client}, ${res.exName}, ${meta.date}`, author: brand }), preview: pages[0].toDataURL("image/jpeg", 0.7), thumbs: pages.map((p) => { const t = document.createElement("canvas"); t.width = 330; t.height = 467; t.getContext("2d").drawImage(p, 0, 0, 330, 467); return t.toDataURL("image/jpeg", 0.75); }), pages: pages.length };
 }
-// a one-page A4 PDF holding one JPEG, written by hand (no library needed)
-function fcPdf(jpg, w, h) {
+// an A4 PDF with one JPEG per page, written by hand (no library needed)
+function fcPdf(pagesIn, meta) {
+  const list = Array.isArray(pagesIn) ? pagesIn : [{ jpg: arguments[0], w: arguments[1], h: arguments[2] }];
   const enc = new TextEncoder(), parts = [], offs = []; let len = 0; const push = (x) => { const b = typeof x === "string" ? enc.encode(x) : x; parts.push(b); len += b.length; };
   const obj = (n, body, stream) => { offs[n] = len; push(`${n} 0 obj\n${body}\n`); if (stream) { push("stream\n"); push(stream); push("\nendstream\n"); } push("endobj\n"); };
-  push("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n"); const pw = 595.28, ph = 841.89, content = enc.encode(`q ${pw} 0 0 ${ph} 0 0 cm /Im0 Do Q`);
-  obj(1, "<< /Type /Catalog /Pages 2 0 R >>"); obj(2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
-  obj(3, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`);
-  obj(4, `<< /Type /XObject /Subtype /Image /Width ${w} /Height ${h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>`, jpg);
-  obj(5, `<< /Length ${content.length} >>`, content);
-  const xref = len; push(`xref\n0 6\n0000000000 65535 f \n${[1, 2, 3, 4, 5].map((n) => String(offs[n]).padStart(10, "0") + " 00000 n \n").join("")}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  push("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n"); const pw = 595.28, ph = 841.89, N = list.length, kids = list.map((_, i) => `${3 + i * 3} 0 R`).join(" ");
+  obj(1, "<< /Type /Catalog /Pages 2 0 R >>"); obj(2, `<< /Type /Pages /Kids [${kids}] /Count ${N} >>`);
+  list.forEach((p, i) => { const n = 3 + i * 3, content = enc.encode(`q ${pw} 0 0 ${ph} 0 0 cm /Im0 Do Q`);
+    obj(n, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] /Resources << /XObject << /Im0 ${n + 1} 0 R >> >> /Contents ${n + 2} 0 R >>`);
+    obj(n + 1, `<< /Type /XObject /Subtype /Image /Width ${p.w} /Height ${p.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${p.jpg.length} >>`, p.jpg);
+    obj(n + 2, `<< /Length ${content.length} >>`, content); });
+  const info = 3 + N * 3, total = info + 1, esc = (t) => String(t || "").replace(/[\\()]/g, "\\$&").replace(/[^\x20-\x7E]/g, "");
+  obj(info, `<< /Title (${esc(meta && meta.title)}) /Author (${esc(meta && meta.author)}) /Creator (Calros.ai Form Check) /Producer (Calros.ai) >>`);
+  const xref = len;
+  push(`xref\n0 ${total}\n0000000000 65535 f \n${Array.from({ length: total - 1 }, (_, i) => String(offs[i + 1]).padStart(10, "0") + " 00000 n \n").join("")}trailer\n<< /Size ${total} /Root 1 0 R /Info ${info} 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
   return new Blob(parts, { type: "application/pdf" });
 }
+
+// ---- history: every graded check with its PDF, kept on this phone (IndexedDB), newest first ----
+const fcDay = (t, short) => new Date(t).toLocaleDateString(undefined, short ? { day: "numeric", month: "short" } : { day: "numeric", month: "short", year: "numeric" });
+const FC_HIST_MAX = 150;   // the oldest reports are removed past this many
+function fcDB() { return fcDB.p || (fcDB.p = new Promise((ok, no) => { if (!window.indexedDB) return no(new Error("no storage"));
+  const q = indexedDB.open("calros-formcheck", 1); q.onupgradeneeded = () => { const s = q.result.createObjectStore("checks", { keyPath: "id" }); s.createIndex("at", "at"); };
+  q.onsuccess = () => ok(q.result); q.onerror = () => { fcDB.p = null; no(q.error); }; })); }
+async function fcTx(mode, fn) { const db = await fcDB(); return new Promise((ok, no) => { const t = db.transaction("checks", mode), st = t.objectStore("checks"); let out; const r = fn(st); if (r) r.onsuccess = () => { out = r.result; }; t.oncomplete = () => ok(out); t.onerror = () => no(t.error); t.onabort = () => no(t.error || new Error("storage full")); }); }
+// the list without the PDFs (they're read only when one is opened)
+async function fcHistLoad() { try { const all = (await fcTx("readonly", (st) => st.getAll())) || [];
+    FC.hist = all.map(({ pdf, ...rest }) => ({ ...rest, size: pdf ? pdf.size : 0 })).sort((a, b) => b.at - a.at); } catch { FC.hist = []; } return FC.hist; }
+async function fcHistAdd(rec) { await fcTx("readwrite", (st) => st.put(rec));
+  const all = await fcHistLoad(); for (const old of all.slice(FC_HIST_MAX)) await fcTx("readwrite", (st) => st.delete(old.id)); if (all.length > FC_HIST_MAX) await fcHistLoad(); }
+const fcHistPdf = (id) => fcTx("readonly", (st) => st.get(id)).then((r) => r && r.pdf);
+const fcHistDel = async (id) => { await fcTx("readwrite", (st) => st.delete(id)); await fcHistLoad(); };
+// earlier checks of the same lift, oldest first (for the progress page)
+const fcSameLift = (res) => (FC.hist || []).filter((h) => (h.ex === res.ex && res.ex !== "any") || h.exName.toLowerCase() === res.exName.toLowerCase()).sort((a, b) => a.at - b.at);
+function fcFileName(rec) { const nm = (rec.client || "form").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase() || "form", ex = rec.exName.replace(/[^A-Za-z0-9]+/g, "-").toLowerCase();
+  const d = new Date(rec.at); return `${nm}-${ex}-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}.pdf`; }
 
 // ---- saving: share sheet on the phone, a download on the web ----
 async function fcSave(blob, name, title) {
@@ -12158,7 +12400,11 @@ function renderForm() {
   const res = FC.res, exName = FC.name || "exercise", front = FC_FRONT.test(FC.name);
   const quick = ["Back squat", "Deadlift", "Push-up", "Overhead press", "Lateral raise", "Bicep curl", "Lunge", "Pull-up", "Push press", "Hip thrust"];
   const busyTrack = FC.busy && FC.phase === "track", mm = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
-  let body = `<section class="fc-hero"><span class="fc-kicker">${ic("spark")}AI form coach · on your phone</span>
+  if (!FC.hist && !FC.histLoading) { FC.histLoading = true; fcHistLoad().then(() => { FC.histLoading = false; if (screen === "form") render(); }); }
+  const nH = (FC.hist || []).length;
+  const tabs = `<div class="fc-tabs" role="tablist"><button role="tab" data-fctab="new" aria-selected="${FC.tab !== "hist"}">${ic("camera")}New check</button><button role="tab" data-fctab="hist" aria-selected="${FC.tab === "hist"}">${ic("list")}History${nH ? ` <span class="fc-tabn">${nH}</span>` : ""}</button></div>`;
+  if (FC.tab === "hist") return `${hdr("Form Check")}<div class="pad screen">${tabs}${fcHistHtml()}</div>`;
+  let body = `${tabs}<section class="fc-hero"><span class="fc-kicker">${ic("spark")}AI form coach · on your phone</span>
       <h2>Film it. Get every rep graded.</h2>
       <div class="fc-steps"><span><b>1</b>Pick the exercise</span><span><b>2</b>Film one set</span><span><b>3</b>Score, coach video &amp; report</span></div></section>
     ${Number.isFinite(fcLeft()) && BILL.ready ? `<div class="fc-left${fcLeft() ? "" : " out"}"><span><b>${fcLeft()}</b> of ${FC_MONTH} form checks left this month</span>${canBuy() && tierOnSale("formu") ? `<button class="pw-link" id="fcUnl" style="padding:2px 4px">Go unlimited</button>` : ""}</div>` : ""}
@@ -12204,11 +12450,41 @@ function renderForm() {
       ${FC.vids.coach ? `<video class="fc-out" src="${FC.vids.coach.url}" controls playsinline></video><button class="btn ghost" data-fcsave="coach">${ic("share")}Save or share the video</button>` : `<button class="btn" id="fcMakeCoach" ${FC.busy ? "disabled" : ""}>${ic("play")}Make the coach video</button>`}</section>
       <section class="card"><span class="label">5 · The ghost: ${res.def ? "your best rep to compare" : "a perfect rep to compare"}</span><p class="caption">${res.def ? "Your own best rep, see-through, replays in step with each of your other reps." : "A see-through stick figure with your own body proportions does one clean rep, started with each of yours."} A red circle marks where you're furthest from it.</p>
       ${FC.vids.ghost ? `<video class="fc-out" src="${FC.vids.ghost.url}" controls playsinline></video><ul class="fc-lines">${fcGhostLines(res).map((l) => `<li>${esc(l)}</li>`).join("")}</ul><button class="btn ghost" data-fcsave="ghost">${ic("share")}Save or share the video</button>` : `<button class="btn" id="fcMakeGhost" ${FC.busy ? "disabled" : ""}>${ic("play")}Make the ghost video</button>`}</section>
-      <section class="card"><span class="label">6 · Coach report</span><p class="caption">One page a client can read in a minute: the score, every rep, bar speed, three frames with the lines drawn, 2 strong points, 1 main fix and 3 drills for next week.</p>
-      ${FC.report ? `<img class="fc-rep-img" src="${FC.report.preview}" alt="Coach report preview"><button class="btn ghost" data-fcsave="report">${ic("share")}Save or share the PDF</button>` : `<button class="btn" id="fcMakeReport" ${FC.busy ? "disabled" : ""}>${ic("list")}Make the PDF report</button>`}</section>
+      <section class="card"><span class="label">6 · Coach report</span><p class="caption">A complete PDF that prints well: the summary and score, every rep with charts, the set over time, all eight checks rep by rep, frames of your best rep and the rep to fix, a 4-week plan with drills, how it was measured${fcSameLift(res).filter((h) => !FC.report || h.id !== FC.report.id).length ? ", and your progress on this lift" : ""}. It's saved in your History with today's date.</p>
+      ${FC.report ? `<div class="fc-pages">${(FC.report.thumbs || [FC.report.preview]).map((t, i) => `<img src="${t}" alt="Report page ${i + 1}">`).join("")}</div><span class="caption">${FC.report.pages || 1} pages · A4${FC.report.id ? " · saved in History" : ""}</span><div class="fc-row"><button class="btn" data-fcsave="report">${ic("share")}Open or share the PDF</button>${FC.report.id ? `<button class="btn ghost" data-fctab="hist">${ic("list")}History</button>` : ""}</div>` : `<button class="btn" id="fcMakeReport" ${FC.busy ? "disabled" : ""}>${ic("list")}Make the PDF report</button>`}</section>
       <section class="card"><span class="caption">${res.def ? `For ${esc(exr.name)} the checks are the ones that hold for every lift: full range, full extension, control, tempo, no swinging, planted feet, smooth reps and speed kept up. ` : ""}The eight checks${res.def ? " for the five main lifts" : ` for the ${esc(exr.name.toLowerCase())}`} come from: ${(FC_SRC[res.ex] || [...FC_SRC.squat.slice(0, 1), ...FC_SRC.deadlift.slice(0, 1), ...FC_SRC.pushup.slice(0, 1)]).map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join(", ")}. General coaching feedback on technique, not medical advice.</span></section>`;
   }
   return `${hdr("Form Check")}<div class="pad screen">${body}</div>`;
+}
+// the History tab: progress per lift, then every report grouped by day
+function fcHistHtml() {
+  const H = FC.hist;
+  if (!H) return `<div class="fc-busy"><span class="spin"></span><span>Loading your history…</span></div>`;
+  if (!H.length) return `<section class="card fc-hempty"><span class="wklock-ic">${ic("list")}</span><span class="title">No reports yet</span>
+    <span class="caption">Every set you grade is saved here with its full PDF report, by date, so you can watch your form improve.</span><button class="btn" data-fctab="new">${ic("camera")}Grade your first set</button></section>`;
+  const lifts = [...new Set(H.map((h) => h.exName))], f = FC.histEx && lifts.includes(FC.histEx) ? FC.histEx : null, list = f ? H.filter((h) => h.exName === f) : H;
+  const pill = (s) => `<span class="fc-pill ${s >= 85 ? "hi" : s >= 65 ? "mid" : "lo"}">${s}</span>`;
+  // progress per lift: latest score, change since the first, a little line of every score
+  const prog = lifts.slice(0, 6).map((l) => { const xs = H.filter((h) => h.exName === l).sort((a, b) => a.at - b.at), last = xs[xs.length - 1], d = last.score - xs[0].score;
+    const pts = xs.slice(-10), sp = pts.length > 1 ? pts.map((h, i) => `${(i / (pts.length - 1) * 100).toFixed(1)},${(30 - h.score * 0.28).toFixed(1)}`).join(" ") : "";
+    return `<button class="fc-prog" data-fchex="${esc(l)}" aria-pressed="${f === l}"><span class="fc-prog-n">${esc(l)}</span><span class="fc-prog-s">${pill(last.score)}${xs.length > 1 ? `<span class="fc-delta ${d >= 0 ? "up" : "down"}">${d > 0 ? "+" : ""}${d}</span>` : ""}</span>
+      ${sp ? `<svg viewBox="-4 -4 108 38" preserveAspectRatio="none" aria-hidden="true"><polyline points="${sp}"/></svg>` : `<span class="caption">1 check</span>`}<span class="caption">${xs.length} check${xs.length === 1 ? "" : "s"}</span></button>`; }).join("");
+  const today = new Date(); today.setHours(0, 0, 0, 0); const dayName = (t) => { const d = new Date(t); d.setHours(0, 0, 0, 0); const k = Math.round((today - d) / 864e5);
+    return k === 0 ? "Today" : k === 1 ? "Yesterday" : new Date(t).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" }); };
+  let lastDay = "", rows = "";
+  for (const h of list) { const dn = dayName(h.at); if (dn !== lastDay) { rows += `<h3 class="fc-hday">${esc(dn)}</h3>`; lastDay = dn; }
+    const open = FC.histOpen === h.id, tm = new Date(h.at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+    rows += `<article class="card fc-hrow${open ? " open" : ""}"><button class="fc-hmain" data-fchopen="${h.id}" aria-expanded="${open}">
+        ${h.thumbs && h.thumbs[0] ? `<img class="fc-hthumb" src="${h.thumbs[0]}" alt="">` : ""}
+        <span class="col grow" style="gap:3px;min-width:0"><span class="strong">${esc(h.exName)}</span><span class="caption">${tm} · ${h.reps} rep${h.reps === 1 ? "" : "s"}${h.client ? ` · ${esc(h.client)}` : ""} · ${h.pages || 7}-page PDF</span>
+          <span class="caption fc-hfix">${esc(h.fix || "")}</span></span>${pill(h.score)}</button>
+      ${open ? `<div class="fc-hmore"><div class="fc-pages">${(h.thumbs || []).map((t, i) => `<img src="${t}" alt="Page ${i + 1}">`).join("")}</div>
+        <div class="fc-row"><button class="btn" data-fchpdf="${h.id}">${ic("share")}Open or share the PDF</button>
+        <button class="btn ghost" data-fchdel="${h.id}">${FC.histDel === h.id ? "Tap again to delete" : `${ic("close")}Delete`}</button></div>
+        <span class="caption">Best rep ${h.best} · ${h.reps > 1 && h.velLoss != null ? `speed loss ${Math.max(0, h.velLoss)}% · ` : ""}${(h.size / 1048576).toFixed(1)} MB</span></div>` : ""}</article>`; }
+  return `<section class="card"><div class="between"><span class="label">Your progress</span>${f ? `<button class="pw-link" data-fchex="">Show all lifts</button>` : `<span class="caption">${H.length} report${H.length === 1 ? "" : "s"}</span>`}</div>
+      <div class="fc-progs">${prog}</div></section>
+    ${rows}<p class="caption" style="text-align:center">Reports are kept on this phone (the newest ${FC_HIST_MAX}). Share a PDF to keep a copy anywhere.</p>`;
 }
 function fcBusy(msg) { FC.busy = msg; const el = document.getElementById("fcBusy"); if (!(el && msg)) return render(); el.textContent = msg;
   const p = Math.round((FC.prog || 0) * 100), b = document.getElementById("fcBar"), pc = document.getElementById("fcPct"); if (b) b.style.width = p + "%"; if (pc) pc.textContent = p + "%"; }
@@ -12221,6 +12497,15 @@ function fcLiveDraw(cv, lm, W) { const c = document.getElementById("fcLive"); if
   for (const i of [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28]) { const A = P(i); if (A.v < 0.3) continue; x.fillStyle = "#fff"; x.beginPath(); x.arc(A.x, A.y, Math.max(4, cv.width / 110), 0, 7); x.fill(); x.fillStyle = "#E9B949"; x.beginPath(); x.arc(A.x, A.y, Math.max(2, cv.width / 220), 0, 7); x.fill(); } }
 function bindForm() {
   $("#back").onclick = () => { screen = navParent ? "hub:" + navParent : null; navParent = null; render(); };
+  $$("[data-fctab]").forEach((b) => b.onclick = () => { FC.tab = b.dataset.fctab; FC.histOpen = null; FC.histDel = null; render(); window.scrollTo(0, 0); });
+  $$("[data-fchex]").forEach((b) => b.onclick = () => { FC.histEx = b.dataset.fchex || null; FC.histOpen = null; render(); });
+  $$("[data-fchopen]").forEach((b) => b.onclick = () => { FC.histOpen = FC.histOpen === b.dataset.fchopen ? null : b.dataset.fchopen; FC.histDel = null; render(); });
+  $$("[data-fchpdf]").forEach((b) => b.onclick = async () => { const h = (FC.hist || []).find((x) => x.id === b.dataset.fchpdf); if (!h) return; b.disabled = true;
+    try { const pdf = await fcHistPdf(h.id); if (!pdf) throw new Error("the report is missing"); await fcSave(pdf, fcFileName(h), `Form check report: ${h.exName}, ${fcDay(h.at)}`); }
+    catch (e) { toast("Couldn't open it: " + ((e && e.message) || "try again")); } b.disabled = false; });
+  $$("[data-fchdel]").forEach((b) => b.onclick = async () => { const id = b.dataset.fchdel; if (FC.histDel !== id) { FC.histDel = id; return render(); }
+    FC.histDel = null; FC.histOpen = null; await fcHistDel(id); if (FC.report && FC.report.id === id) FC.report.id = null; toast("Report deleted"); render(); });
+  if (FC.tab === "hist") return;
   const resolve = () => { FC.ex = fcExFor(FC.name) || "any"; };
   const keep = () => { const h = $("#fcH"), n = $("#fcN"), b = $("#fcB"), x = $("#fcX"); if (h) FC.height = h.value.trim(); if (n) FC.client = n.value.trim(); if (b) FC.brand = b.value.trim(); if (x) FC.name = x.value.trim(); resolve(); };
   ["#fcH", "#fcN", "#fcB"].forEach((s) => { const el = $(s); if (el) el.oninput = keep; });
@@ -12247,7 +12532,15 @@ function bindForm() {
       // a typed name that is one of the five graded lifts gets that lift's own checks
       const exId = FC.ex === "any" && fcExFor(FC.name) && fcExFor(FC.name) !== "any" ? fcExFor(FC.name) : FC.ex; trk.name = FC.name || "Exercise";
       FC.res = fcAnalyze(trk, exId, h); fcCount(); } catch (e) { FC.err = e && e.message === "__stop" ? null : (e && e.message) || "Something went wrong reading the video."; if (e && e.message === "__stop") toast("Stopped. Your video is still here."); }
-    FC.busy = null; FC.phase = null; FC.stop = false; if (FC.res) FC.scrollTo = ".fc-score-hero"; render(); };
+    FC.phase = null; FC.stop = false;
+    // every graded check gets its full PDF report, saved to the history with the date
+    if (FC.res) { try { if (!FC.hist) await fcHistLoad(); const res = FC.res, at = Date.now(), meta = { client: FC.client || "Client", brand: FC.brand || "Calros.ai", date: fcDay(at), hist: fcSameLift(res) };
+        FC.report = await fcReport(res, FC.url, meta, (n) => fcBusy(`Making your PDF report: page ${n}…`));
+        const rec = { id: "fc" + at + Math.random().toString(36).slice(2, 6), at, ex: res.ex, exName: res.exName, client: FC.client || "", score: res.score, reps: res.reps.length,
+          best: Math.max(...res.reps.map((r) => r.score)), velLoss: res.velLoss, fix: fcFixText(res), pages: FC.report.pages, thumbs: FC.report.thumbs, pdf: FC.report.pdf };
+        await fcHistAdd(rec); FC.report.id = rec.id; FC.report.rec = rec; toast("Report saved to your Form Check history"); }
+      catch (e) { if (!FC.report) FC.err = "Your score is ready, but the PDF couldn't be made: tap Make the PDF report to try again."; else toast("Couldn't save to history: " + ((e && e.message) || "storage full")); } }
+    FC.busy = null; if (FC.res) FC.scrollTo = ".fc-score-hero"; render(); };
   if (FC.res && $("#fcStills")) { const res = FC.res, r1 = res.reps[0], idx = [r1.s, r1.b === r1.s ? Math.round((r1.s + r1.k) / 2) : r1.b, r1.k];
     fcStills(res, FC.url, idx).then((cs) => { const box = $("#fcStills"); if (!box) return; box.innerHTML = ""; cs.forEach((c) => { c.className = "fc-still"; box.appendChild(c); }); }).catch(() => { const box = $("#fcStills"); if (box) box.textContent = "Couldn't draw the frames."; }); }
   const make = async (kind) => { FC.stop = false; fcBusy(kind === "ghost" ? "Drawing the ghost on your video…" : "Drawing the coach video…");
@@ -12258,10 +12551,14 @@ function bindForm() {
   const mc = $("#fcMakeCoach"), mg = $("#fcMakeGhost"), mr = $("#fcMakeReport");
   if (mc) mc.onclick = () => make("coach"); if (mg) mg.onclick = () => make("ghost");
   if (mr) mr.onclick = async () => { fcBusy("Making the report…");
-    try { FC.report = await fcReport(FC.res, FC.url, { client: FC.client || "Client", brand: FC.brand || "Calros.ai", date: new Date().toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) }); }
+    try { if (!FC.hist) await fcHistLoad(); const res = FC.res, at = Date.now();
+      FC.report = await fcReport(res, FC.url, { client: FC.client || "Client", brand: FC.brand || "Calros.ai", date: fcDay(at), hist: fcSameLift(res) }, (n) => fcBusy(`Making the report: page ${n}…`));
+      const rec = { id: "fc" + at + Math.random().toString(36).slice(2, 6), at, ex: res.ex, exName: res.exName, client: FC.client || "", score: res.score, reps: res.reps.length,
+        best: Math.max(...res.reps.map((r) => r.score)), velLoss: res.velLoss, fix: fcFixText(res), pages: FC.report.pages, thumbs: FC.report.thumbs, pdf: FC.report.pdf };
+      try { await fcHistAdd(rec); FC.report.id = rec.id; FC.report.rec = rec; } catch {} }
     catch (e) { FC.err = (e && e.message) || "Couldn't make the report."; } FC.busy = null; render(); };
   $$("[data-fcsave]").forEach((b) => b.onclick = async () => { const k = b.dataset.fcsave, nm = (FC.client || "form").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase() || "form", ex = FC.res.ex;
-    try { if (k === "report") await fcSave(FC.report.pdf, `${nm}-${ex}-report.pdf`, "Form check report");
+    try { if (k === "report") await fcSave(FC.report.pdf, FC.report.rec ? fcFileName(FC.report.rec) : `${nm}-${ex}-report.pdf`, "Form check report");
       else { const v = FC.vids[k]; await fcSave(v.blob, `${nm}-${ex}-${k}.${v.ext}`, k === "ghost" ? "Ghost rep video" : "Coach video"); } }
     catch (e) { toast("Couldn't save: " + ((e && e.message) || "try again")); } });
 }
