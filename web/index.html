@@ -1126,6 +1126,34 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .plate-sum .psv { font-size: 17px; font-weight: 800; line-height: 1.1; } .plate-sum .psv small { font-size: 11px; font-weight: 600; color: var(--muted); margin-left: 1px; }
 .plate-sum .ps0 .psv { color: var(--brand-ink); } .plate-sum .ps1 .psv { color: #b9851a; } .plate-sum .ps2 .psv { color: #3f6fd8; } .plate-sum .ps3 .psv { color: #d0577a; }
 /* ---- Form Check ---- */
+.fc-hero { border-radius: var(--r-lg); padding: 20px 18px; color: #F4F1E8; background: radial-gradient(120% 140% at 100% 0%, #1D6A4C 0%, #0F3B2C 55%, #06201A 100%); display: flex; flex-direction: column; gap: 10px; box-shadow: 0 14px 30px rgba(6,32,26,.25); }
+.fc-hero h2 { margin: 0; font-size: 26px; line-height: 30px; font-weight: 800; letter-spacing: -.3px; }
+.fc-kicker { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; color: #E9B949; }
+.fc-kicker .icon { width: 16px; height: 16px; }
+.fc-steps { display: flex; flex-wrap: wrap; gap: 6px; } .fc-steps span { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; padding: 6px 10px 6px 6px; border-radius: 999px; background: rgba(255,255,255,.1); }
+.fc-steps b { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #E9B949; color: #1A1405; font-size: 11px; }
+.fc-big input { font-size: 18px !important; font-weight: 700; padding-right: 14px !important; }
+.fc-tip { display: flex; gap: 8px; align-items: flex-start; margin: 0; font-size: 13px; line-height: 18px; color: var(--muted); font-weight: 500; } .fc-tip .icon { flex: none; color: var(--brand-ink); width: 18px; height: 18px; }
+.fc-more { border-top: 1px solid var(--line); padding-top: 10px; } .fc-more summary { display: flex; justify-content: space-between; align-items: center; cursor: pointer; font-weight: 700; font-size: 14px; list-style: none; }
+.fc-more[open] summary { margin-bottom: 10px; } .fc-more .field + .field, .fc-more .fc-row + .field { margin-top: 10px; }
+.fc-drop { border: 2px dashed var(--line); border-radius: 24px; padding: 22px 16px 16px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; background: var(--raised); }
+.fc-drop .fc-row { width: 100%; margin-top: 10px; } .fc-drop-art { width: 110px; height: 110px; color: var(--brand-ink); }
+.fc-stage { position: relative; margin: 0 -8px; border-radius: 24px; overflow: hidden; background: #000; height: min(74vh, 720px); box-shadow: 0 18px 40px rgba(0,0,0,.25); }
+.fc-stage video, .fc-stage .fc-live { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
+.fc-stage.busy video { visibility: hidden; }
+.fc-x { position: absolute; top: 12px; right: 12px; width: 42px; height: 42px; border-radius: 50%; border: 0; background: rgba(0,0,0,.6); color: #fff; display: grid; place-items: center; z-index: 2; backdrop-filter: blur(6px); }
+.fc-dur { position: absolute; top: 14px; left: 14px; z-index: 2; font-size: 12px; font-weight: 700; color: #fff; background: rgba(0,0,0,.55); padding: 5px 10px; border-radius: 999px; }
+.fc-dur:empty { display: none; }
+.fc-over { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; padding: 40px 18px 18px; display: flex; flex-direction: column; gap: 8px; color: #fff; background: linear-gradient(transparent, rgba(0,0,0,.85) 45%); }
+.fc-pct { font-size: 44px; font-weight: 800; line-height: 1; color: #E9B949; font-variant-numeric: tabular-nums; } .fc-over #fcBusy { font-size: 14px; font-weight: 600; opacity: .9; }
+.fc-bar { height: 6px; border-radius: 99px; background: rgba(255,255,255,.2); overflow: hidden; } .fc-bar i { display: block; height: 100%; background: linear-gradient(90deg, #3DDC84, #E9B949); transition: width .3s; }
+.fc-over .btn { align-self: flex-start; background: rgba(255,255,255,.14); color: #fff; border-color: rgba(255,255,255,.3); }
+.fc-act { display: flex; flex-direction: column; gap: 8px; } .fc-go { min-height: 58px; font-size: 17px; }
+.fc-busy .btn { margin-left: auto; }
+.fc-score-hero { display: flex; gap: 16px; align-items: center; padding: 18px; border-radius: var(--r-lg); background: var(--raised); border: 1px solid var(--line); }
+.fc-ring { --c: #13915a; flex: none; width: 92px; height: 92px; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--c) calc(var(--p) * 1%), var(--sunken) 0); }
+.fc-ring span { width: 74px; height: 74px; border-radius: 50%; background: var(--raised); display: grid; place-items: center; font-size: 30px; font-weight: 800; color: var(--c); font-variant-numeric: tabular-nums; }
+.fc-score-hero.mid .fc-ring { --c: #b9851a; } .fc-score-hero.lo .fc-ring { --c: #c9412f; } .fc-score-hero .fc-kicker { color: var(--muted); }
 .fc-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .fc-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .fc-row .btn { width: 100%; padding: 0 10px; gap: 6px; }
@@ -11685,7 +11713,7 @@ async function fcVideoEl(url) {
 async function fcSeek(v, t) { if (Math.abs(v.currentTime - t) < 1e-4 && v.readyState >= 2) return; v.currentTime = t; await fcWait(v, "seeked"); }
 
 // ---- step 1: track the body in every frame ----
-async function fcTrack(url, onProg) {
+async function fcTrack(url, onProg, onFrame) {
   const pose = await fcPose(), v = await fcVideoEl(url);
   const dur = Math.min(v.duration || 0, 30), fps = dur > 12 ? 15 : 20, n = Math.max(2, Math.floor(dur * fps));
   const W = v.videoWidth, H = v.videoHeight, k = Math.min(1, 720 / Math.max(W, H));
@@ -11697,6 +11725,8 @@ async function fcTrack(url, onProg) {
     const t = i / fps; await fcSeek(v, t); cx.drawImage(v, 0, 0, cv.width, cv.height);
     last = null; await pose.send({ image: cv });
     frames.push({ t, lm: last ? last.map((p) => [p.x * W, p.y * H, p.visibility == null ? 1 : p.visibility]) : null });
+    if (onFrame && i % 2 === 0) try { onFrame(cv, frames[i].lm, W); } catch {}
+    if (FC.stop) throw new Error("__stop");
     if (onProg && (i % 4 === 0 || i === n - 1)) onProg(i + 1, n);
   }
   return { frames, W, H, dur, fps, video: v };
@@ -12002,6 +12032,7 @@ async function fcRender(res, url, opts, onProg) {
   v.playbackRate = 1; await v.play();
   // draw about 30 times a second while the clip plays; stop if it stalls
   await new Promise((ok, no) => { let lastT = -1, still = 0; const tick = () => { const t = v.currentTime; fcFrame(cx, res, v, t, opts); onProg && onProg(Math.min(1, t / dur));
+      if (FC.stop) { v.pause(); return no(new Error("__stop")); }
       if (v.ended || t >= dur) { v.pause(); return ok(); } if (t === lastT) { if (++still > 150) { v.pause(); return no(new Error("The video stopped playing while it was being drawn.")); } } else { still = 0; lastT = t; }
       setTimeout(tick, 30); }; tick(); });
   fcFrame(cx, res, v, dur, opts); await new Promise((r) => setTimeout(r, 300)); mr.stop(); await new Promise((r) => { mr.onstop = r; });
@@ -12097,26 +12128,48 @@ async function fcSave(blob, name, title) {
 const capPlugin = (n) => window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins[n];
 
 // ---- the screen ----
+// raises and flys are seen best from the front; most other lifts from the side
+const FC_FRONT = /lateral|side raise|jumping|abduct|y raise|front raise/i;
+function fcTipText() { return FC_FRONT.test(FC.name || "") ? "Film from the front, phone at chest height and still, your whole body in the frame." : "Film from the side, phone at hip height and still, head to feet in the frame."; }
+function fcFigure() { return `<svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="56" fill="currentColor" opacity=".08"/>
+  <g fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><circle cx="62" cy="26" r="8"/><path d="M60 36 54 64 66 84 60 106"/><path d="M54 64 40 86 44 106"/><path d="M58 44 76 54 88 44"/><path d="M58 44 44 56"/></g>
+  <g fill="#E9B949"><circle cx="54" cy="64" r="5"/><circle cx="66" cy="84" r="5"/><circle cx="76" cy="54" r="5"/><circle cx="40" cy="86" r="5"/></g></svg>`; }
 function renderForm() {
   const prof = (P && P.profile) || {};
   if (FC.height == null) FC.height = prof.height_cm || "";
   if (!FC.client) FC.client = prof.name || "";
-  const res = FC.res, ex = FC.ex === "any" ? { short: FC.name || "exercise" } : FC_EX[FC.ex];
-  const exChips = Object.entries(FC_EX).map(([id, e]) => `<button class="chip" data-fcex="${id}" aria-pressed="${FC.ex === id}">${esc(e.name)}</button>`).join("")
-    + `<button class="chip" data-fcex="any" aria-pressed="${FC.ex === "any"}">${ic("plus")}Any other exercise</button>`;
-  let body = `<section class="card fc-intro"><span class="label">Grade every rep from a side-view video</span>
-    <p class="caption">Film 10 to 15 seconds from the side, your whole body in the frame, phone at hip height and still. The tracking runs on your phone: the video isn't uploaded.</p>
-    <div class="fc-chips">${exChips}</div>
-    ${FC.ex === "any" ? `<div class="field"><label class="label" for="fcX">Which exercise?</label><div class="in"><input id="fcX" value="${esc(FC.name)}" placeholder="e.g. Bicep curl, lunge, pull-up, hip thrust"></div>
-      <span class="caption">Any exercise works: the app finds the joint that moves, counts every rep and grades range, control, tempo, swinging, bouncing and speed. The ghost is your own best rep.</span></div>` : ""}
-    <div class="fc-row"><div class="field"><label class="label" for="fcH">Your height (cm)</label><div class="in"><input id="fcH" inputmode="numeric" value="${esc(FC.height)}" placeholder="e.g. 172"></div></div>
-      <div class="field"><label class="label" for="fcN">Name on the report</label><div class="in"><input id="fcN" value="${esc(FC.client)}" placeholder="Client or your name"></div></div></div>
-    <div class="field"><label class="label" for="fcB">Brand on the report (optional)</label><div class="in"><input id="fcB" value="${esc(FC.brand)}" placeholder="Calros.ai"></div></div>
-    <div class="fc-row"><button class="btn" id="fcRec">${ic("camera")}Record a set</button><button class="btn ghost" id="fcPick">${ic("image")}Choose a video</button></div>
+  if (!FC.name) FC.name = FC.ex === "any" ? "" : FC_EX[FC.ex].name;
+  const res = FC.res, exName = FC.name || "exercise", front = FC_FRONT.test(FC.name);
+  const quick = ["Back squat", "Deadlift", "Push-up", "Overhead press", "Lateral raise", "Bicep curl", "Lunge", "Pull-up", "Push press", "Hip thrust"];
+  const busyTrack = FC.busy && FC.phase === "track", mm = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+  let body = `<section class="fc-hero"><span class="fc-kicker">${ic("spark")}AI form coach · on your phone</span>
+      <h2>Film it. Get every rep graded.</h2>
+      <div class="fc-steps"><span><b>1</b>Pick the exercise</span><span><b>2</b>Film one set</span><span><b>3</b>Score, coach video &amp; report</span></div></section>
+    <section class="card fc-pick"><label class="label" for="fcX">What are you training?</label>
+      <div class="in fc-big"><input id="fcX" value="${esc(FC.name)}" placeholder="Type any exercise: squat, lateral raise, curl…" autocomplete="off"></div>
+      <div class="fc-chips">${quick.map((q) => `<button class="chip" data-fcq="${esc(q)}" aria-pressed="${FC.name.toLowerCase() === q.toLowerCase()}">${esc(q)}</button>`).join("")}</div>
+      <p class="fc-tip" id="fcTip">${ic("camera")}<span>${fcTipText()}</span></p>
+      <details class="fc-more"><summary>Your height and the report <span class="caption">${esc(FC.height ? FC.height + " cm" : "add your height")}</span></summary>
+        <div class="fc-row"><div class="field"><label class="label" for="fcH">Your height (cm)</label><div class="in"><input id="fcH" inputmode="numeric" value="${esc(FC.height)}" placeholder="e.g. 172"></div></div>
+          <div class="field"><label class="label" for="fcN">Name on the report</label><div class="in"><input id="fcN" value="${esc(FC.client)}" placeholder="Your or a client's name"></div></div></div>
+        <div class="field"><label class="label" for="fcB">Brand on the report (optional)</label><div class="in"><input id="fcB" value="${esc(FC.brand)}" placeholder="Calros.ai"></div></div></details></section>
     <input type="file" id="fcFileRec" accept="video/*" capture="environment" hidden><input type="file" id="fcFile" accept="video/*" hidden>
-    ${FC.url ? `<video class="fc-prev" src="${FC.url}" controls playsinline muted></video><button class="btn" id="fcGo" ${FC.busy ? "disabled" : ""}>${ic("spark")}Track and grade my ${esc(ex.short.toLowerCase())}</button>` : ""}
-    ${FC.busy ? `<div class="fc-busy"><span class="spin"></span><span id="fcBusy">${esc(FC.busy)}</span></div>` : ""}
-    ${FC.err ? `<p class="fc-err">${esc(FC.err)}</p>` : ""}</section>`;
+    ${FC.url ? `<div class="fc-stage${busyTrack ? " busy" : ""}">
+        <video id="fcVid" src="${FC.url}" ${busyTrack ? "" : "controls"} playsinline muted preload="metadata"></video>
+        <canvas id="fcLive" class="fc-live" ${busyTrack ? "" : "hidden"}></canvas>
+        ${busyTrack ? "" : `<button class="fc-x" id="fcRemove" aria-label="Remove this video">${ic("close")}</button>`}
+        <span class="fc-dur" id="fcDur">${FC.dur ? mm(FC.dur) + (FC.dur > 30.5 ? " · the first 30 s are graded" : "") : ""}</span>
+        ${busyTrack ? `<div class="fc-over"><div class="fc-pct" id="fcPct">${Math.round((FC.prog || 0) * 100)}%</div><span id="fcBusy">${esc(FC.busy)}</span>
+          <div class="fc-bar"><i id="fcBar" style="width:${Math.round((FC.prog || 0) * 100)}%"></i></div><button class="btn ghost sm" id="fcCancel">${ic("close")}Cancel</button></div>` : ""}</div>
+      ${busyTrack ? "" : `<div class="fc-act"><button class="btn fc-go" id="fcGo" ${FC.busy ? "disabled" : ""}>${ic("spark")}Grade my ${esc(exName.toLowerCase())}</button>
+        <div class="fc-row"><button class="btn ghost sm" id="fcRec">${ic("camera")}Record again</button><button class="btn ghost sm" id="fcPick">${ic("image")}Another video</button></div></div>`}`
+    : `<div class="fc-drop"><div class="fc-drop-art">${fcFigure()}</div><span class="title">Add your video</span><span class="caption">10 to 30 seconds, one set, your whole body in the frame</span>
+        <div class="fc-row"><button class="btn" id="fcRec">${ic("camera")}Record a set</button><button class="btn ghost" id="fcPick">${ic("image")}Choose a video</button></div></div>`}
+    ${FC.busy && !busyTrack ? `<div class="fc-busy"><span class="spin"></span><span id="fcBusy">${esc(FC.busy)}</span><button class="btn ghost sm" id="fcCancel">${ic("close")}Cancel</button></div>` : ""}
+    ${FC.err ? `<p class="fc-err">${esc(FC.err)}</p>` : ""}`;
+  if (res) body += `<section class="fc-score-hero ${res.score >= 85 ? "hi" : res.score >= 65 ? "mid" : "lo"}"><div class="fc-ring" style="--p:${res.score}"><span>${res.score}</span></div>
+      <div class="col" style="gap:4px"><span class="fc-kicker">Your ${esc(fcDef(res).name.toLowerCase())}</span><span class="title">${res.score >= 85 ? "Great form" : res.score >= 65 ? "Good, with one thing to fix" : "Let's fix a few things"}</span>
+      <span class="caption">${res.reps.length} rep${res.reps.length === 1 ? "" : "s"} graded · ${esc(fcFixText(res))}</span></div></section>`;
   if (res) {
     const exr = fcDef(res);
     body += `<section class="card"><div class="between"><div class="col" style="gap:2px"><span class="label">1 · Body tracking</span><span class="caption">Tracked ${res.tracked} of ${res.n} frames (${res.fps} a second), ${res.side === "L" ? "left" : "right"} side facing the camera. Check that the dots sit on your joints.</span></div></div>
@@ -12140,28 +12193,48 @@ function renderForm() {
   }
   return `${hdr("Form Check")}<div class="pad screen">${body}</div>`;
 }
-function fcBusy(msg) { FC.busy = msg; const el = document.getElementById("fcBusy"); if (el && msg) el.textContent = msg; else render(); }
+function fcBusy(msg) { FC.busy = msg; const el = document.getElementById("fcBusy"); if (!(el && msg)) return render(); el.textContent = msg;
+  const p = Math.round((FC.prog || 0) * 100), b = document.getElementById("fcBar"), pc = document.getElementById("fcPct"); if (b) b.style.width = p + "%"; if (pc) pc.textContent = p + "%"; }
+// while tracking: the frame being read, with the points the tracker found, over the video
+function fcLiveDraw(cv, lm, W) { const c = document.getElementById("fcLive"); if (!c) return; if (c.width !== cv.width) { c.width = cv.width; c.height = cv.height; } const x = c.getContext("2d"); x.drawImage(cv, 0, 0);
+  if (!lm) return; const k = cv.width / W, P = (i) => ({ x: lm[i][0] * k, y: lm[i][1] * k, v: lm[i][2] });
+  x.lineCap = "round"; x.lineWidth = Math.max(3, cv.width / 140);
+  for (const [a, b] of [[11, 13], [13, 15], [12, 14], [14, 16], [11, 12], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28], [27, 31], [28, 32]]) { const A = P(a), B = P(b); if (A.v < 0.3 || B.v < 0.3) continue;
+    x.strokeStyle = "rgba(61,220,132,.95)"; x.beginPath(); x.moveTo(A.x, A.y); x.lineTo(B.x, B.y); x.stroke(); }
+  for (const i of [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28]) { const A = P(i); if (A.v < 0.3) continue; x.fillStyle = "#fff"; x.beginPath(); x.arc(A.x, A.y, Math.max(4, cv.width / 110), 0, 7); x.fill(); x.fillStyle = "#E9B949"; x.beginPath(); x.arc(A.x, A.y, Math.max(2, cv.width / 220), 0, 7); x.fill(); } }
 function bindForm() {
   $("#back").onclick = () => { screen = navParent ? "hub:" + navParent : null; navParent = null; render(); };
-  const keep = () => { const h = $("#fcH"), n = $("#fcN"), b = $("#fcB"), x = $("#fcX"); if (h) FC.height = h.value.trim(); if (n) FC.client = n.value.trim(); if (b) FC.brand = b.value.trim(); if (x) FC.name = x.value.trim(); };
-  ["#fcH", "#fcN", "#fcB", "#fcX"].forEach((s) => { const el = $(s); if (el) el.oninput = keep; });
-  $$("[data-fcex]").forEach((b) => b.onclick = () => { keep(); FC.ex = b.dataset.fcex; render(); });
-  const take = (inp) => { const f = inp.files && inp.files[0]; if (!f) return; keep(); if (FC.url) URL.revokeObjectURL(FC.url); FC.file = f; FC.url = URL.createObjectURL(f); FC.res = null; FC.vids = {}; FC.report = null; FC.err = null; render(); };
+  const resolve = () => { FC.ex = fcExFor(FC.name) || "any"; };
+  const keep = () => { const h = $("#fcH"), n = $("#fcN"), b = $("#fcB"), x = $("#fcX"); if (h) FC.height = h.value.trim(); if (n) FC.client = n.value.trim(); if (b) FC.brand = b.value.trim(); if (x) FC.name = x.value.trim(); resolve(); };
+  ["#fcH", "#fcN", "#fcB"].forEach((s) => { const el = $(s); if (el) el.oninput = keep; });
+  // typing the exercise: the tip, the chips and the button follow without redrawing the page (the keyboard stays up)
+  const xi = $("#fcX"); if (xi) xi.oninput = () => { keep(); const tp = $("#fcTip span"); if (tp) tp.textContent = fcTipText();
+    $$("[data-fcq]").forEach((c) => c.setAttribute("aria-pressed", String(c.dataset.fcq.toLowerCase() === FC.name.toLowerCase())));
+    const g = $("#fcGo"); if (g) g.innerHTML = `${ic("spark")}Grade my ${esc((FC.name || "exercise").toLowerCase())}`; };
+  $$("[data-fcq]").forEach((b) => b.onclick = () => { keep(); FC.name = b.dataset.fcq; resolve(); render(); });
+  const vid = $("#fcVid"); if (vid) vid.onloadedmetadata = () => { if (isFinite(vid.duration)) { FC.dur = vid.duration; const d = $("#fcDur"); if (d) d.textContent = `${Math.floor(FC.dur / 60)}:${String(Math.floor(FC.dur % 60)).padStart(2, "0")}${FC.dur > 30.5 ? " · the first 30 s are graded" : ""}`; } };
+  const rm = $("#fcRemove"); if (rm) rm.onclick = () => { if (FC.url) URL.revokeObjectURL(FC.url); Object.values(FC.vids || {}).forEach((v) => v && v.url && URL.revokeObjectURL(v.url));
+    FC.file = null; FC.url = null; FC.dur = null; FC.res = null; FC.vids = {}; FC.report = null; FC.err = null; render(); };
+  if (FC.scrollTo) { const el = $(FC.scrollTo); FC.scrollTo = null; if (el) setTimeout(() => el.scrollIntoView({ behavior: "smooth", block: "start" }), 60); }
+  if (FC.phase === "track") { const st = $(".fc-stage"); if (st && st.getBoundingClientRect().top > innerHeight * 0.5) st.scrollIntoView({ block: "start" }); }
+  const cn = $("#fcCancel"); if (cn) cn.onclick = () => { FC.stop = true; cn.disabled = true; cn.textContent = "Stopping…"; };
+  const take = (inp) => { const f = inp.files && inp.files[0]; if (!f) return; keep(); if (FC.url) URL.revokeObjectURL(FC.url); FC.file = f; FC.url = URL.createObjectURL(f); FC.dur = null; FC.scrollTo = ".fc-stage"; FC.res = null; FC.vids = {}; FC.report = null; FC.err = null; render(); };
   const rec = $("#fcFileRec"), pk = $("#fcFile"); if (rec) rec.onchange = () => take(rec); if (pk) pk.onchange = () => take(pk);
   const rb = $("#fcRec"), pb = $("#fcPick"); if (rb) rb.onclick = () => rec.click(); if (pb) pb.onclick = () => pk.click();
   const go = $("#fcGo"); if (go) go.onclick = async () => { keep(); const h = Number(FC.height);
     if (!(h >= 120 && h <= 230)) { FC.err = "Enter your height in centimetres (between 120 and 230) so I can turn pixels into real distances."; return render(); }
-    FC.err = null; FC.res = null; FC.vids = {}; FC.report = null; fcBusy("Loading the body tracker…");
-    try { const trk = await fcTrack(FC.url, (i, n) => fcBusy(`Tracking your body: frame ${i} of ${n}`)); fcBusy("Measuring every rep…");
+    FC.err = null; FC.res = null; FC.vids = {}; FC.report = null; FC.stop = false; FC.phase = "track"; FC.prog = 0; fcBusy("Loading the body tracker…");
+    try { const trk = await fcTrack(FC.url, (i, n) => { FC.prog = i / n; fcBusy(`Tracking your body: frame ${i} of ${n}`); }, fcLiveDraw); fcBusy("Measuring every rep…");
       // a typed name that is one of the five graded lifts gets that lift's own checks
       const exId = FC.ex === "any" && fcExFor(FC.name) && fcExFor(FC.name) !== "any" ? fcExFor(FC.name) : FC.ex; trk.name = FC.name || "Exercise";
-      FC.res = fcAnalyze(trk, exId, h); } catch (e) { FC.err = (e && e.message) || "Something went wrong reading the video."; }
-    FC.busy = null; render(); };
+      FC.res = fcAnalyze(trk, exId, h); } catch (e) { FC.err = e && e.message === "__stop" ? null : (e && e.message) || "Something went wrong reading the video."; if (e && e.message === "__stop") toast("Stopped. Your video is still here."); }
+    FC.busy = null; FC.phase = null; FC.stop = false; if (FC.res) FC.scrollTo = ".fc-score-hero"; render(); };
   if (FC.res && $("#fcStills")) { const res = FC.res, r1 = res.reps[0], idx = [r1.s, r1.b === r1.s ? Math.round((r1.s + r1.k) / 2) : r1.b, r1.k];
     fcStills(res, FC.url, idx).then((cs) => { const box = $("#fcStills"); if (!box) return; box.innerHTML = ""; cs.forEach((c) => { c.className = "fc-still"; box.appendChild(c); }); }).catch(() => { const box = $("#fcStills"); if (box) box.textContent = "Couldn't draw the frames."; }); }
-  const make = async (kind) => { fcBusy(kind === "ghost" ? "Drawing the ghost on your video…" : "Drawing the coach video…");
+  const make = async (kind) => { FC.stop = false; fcBusy(kind === "ghost" ? "Drawing the ghost on your video…" : "Drawing the coach video…");
     try { const out = await fcRender(FC.res, FC.url, { ghost: kind === "ghost", brand: FC.brand || "Calros.ai" }, (q) => fcBusy(`Recording the ${kind === "ghost" ? "ghost" : "coach"} video: ${Math.round(q * 100)}%`));
-      FC.vids[kind] = { ...out, url: URL.createObjectURL(out.blob) }; } catch (e) { FC.err = (e && e.message) || "Couldn't make the video."; }
+      FC.vids[kind] = { ...out, url: URL.createObjectURL(out.blob) }; } catch (e) { FC.err = e && e.message === "__stop" ? null : (e && e.message) || "Couldn't make the video."; }
+    FC.stop = false;
     FC.busy = null; render(); };
   const mc = $("#fcMakeCoach"), mg = $("#fcMakeGhost"), mr = $("#fcMakeReport");
   if (mc) mc.onclick = () => make("coach"); if (mg) mg.onclick = () => make("ghost");
