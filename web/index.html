@@ -1120,6 +1120,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .chip { border: 1.5px solid var(--line); background: var(--raised); border-radius: 999px; padding: 7px 13px; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .chip .icon { width: 15px; height: 15px; color: var(--muted); }
 .chip[aria-pressed="true"] { border-color: var(--brand-ink); background: var(--brand-soft); }
+/* ---- a meal photo's totals ---- */
+.plate-sum { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 4px 0 8px; }
+.plate-sum .ps { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; border-radius: 12px; background: var(--sunken); }
+.plate-sum .psv { font-size: 17px; font-weight: 800; line-height: 1.1; } .plate-sum .psv small { font-size: 11px; font-weight: 600; color: var(--muted); margin-left: 1px; }
+.plate-sum .ps0 .psv { color: var(--brand-ink); } .plate-sum .ps1 .psv { color: #b9851a; } .plate-sum .ps2 .psv { color: #3f6fd8; } .plate-sum .ps3 .psv { color: #d0577a; }
 /* ---- Form Check ---- */
 .fc-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .fc-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -4579,11 +4584,15 @@ function postHtml(d, post) {
   const burned = items.reduce((a, e) => a + (e.kind === "exercise" ? e.kcal * (e.mult || 1) : 0), 0);
   const userSide = post.photo ? `<div class="bubble photo">${post.thumb ? `<img src="${esc(post.thumb)}" alt="${esc(post.text || "Photo of a meal")}">` : ""}${post.text || !post.thumb ? `<span class="row" style="gap:6px">${post.thumb ? "" : ic("camera")}${esc(post.text || "Photo of my meal")}</span>` : ""}</div>` : `<div class="bubble">${esc(post.text)}</div>`;
   const rows = items.map(e => itemHtml(e)).join("");
+  // a meal photo: the whole plate's calories and macros at a glance, above the foods it found
+  const foods = items.filter(e => e.kind !== "exercise"), mt = (k) => foods.reduce((a, e) => a + (e[k] || 0) * (e.mult || 1), 0);
+  const plate = post.photo && foods.length ? `<div class="plate-sum">${[["Calories", fmt(total), "kcal"], ["Protein", r0(mt("p")), "g"], ["Carbs", r0(mt("c")), "g"], ["Fat", r0(mt("f")), "g"]]
+    .map(([l, v, u], q) => `<span class="ps ps${q}"><span class="psv num">${v}<small>${u}</small></span><span class="tiny">${l}</span></span>`).join("")}</div>` : "";
   return `${userSide}<span class="tiny stamp">${timeStr(post.at)} · <button class="editlink" data-edit-post="${post.id}" aria-label="Edit this entry">Edit</button></span>
     <div class="reply">
       <div class="between"><div class="who"><span class="mark logo">${logo()}</span>Calros</div>
         <span class="label num">${total ? fmt(total) + " kcal" : ""}${total && burned ? " · " : ""}${burned ? `<span style="color:var(--good)">−${fmt(burned)} burned</span>` : ""}</span></div>
-      ${rows ? `<div>${rows}</div>` : ""}
+      ${plate}${rows ? `<div>${rows}</div>` : ""}
       ${post.reply ? `<p class="coach">${esc(post.reply)}</p>` : ""}
     </div>`;
 }
@@ -4891,6 +4900,9 @@ async function attachPhoto(file) {
     if (tok !== photoTok) return;
     ui.pending = { thumb, blob: blob || file };
     buzz(8); render();
+    // a photo on its own is read straight away: calories, protein, carbs and fat show up without another tap.
+    // (Typed words first, then the photo: it waits for Send so the words go with it.)
+    if (!String(ui.draft || "").trim()) { const pend = ui.pending; setTimeout(() => { if (ui.pending === pend && !String(ui.draft || "").trim()) logEntry("", pend); }, 350); return; }
     const i = $("#compose-text"); if (i) i.focus();
   } catch (e) {
     if (tok !== photoTok) return;
@@ -7686,7 +7698,7 @@ function formHtml(name, key, open) { const f = formFor(name), m = moveFor(name);
       <span class="caption"><span class="mkey main"></span><span>Main</span> <span class="mkey"></span><span>Also works</span></span></div>` : ""}
     <div class="fsec"><span class="label">Perfect form, step by step</span><ol>${f.steps.map(x => `<li>${esc(x)}</li>`).join("")}</ol></div>
     <p class="fhow"><strong>Breathing:</strong> ${esc(m.how[0])}</p><p class="fhow"><strong>Tempo:</strong> ${esc(m.how[1])}</p>
-    <p class="avoid"><strong>Avoid:</strong> ${esc(f.avoid)}</p>${fcExFor(name) ? `<button class="btn ghost sm" data-fcopen="${fcExFor(name)}" style="align-self:flex-start">${ic("camera")}Check my form on video</button>` : ""}</div></details>`; }
+    <p class="avoid"><strong>Avoid:</strong> ${esc(f.avoid)}</p><button class="btn ghost sm" data-fcopen="${fcExFor(name) || "any"}" data-fcname="${esc(name)}" style="align-self:flex-start">${ic("camera")}Check my form on video</button></div></details>`; }
 
 // FP3D-BEGIN: the cable lateral raise in 3D, built only from three.js shapes (no image files).
 // fp3dLateralRaise(THREE, OrbitControls, element, opts) draws it into element and returns { dispose, groups, setSection }.
@@ -11430,7 +11442,7 @@ function spark(vals, w = 96, h = 28) {
 // Pose tracking runs on the phone (MediaPipe Pose, inside the app); nothing about the video leaves the device.
 const FC_POSE_VER = "0.5.1675469404";
 const fcBase = () => window.__FC_BASE || (window.__FP_NATIVE ? "vendor/mediapipe-pose/" : `https://cdn.jsdelivr.net/npm/@mediapipe/pose@${FC_POSE_VER}/`);
-const FC = { ex: "squat", file: null, url: null, height: null, client: "", brand: "", busy: null, res: null, vids: {}, report: null, err: null };
+const FC = { ex: "squat", name: "", file: null, url: null, height: null, client: "", brand: "", busy: null, res: null, vids: {}, report: null, err: null };
 const FC_SRC = {   // the coaching pages the eight checks of each lift were written from
   squat: [["NSCA / Human Kinetics: Squat technique", "https://us.humankinetics.com/blogs/strength-conditioning-fitness/squat-technique"], ["NASM: Squat misconceptions", "https://blog.nasm.org/newletter/diving-deeper-squat-common-misconceptions"], ["Back squat technique review (PMC)", "https://pmc.ncbi.nlm.nih.gov/articles/PMC4262933"]],
   deadlift: [["University of Sussex: Barbell deadlift", "https://www.sussex.ac.uk/sport/documents/barbell-deadlift.pdf"], ["StrongLifts: How to deadlift", "https://stronglifts.com/deadlift/"], ["Life Time: Deadlift set-up", "https://experiencelife.lifetime.life/article/how-to-set-up-a-barbell-deadlift/"]],
@@ -11590,7 +11602,65 @@ const FC_GHOST = {
   pushpress: [[0, { sk: 0, th: 0, to: 0, ua: 150, fa: 8 }], [0.14, { sk: 20, th: -20, to: 0, ua: 150, fa: 8 }], [0.28, { sk: 0, th: 0, to: 0, ua: 70, fa: 15 }], [0.42, { sk: 0, th: 0, to: 0, ua: 4, fa: 2 }], [0.58, { sk: 0, th: 0, to: 0, ua: 4, fa: 2 }], [1, { sk: 0, th: 0, to: 0, ua: 150, fa: 8 }]],
   pushup: [[0, { sk: 76, th: 76, to: 76, ua: 180, fa: 180 }], [0.5, { sk: 84, th: 84, to: 84, ua: -55, fa: 180 }], [1, { sk: 76, th: 76, to: 76, ua: 180, fa: 180 }]],
 };
-const FC_JN = { kn: "Knee", hip: "Hips", sh: "Shoulders", wr: "Bar", el: "Elbow" };
+const FC_JN = { kn: "Knee", hip: "Hips", sh: "Shoulders", wr: "Hands", el: "Elbow", an: "Feet" };
+const fcDef = (res) => res.def || FC_EX[res.ex];
+// the angle columns: knee for squats and pulls, elbow for presses and push-ups, the bending joint for anything else
+const fcCap = (s) => s[0].toUpperCase() + s.slice(1);
+const fcAngLo = (res) => res.def ? `${fcCap(res.def.jn)} low` : res.ex === "pushup" ? "Elbow low" : "Knee low";
+const fcAngHi = (res) => res.def ? `${fcCap(res.def.jn)} top` : res.ex === "squat" || res.ex === "deadlift" ? "Knee top" : "Elbow top";
+const fcAngLoV = (res, r) => res.def || res.ex !== "pushup" ? r.kneeBottom : r.elbowBottom;
+const fcAngHiV = (res, r) => res.def ? r.kneeTop : res.ex === "squat" || res.ex === "deadlift" ? r.kneeTop : r.elbowTop;
+// Any other exercise: the app finds the body part that moves most and the joint that bends most, counts the reps from
+// it, and grades what holds for every lift: full range, full extension, control, steady tempo, no swinging, planted
+// feet, no bouncing, speed kept. The ghost is the person's own best rep.
+function fcAnyDef(name, J, pxcm) {
+  const pct = (a, q) => { const s = a.filter((x) => x != null && isFinite(x)).sort((x, y) => x - y); return s.length ? s[Math.floor((s.length - 1) * q)] : 0; };
+  const rangeY = (k) => (pct(J[k].map((p) => p && p.y), 0.98) - pct(J[k].map((p) => p && p.y), 0.02)) / pxcm;
+  // the point that travels: the body part nearest the trunk that moves about as much as the part that moves most
+  // (on a squat the hips, shoulders and hands all travel together, and the hips are the honest signal)
+  const rg = Object.fromEntries(["hip", "sh", "kn", "el", "wr", "an"].map((k) => [k, rangeY(k)])), top = Math.max(...Object.values(rg));
+  const bar = ["hip", "sh", "kn", "el", "wr", "an"].find((k) => rg[k] >= top * 0.8);
+  const n = J.hip.length, angs = { kn: [], el: [], hip: [] };
+  for (let i = 0; i < n; i++) { const g = (k) => J[k][i]; if (g("hip") && g("kn") && g("an")) angs.kn.push(fcAng(g("hip"), g("kn"), g("an")));
+    if (g("sh") && g("el") && g("wr")) angs.el.push(fcAng(g("sh"), g("el"), g("wr"))); if (g("sh") && g("hip") && g("kn")) angs.hip.push(fcAng(g("sh"), g("hip"), g("kn"))); }
+  // the joint doing the work bends the most (the 10th to 90th percentile, so a few bad frames can't win it);
+  // when the trunk is what travels, the arms are only holding on, so they count for less
+  const wgt = { kn: 1, hip: 1, el: bar === "hip" || bar === "sh" ? 0.5 : 1 };
+  const jt = Object.entries(angs).map(([k, a]) => [k, (pct(a, 0.9) - pct(a, 0.1)) * wgt[k]]).sort((a, b) => b[1] - a[1])[0][0];
+  const key = { kn: "knee", el: "elbow", hip: "hipAng" }[jt], jn = { kn: "knee", el: "elbow", hip: "hip" }[jt], seg = { kn: ["sk", "th"], el: ["ua", "fa"], hip: ["to", "th"] }[jt];
+  const first = J[bar].findIndex(Boolean), ys = J[bar].map((p) => p && p.y), lo = pct(ys, 0.02), hi = pct(ys, 0.98);
+  const startHigh = first >= 0 && (hi - ys[first]) / Math.max(1, hi - lo) > 0.5;   // y grows downwards: starts near the top of its path
+  const sway = bar === "hip" || bar === "sh" ? "an" : "hip";
+  const nm = String(name || "").trim() || "Exercise";
+  return { name: nm, short: nm.length > 16 ? nm.slice(0, 15) + "…" : nm, bar, startHigh, jt, key, jn, any: true, ghost: "best", gapJ: [...new Set([bar, jt, "sh"])],
+    phases: startHigh ? ["lower", "bottom", "raise", "top"] : ["raise", "top", "lower", "start"],
+    checks: [
+      { k: "range", n: "Full range on every rep", w: 1.5, seg, v: (r) => r.romShare, s: (v) => fcLin(v, 0.85, 0.6), show: (v) => `${fcR0(v * 100)}% of your fullest rep`,
+        good: "Every rep went through the same full range.", fix: "Use the same full range on every rep, even the hard ones. Lower the weight if the range shrinks.", cue: "Full range, every rep",
+        drills: [["The same exercise with a lighter weight, full range", 3, "10"], ["Pause at the end of the range (1 s)", 3, "6"], ["Slow 3 s lowering", 3, "6"]] },
+      { k: "extend", n: `Full ${jn} extension`, w: 1, seg, v: (r) => r.max(key, r.s, r.e), s: (v) => fcLin(v, 160, 135), show: (v) => `${jn} opens to ${fcR0(v)}°`,
+        good: `You straightened your ${jn} fully at the end of each rep.`, fix: `Finish each rep: straighten your ${jn} all the way before the next one.`, cue: `Finish: straighten the ${jn}`,
+        drills: [["Pause at full extension (2 s)", 3, "8"], ["The same exercise, lighter, slow", 3, "10"], ["Mobility for the joint, gentle", 2, "45 s"]] },
+      { k: "control", n: "Controlled lowering", w: 1, seg, v: (r) => r.ecc, s: (v) => fcLin(v, 0.8, 0.3), show: (v) => `${fcR1(v)} s on the way back`,
+        good: "You controlled the weight on the way back.", fix: "Slow the way back down to about 2 seconds instead of letting it drop.", cue: "2 seconds on the way back",
+        drills: [["Tempo reps (3 s lowering)", 3, "6"], ["Pause reps", 3, "6"], ["Lighter weight, slow", 3, "10"]] },
+      { k: "tempo", n: "Steady tempo", w: 1, seg, v: (r) => r.tempoDev, s: (v) => fcLin(v, 0.2, 0.6), show: (v) => `${fcR0(v * 100)}% off your usual rep time`,
+        good: "Your reps kept a steady rhythm.", fix: "Keep a steady rhythm: count the same seconds up and down on every rep.", cue: "Same rhythm every rep",
+        drills: [["Reps to a metronome or a count", 3, "10"], ["Tempo reps (2 s up, 2 s down)", 3, "8"], ["Lighter weight, steady", 3, "12"]] },
+      { k: "sway", n: "No swinging", w: 1, seg: ["to"], v: (r) => r.drift(sway, r.s, r.e), s: (v) => fcLin(v, 8, 18), show: (v) => `${sway === "hip" ? "hips" : "feet"} moved ${fcR0(v)} cm`,
+        good: "Your body stayed still while the working part moved.", fix: "Stop the swinging: brace your stomach and keep everything still except the part doing the work.", cue: "Brace, no swinging",
+        drills: [["Plank", 3, "40 s"], ["The same exercise with your back against a wall", 3, "8"], ["Lighter weight, strict", 3, "10"]] },
+      { k: "feet", n: "Feet planted", w: 1, seg: ["sk"], v: (r) => bar === "an" ? null : Math.max(r.rise("heel", r.s, r.e) || 0, r.drift("an", r.s, r.e) || 0), s: (v) => fcLin(v, 3, 8), show: (v) => `feet moved ${fcR1(v)} cm`,
+        good: "Your feet stayed planted.", fix: "Keep your feet planted and your weight in the middle of your feet.", cue: "Feet planted",
+        drills: [["Calf stretch", 2, "45 s each side"], ["Slow reps, feet flat", 3, "8"], ["Single-leg balance", 2, "30 s each side"]] },
+      { k: "smooth", n: "Smooth, no bouncing", w: 1, seg, v: (r) => r.reversals, s: (v) => fcLin(v, 0, 2), show: (v) => v ? `${v} stop${v === 1 ? "" : "s"} or bounce${v === 1 ? "" : "s"} mid-rep` : "one smooth push",
+        good: "Each rep was one smooth movement.", fix: "Move in one smooth push: no bouncing out of the bottom and no stopping halfway.", cue: "One smooth push",
+        drills: [["Pause reps (stop 1 s, then go)", 3, "5"], ["Tempo reps", 3, "6"], ["Lighter weight", 3, "10"]] },
+      { k: "speed", n: "Speed kept up", w: 1, seg, v: (r) => r.speedLoss, s: (v) => fcLin(v, 20, 45), show: (v) => v > 0 ? `${fcR0(v)}% slower than rep 1` : "as fast as rep 1",
+        good: "You kept your speed through the set.", fix: "Stop the set a rep or two earlier: your last reps slowed down a lot.", cue: "Stop before you slow down",
+        drills: [["The same exercise, 2 fewer reps per set", 3, "6"], ["Longer rest (2 min)", 3, "6"], ["Speed reps with a light weight", 3, "5"]] },
+    ] };
+}
 
 // ---- loading the pose tracker ----
 let fcPoseP = null;
@@ -11655,7 +11725,7 @@ function fcSeries(frames) {
   return { J, side, tracked };
 }
 function fcAnalyze(trk, exId, heightCm) {
-  const ex = FC_EX[exId], { frames, fps } = trk, n = frames.length, dt = 1 / fps;
+  let ex = FC_EX[exId]; const { frames, fps } = trk, n = frames.length, dt = 1 / fps;
   const { J, side, tracked } = fcSeries(frames);
   if (tracked < n * 0.4 || !J.hip.some(Boolean)) throw new Error("I couldn't see your whole body in enough of the video. Film from the side with your head and feet in the frame, in good light.");
   // which way the person faces (+1 right, -1 left): toes point forwards; on a push-up the head is forwards
@@ -11664,6 +11734,7 @@ function fcAnalyze(trk, exId, heightCm) {
   // pixels per centimetre from the leg: ankle to hip is about 49% of standing height
   const leg = fcMed(J.an.map((a, i) => a && J.kn[i] && J.hip[i] ? fcDist(a, J.kn[i]) + fcDist(J.kn[i], J.hip[i]) : null));
   const pxcm = leg / (0.49 * heightCm);
+  if (exId === "any") ex = fcAnyDef(trk.name, J, pxcm);
   const L = { sk: fcMed(J.an.map((a, i) => a && J.kn[i] ? fcDist(a, J.kn[i]) : null)), th: fcMed(J.kn.map((a, i) => a && J.hip[i] ? fcDist(a, J.hip[i]) : null)),
     to: fcMed(J.hip.map((a, i) => a && J.sh[i] ? fcDist(a, J.sh[i]) : null)), ua: fcMed(J.sh.map((a, i) => a && J.el[i] ? fcDist(a, J.el[i]) : null)),
     fa: fcMed(J.el.map((a, i) => a && J.wr[i] ? fcDist(a, J.wr[i]) : null)), nk: fcMed(J.sh.map((a, i) => a && J.ear[i] ? fcDist(a, J.ear[i]) : null)) };
@@ -11738,7 +11809,12 @@ function fcAnalyze(trk, exId, heightCm) {
     r.time = (r.e - r.s) * dt; r.con = (r.k - r.b) * dt;
     r.ecc = ex.startHigh ? (r.b - r.s) * dt : ((r.e - (r.topEnd != null ? r.topEnd : r.k)) * dt);
     r.kneeBottom = at(exId === "pushpress" ? r.dip : r.b, "knee"); r.kneeTop = at(r.k, "knee"); r.elbowBottom = at(r.b, "elbow"); r.elbowTop = at(r.k, "elbow");
+    { const cvel = V.slice(r.b, r.k + 1).map((x) => Math.abs(x) < 0.04 ? 0 : Math.sign(x)).filter(Boolean); let rv = 0; for (let j = 1; j < cvel.length; j++) if (cvel[j] !== cvel[j - 1]) rv++; r.reversals = rv; }
+    if (ex.any) { r.kneeBottom = r.elbowBottom = at(r.b === r.s ? r.k : r.b, ex.key); r.kneeTop = r.elbowTop = at(r.k, ex.key); if (!ex.startHigh) { r.kneeBottom = r.elbowBottom = at(r.s, ex.key); } }
     r.lean = exId === "pushup" ? Math.max(0, ...range(r.s, r.e, "sag")) : Math.max(...range(r.s, r.e, "lean").map(Math.abs));
+  });
+  const medT = fcMed(reps.map((r) => r.time)) || 1; reps.forEach((r) => { r.tempoDev = Math.abs(r.time - medT) / medT; r.speedLoss = reps[0].peak > 0 ? Math.max(0, (reps[0].peak - r.peak) / reps[0].peak * 100) : 0; });
+  reps.forEach((r) => {
     // the eight checks
     r.checks = ex.checks.map((c) => { let v = null; try { v = c.v(r); } catch {} const sc = v == null || !isFinite(v) ? null : c.s(v); return { k: c.k, v, s: sc, pass: sc != null && sc >= 0.7 }; });
     const scored = r.checks.map((c, j) => [c, ex.checks[j].w]).filter(([c]) => c.s != null);
@@ -11750,13 +11826,13 @@ function fcAnalyze(trk, exId, heightCm) {
   const strong = [...avg].sort((a, b) => b.m - a.m || b.c.w - a.c.w).slice(0, 2);
   const weak = [...avg].sort((a, b) => (a.m - 1) * a.c.w - (b.m - 1) * b.c.w)[0];
   const fixC = weak && weak.m < 0.9 ? weak : null;
-  const res = { ex: exId, exName: ex.name, side, f, pxcm, L, J, M, E, V, reps, velLoss, fps, n, tracked, W: trk.W, H: trk.H, dur: trk.dur,
+  const res = { ex: exId, def: ex.any ? ex : null, exName: ex.name, side, f, pxcm, L, J, M, E, V, reps, velLoss, fps, n, tracked, W: trk.W, H: trk.H, dur: trk.dur,
     score: Math.round(reps.reduce((a, r) => a + r.score, 0) / reps.length), strong, fix: fixC, height: heightCm };
   res.ghost = fcGhostFrames(res);
   return res;
 }
 const fcFixText = (res) => { if (!res.fix) return "Nothing big to fix: keep this form and add a little weight next session."; const t = res.fix.c.fix, v = fcMed(res.reps.map((r) => r.checks[res.fix.j].v)); return typeof t === "function" ? t(v) : t; };
-const fcDrills = (res) => res.fix ? res.fix.c.drills : FC_EX[res.ex].checks[0].drills;
+const fcDrills = (res) => res.fix ? res.fix.c.drills : fcDef(res).checks[0].drills;
 
 // ---- step 5: the ghost, a perfect rep with this person's own limb lengths, started with each of their reps ----
 function fcGhostAt(res, kind, p) {
@@ -11774,16 +11850,28 @@ function fcGhostFK(res, A, base) {
 function fcGhostPhase(res, r, i) {
   const seg = (pts) => { for (let q = 0; q < pts.length - 1; q++) { const [a, pa] = pts[q], [b, pb] = pts[q + 1]; if (i <= b) return b > a ? pa + (pb - pa) * Math.max(0, (i - a) / (b - a)) : pb; } return 1; };
   const top = r.topEnd != null ? r.topEnd : r.k;
-  if (res.ex === "squat" || res.ex === "pushup") return seg([[r.s, 0], [r.b, 0.5], [r.e, 1]]);
+  if (res.ex === "squat" || res.ex === "pushup" || (res.def && res.def.startHigh)) return seg([[r.s, 0], [r.b, 0.5], [r.e, 1]]);
   if (res.ex === "deadlift") return seg([[r.s, 0], [r.k, 0.4], [top, 0.6], [r.e, 1]]);
   if (res.ex === "pushpress") return seg([[r.s, 0], [r.dip, 0.14], [r.k, 0.42], [top, 0.58], [r.e, 1]]);
   return seg([[r.s, 0], [r.k, 0.42], [top, 0.58], [r.e, 1]]);
 }
 function fcGhostFrames(res) {
-  const ex = FC_EX[res.ex], out = new Array(res.n).fill(null), gaps = [];
+  const ex = fcDef(res), out = new Array(res.n).fill(null), gaps = [];
+  // any other exercise: the ghost is the person's own best rep, replayed in step with each of their reps
+  const best = ex.ghost === "best" ? res.reps.reduce((a, b) => b.score > a.score ? b : a) : null, anchor = ex.bar === "an" ? "hip" : "an";
+  const bestPh = best ? Array.from({ length: best.e - best.s + 1 }, (_, q) => fcGhostPhase(res, best, best.s + q)) : null;
+  if (best) res.bestRep = best.n;
   res.reps.forEach((r) => {
     const base = res.J.an[r.s] || res.J.an.find(Boolean); let worst = { d: -1 };
     // a push-up's body line starts at the person's own angle to the floor (feet on a step or not)
+    if (best) { let worst = { d: -1 };
+      for (let i = r.s; i <= r.e; i++) { const p = fcGhostPhase(res, r, i); let q = 0, bd = 9; bestPh.forEach((x, z) => { if (Math.abs(x - p) < bd) { bd = Math.abs(x - p); q = z; } }); const j = best.s + q;
+        const a0 = res.J[anchor][j], a1 = res.J[anchor][i]; if (!a0 || !a1) continue; const g = {}; for (const k of ["an", "kn", "hip", "sh", "ear", "el", "wr"]) { const p0 = res.J[k][j]; if (p0) g[k] = { x: p0.x - a0.x + a1.x, y: p0.y - a0.y + a1.y }; } out[i] = g;
+        if (r === best) continue;
+        for (const jn of ex.gapJ) { const u = res.J[jn][i]; if (!u || !g[jn]) continue; const d = fcDist(u, g[jn]) / res.pxcm; if (d > worst.d) worst = { d, i, j: jn, dx: res.f * (u.x - g[jn].x) / res.pxcm, dy: (g[jn].y - u.y) / res.pxcm }; } }
+      if (worst.d >= 4) { const dir = Math.abs(worst.dx) > Math.abs(worst.dy) ? (worst.dx > 0 ? "too far forward" : "too far back") : (worst.dy > 0 ? "too high" : "too low");
+        r.gap = { i: worst.i, j: worst.j, cm: Math.round(worst.d), label: `${FC_JN[worst.j]} ${Math.round(worst.d)} cm ${dir}` }; gaps.push(r.gap); }
+      return; }
     let tilt = 0; if (res.ex === "pushup" && res.J.sh[r.s] && res.J.an[r.s]) { const a = res.J.an[r.s], s = res.J.sh[r.s]; tilt = Math.atan2(res.f * (s.x - a.x), a.y - s.y) * 180 / Math.PI - 76; }
     for (let i = r.s; i <= r.e; i++) {
       const p = fcGhostPhase(res, r, i), A = fcGhostAt(res, ex.ghost, p); if (tilt) { A.sk += tilt; A.th += tilt; A.to += tilt; } const g = fcGhostFK(res, A, res.J.an[i] || base); out[i] = g;
@@ -11800,14 +11888,14 @@ function fcGhostLines(res) {
   const common = Object.entries(byJ).sort((a, b) => b[1] - a[1])[0][0], best = res.reps.reduce((a, b) => (b.gap ? b.gap.cm : 0) < (a.gap ? a.gap.cm : 0) ? b : a);
   return [`Your ${FC_JN[common].toLowerCase()} left the clean path most often (${byJ[common]} of ${res.reps.length} reps).`,
     `Biggest gap: rep ${res.reps.find((r) => r.gap === worst).n}, ${worst.label.toLowerCase()}.`,
-    `Rep ${best.n} was closest to the perfect rep${best.gap ? ` (within ${best.gap.cm} cm)` : ""}.`];
+    res.bestRep ? `The ghost is your own best rep (rep ${res.bestRep}, score ${res.reps[res.bestRep - 1].score}), so the gaps show how far the other reps drifted from it.` : `Rep ${best.n} was closest to the perfect rep${best.gap ? ` (within ${best.gap.cm} cm)` : ""}.`];
 }
 
 // ---- step 4: the coach video, drawn on top of the clip, 1080 x 1350 ----
 const FC_SEG = { sk: ["an", "kn"], th: ["kn", "hip"], to: ["hip", "sh"], ua: ["sh", "el"], fa: ["el", "wr"], nk: ["sh", "ear"] };
 function fcFrameAt(res, t) { return Math.max(0, Math.min(res.n - 1, Math.round(t * res.fps))); }
 function fcRepAt(res, i) { return res.reps.find((r) => i >= r.s && i <= r.e) || null; }
-function fcPhase(res, i, r) { const ex = FC_EX[res.ex]; if (!r) return ex.startHigh ? 3 : 3;
+function fcPhase(res, i, r) { const ex = fcDef(res); if (!r) return ex.startHigh ? 3 : 3;
   if (ex.startHigh) return i < r.b - 1 ? 0 : i <= r.b + 1 ? 1 : i < r.k ? 2 : 3;
   if (res.ex === "pushpress") return i <= r.dip ? 0 : i < r.k ? 1 : i <= (r.topEnd || r.k) ? 2 : 3;
   return i < r.k ? 0 : i <= (r.topEnd || r.k) ? 1 : 2; }
@@ -11824,7 +11912,7 @@ function fcDrawPose(cx, P, map, colors, alpha, width, dots, labels) {
 }
 function fcRound(cx, x, y, w, h, r) { cx.beginPath(); cx.moveTo(x + r, y); cx.arcTo(x + w, y, x + w, y + h, r); cx.arcTo(x + w, y + h, x, y + h, r); cx.arcTo(x, y + h, x, y, r); cx.arcTo(x, y, x + w, y, r); cx.closePath(); }
 function fcPanel(cx, res, i, r, t, opts) {
-  const ex = FC_EX[res.ex], X = 690, Wp = 390, gold = "#E9B949", mint = "#7FE3C0", ink = "#F4F1E8", mute = "#9FB3AA";
+  const ex = fcDef(res), X = 690, Wp = 390, gold = "#E9B949", mint = "#7FE3C0", ink = "#F4F1E8", mute = "#9FB3AA";
   cx.fillStyle = "rgba(9,13,12,.94)"; cx.fillRect(X - 10, 0, Wp + 10, 1350);
   cx.textBaseline = "alphabetic"; cx.fillStyle = ink; cx.font = "800 46px Manrope, sans-serif"; cx.fillText(ex.short.toUpperCase(), X + 18, 74);
   const done = res.reps.filter((x) => x.e <= i), cur = r || done[done.length - 1] || null;
@@ -11855,7 +11943,7 @@ function fcPanel(cx, res, i, r, t, opts) {
   // rep numbers
   let y = gy + gh + 160; cx.fillStyle = ink; cx.font = "700 20px Manrope, sans-serif"; cx.fillText(cur ? `Rep ${cur.n} numbers` : "Rep numbers", gx, y); y += 12;
   const kv = cur ? [["Travel", `${fcR0(cur.romCm)} cm`], ["Peak speed", `${cur.peak.toFixed(2)} m/s`], ["Time", `${cur.time.toFixed(1)} s`],
-    res.ex === "pushup" ? ["Elbow, bottom", `${fcR0(cur.elbowBottom)}°`] : ["Knee, bottom", `${fcR0(cur.kneeBottom)}°`], [res.ex === "pushup" ? "Hip sag" : "Max lean", `${fcR0(cur.lean)}${res.ex === "pushup" ? " cm" : "°"}`], [res.ex === "squat" || res.ex === "deadlift" ? "Knee, top" : "Elbow, top", `${fcR0(res.ex === "squat" || res.ex === "deadlift" ? cur.kneeTop : cur.elbowTop)}°`]] : [];
+    [fcAngLo(res), `${fcR0(fcAngLoV(res, cur))}°`], [res.ex === "pushup" ? "Hip sag" : "Max lean", `${fcR0(cur.lean)}${res.ex === "pushup" ? " cm" : "°"}`], [fcAngHi(res), `${fcR0(fcAngHiV(res, cur))}°`]] : [];
   kv.forEach(([k, val], j) => { const col = j % 2, row = j >> 1, x = gx + col * (gw / 2), yy = y + 26 + row * 62;
     cx.fillStyle = mute; cx.font = "500 15px Manrope, sans-serif"; cx.fillText(k, x, yy); cx.fillStyle = ink; cx.font = "800 28px Manrope, sans-serif"; cx.fillText(val, x, yy + 32); });
   y += 26 + 3 * 62 + 14;
@@ -11886,7 +11974,7 @@ function fcFrame(cx, res, vid, t, opts = {}) {
   cx.fillStyle = "rgba(0,0,0,.12)"; cx.fillRect(0, 0, VW, VH);
   const P = {}; for (const k of ["an", "kn", "hip", "sh", "el", "wr", "ear"]) P[k] = res.J[k][i];
   // bar path of this rep: a dotted line
-  if (r) { const bk = FC_EX[res.ex].bar; cx.setLineDash([2, 12]); cx.lineCap = "round"; cx.strokeStyle = "rgba(255,255,255,.9)"; cx.lineWidth = 6; cx.beginPath(); let st = false;
+  if (r) { const bk = fcDef(res).bar; cx.setLineDash([2, 12]); cx.lineCap = "round"; cx.strokeStyle = "rgba(255,255,255,.9)"; cx.lineWidth = 6; cx.beginPath(); let st = false;
     for (let j = r.s; j <= i; j++) { const p = res.J[bk][j]; if (!p) continue; const m = map(p); st ? cx.lineTo(m.x, m.y) : cx.moveTo(m.x, m.y); st = true; } cx.stroke(); cx.setLineDash([]);
     const p = res.J[bk][i]; if (p) { const m = map(p); cx.strokeStyle = "#1FB5C9"; cx.lineWidth = 4; cx.beginPath(); cx.arc(m.x, m.y, 16, 0, 7); cx.stroke(); } }
   // the ghost first, under the person's own lines
@@ -11896,9 +11984,9 @@ function fcFrame(cx, res, vid, t, opts = {}) {
       cx.font = "800 26px Manrope, sans-serif"; const w = cx.measureText(r.gap.label).width + 24, lx = Math.max(10, Math.min(VW - w - 10, m.x - w / 2)), ly = Math.max(10, m.y - 104);
       cx.fillStyle = "#FF3B30"; fcRound(cx, lx, ly, w, 46, 12); cx.fill(); cx.fillStyle = "#fff"; cx.textBaseline = "middle"; cx.fillText(r.gap.label, lx + 12, ly + 24); cx.textBaseline = "alphabetic"; } }
   // green where the rep's checks pass, red where one fails
-  const colors = { def: "#3DDC84" }; if (r) FC_EX[res.ex].checks.forEach((c, j) => { const st = r.checks[j]; if (st.s != null && !st.pass) c.seg.forEach((sg) => { colors[sg] = "#FF4B3E"; }); });
+  const colors = { def: "#3DDC84" }; if (r) fcDef(res).checks.forEach((c, j) => { const st = r.checks[j]; if (st.s != null && !st.pass) c.seg.forEach((sg) => { colors[sg] = "#FF4B3E"; }); });
   for (const k of Object.keys(FC_SEG)) colors[k] = colors[k] || "#3DDC84";
-  const m = res.M[i], lab = res.ex === "squat" || res.ex === "deadlift" ? [["kn", "knee"], ["hip", "hipAng"]] : res.ex === "pushup" ? [["el", "elbow"], ["hip", "hipAng"]] : [["el", "elbow"], ["kn", "knee"]];
+  const m = res.M[i], lab = res.def ? [[res.def.jt, res.def.key], ["hip", "hipAng"]].filter((x, q) => q === 0 || res.def.jt !== "hip") : res.ex === "squat" || res.ex === "deadlift" ? [["kn", "knee"], ["hip", "hipAng"]] : res.ex === "pushup" ? [["el", "elbow"], ["hip", "hipAng"]] : [["el", "elbow"], ["kn", "knee"]];
   fcDrawPose(cx, P, map, colors, 1, 9, true, m ? lab.map(([j, k]) => [j, m[k]]) : null);
   cx.restore();
   cx.fillStyle = "rgba(255,255,255,.75)"; cx.font = "600 18px Manrope, sans-serif"; cx.fillText((opts.brand || "Calros.ai") + (opts.ghost ? " · ghost" : " · form check"), 24, 1326);
@@ -11925,7 +12013,7 @@ async function fcStills(res, url, idx, opts = {}) {
   const v = await fcVideoEl(url), out = [];
   for (const i of idx) { await fcSeek(v, i / res.fps); const k = Math.min(1, 540 / Math.max(res.W, res.H)), cv = document.createElement("canvas"); cv.width = Math.round(res.W * k); cv.height = Math.round(res.H * k);
     const cx = cv.getContext("2d"); cx.drawImage(v, 0, 0, cv.width, cv.height); const P = {}; for (const kk of ["an", "kn", "hip", "sh", "el", "wr", "ear"]) P[kk] = res.J[kk][i];
-    const r = fcRepAt(res, i), colors = { def: "#3DDC84" }; if (opts.graded && r) FC_EX[res.ex].checks.forEach((c, j) => { if (r.checks[j].s != null && !r.checks[j].pass) c.seg.forEach((sg) => { colors[sg] = "#FF4B3E"; }); });
+    const r = fcRepAt(res, i), colors = { def: "#3DDC84" }; if (opts.graded && r) fcDef(res).checks.forEach((c, j) => { if (r.checks[j].s != null && !r.checks[j].pass) c.seg.forEach((sg) => { colors[sg] = "#FF4B3E"; }); });
     for (const kk of Object.keys(FC_SEG)) colors[kk] = colors[kk] || "#3DDC84";
     fcDrawPose(cx, P, (p) => ({ x: p.x * k, y: p.y * k }), colors, 1, 5, true, null); out.push(cv); }
   return out;
@@ -11943,10 +12031,10 @@ async function fcReport(res, url, meta) {
   cx.fillStyle = mute; cx.font = "600 26px Manrope, sans-serif"; cx.fillText("AVERAGE SCORE", W - m, 300); cx.textAlign = "left";
   cx.fillStyle = "rgba(255,255,255,.1)"; cx.fillRect(m, 340, W - 2 * m, 2);
   // the rep table
-  const cols = [["Rep", 90], ["Score", 130], ["Travel", 150], ["Peak m/s", 170], ["Mean m/s", 170], ["Time", 120], [res.ex === "pushup" ? "Elbow low" : "Knee low", 170], [res.ex === "pushup" ? "Hip sag" : "Lean", 120], ["Checks", 150]];
+  const cols = [["Rep", 90], ["Score", 130], ["Travel", 150], ["Peak m/s", 170], ["Mean m/s", 170], ["Time", 120], [fcAngLo(res), 170], [res.ex === "pushup" ? "Hip sag" : "Lean", 120], ["Checks", 150]];
   let x = m, y = 410; cx.font = "700 26px Manrope, sans-serif"; cx.fillStyle = mute; cols.forEach(([c, w]) => { cx.fillText(c, x, y); x += w; });
   res.reps.slice(0, 6).forEach((r, j) => { y += 58; x = m; const pass = r.checks.filter((c) => c.pass).length;
-    const vals = [String(r.n), String(r.score), `${fcR0(r.romCm)} cm`, r.peak.toFixed(2), r.mean.toFixed(2), `${r.time.toFixed(1)} s`, `${fcR0(res.ex === "pushup" ? r.elbowBottom : r.kneeBottom)}°`, `${fcR0(r.lean)}${res.ex === "pushup" ? " cm" : "°"}`, `${pass}/8`];
+    const vals = [String(r.n), String(r.score), `${fcR0(r.romCm)} cm`, r.peak.toFixed(2), r.mean.toFixed(2), `${r.time.toFixed(1)} s`, `${fcR0(fcAngLoV(res, r))}°`, `${fcR0(r.lean)}${res.ex === "pushup" ? " cm" : "°"}`, `${pass}/8`];
     if (j % 2 === 0) { cx.fillStyle = "rgba(255,255,255,.04)"; cx.fillRect(m - 14, y - 40, W - 2 * m + 28, 58); }
     vals.forEach((v, q) => { cx.fillStyle = q === 1 ? (r.score >= 85 ? "#7FE3C0" : r.score >= 65 ? gold : "#FF7A6B") : ink; cx.font = (q === 1 ? "800 " : "600 ") + "30px Manrope, sans-serif"; cx.fillText(v, x, y); x += cols[q][1]; }); });
   y += 50; cx.fillStyle = mute; cx.font = "500 26px Manrope, sans-serif"; cx.fillText(res.reps.length > 1 ? (res.velLoss > 0 ? `Bar speed lost from the first rep to the last: ${res.velLoss}%` : `Bar speed held steady from the first rep to the last (${res.velLoss === 0 ? "no change" : "+" + -res.velLoss + "%"})`) : "One rep filmed", m, y);
@@ -12013,11 +12101,14 @@ function renderForm() {
   const prof = (P && P.profile) || {};
   if (FC.height == null) FC.height = prof.height_cm || "";
   if (!FC.client) FC.client = prof.name || "";
-  const res = FC.res, ex = FC_EX[FC.ex];
-  const exChips = Object.entries(FC_EX).map(([id, e]) => `<button class="chip" data-fcex="${id}" aria-pressed="${FC.ex === id}">${esc(e.name)}</button>`).join("");
+  const res = FC.res, ex = FC.ex === "any" ? { short: FC.name || "exercise" } : FC_EX[FC.ex];
+  const exChips = Object.entries(FC_EX).map(([id, e]) => `<button class="chip" data-fcex="${id}" aria-pressed="${FC.ex === id}">${esc(e.name)}</button>`).join("")
+    + `<button class="chip" data-fcex="any" aria-pressed="${FC.ex === "any"}">${ic("plus")}Any other exercise</button>`;
   let body = `<section class="card fc-intro"><span class="label">Grade every rep from a side-view video</span>
     <p class="caption">Film 10 to 15 seconds from the side, your whole body in the frame, phone at hip height and still. The tracking runs on your phone: the video isn't uploaded.</p>
     <div class="fc-chips">${exChips}</div>
+    ${FC.ex === "any" ? `<div class="field"><label class="label" for="fcX">Which exercise?</label><div class="in"><input id="fcX" value="${esc(FC.name)}" placeholder="e.g. Bicep curl, lunge, pull-up, hip thrust"></div>
+      <span class="caption">Any exercise works: the app finds the joint that moves, counts every rep and grades range, control, tempo, swinging, bouncing and speed. The ghost is your own best rep.</span></div>` : ""}
     <div class="fc-row"><div class="field"><label class="label" for="fcH">Your height (cm)</label><div class="in"><input id="fcH" inputmode="numeric" value="${esc(FC.height)}" placeholder="e.g. 172"></div></div>
       <div class="field"><label class="label" for="fcN">Name on the report</label><div class="in"><input id="fcN" value="${esc(FC.client)}" placeholder="Client or your name"></div></div></div>
     <div class="field"><label class="label" for="fcB">Brand on the report (optional)</label><div class="in"><input id="fcB" value="${esc(FC.brand)}" placeholder="Calros.ai"></div></div>
@@ -12027,11 +12118,11 @@ function renderForm() {
     ${FC.busy ? `<div class="fc-busy"><span class="spin"></span><span id="fcBusy">${esc(FC.busy)}</span></div>` : ""}
     ${FC.err ? `<p class="fc-err">${esc(FC.err)}</p>` : ""}</section>`;
   if (res) {
-    const exr = FC_EX[res.ex];
+    const exr = fcDef(res);
     body += `<section class="card"><div class="between"><div class="col" style="gap:2px"><span class="label">1 · Body tracking</span><span class="caption">Tracked ${res.tracked} of ${res.n} frames (${res.fps} a second), ${res.side === "L" ? "left" : "right"} side facing the camera. Check that the dots sit on your joints.</span></div></div>
       <div class="fc-stills" id="fcStills"><span class="caption">Drawing frames…</span></div></section>
-      <section class="card"><span class="label">2 · Every rep measured</span><div class="fc-tw"><table class="fc-t"><thead><tr><th>Rep</th><th>Travel</th><th>Peak</th><th>Mean</th><th>Time</th><th>${res.ex === "pushup" ? "Elbow low" : "Knee low"}</th><th>${res.ex === "squat" || res.ex === "deadlift" ? "Knee top" : "Elbow top"}</th><th>${res.ex === "pushup" ? "Hip sag" : "Lean"}</th></tr></thead><tbody>
-      ${res.reps.map((r) => `<tr><td>${r.n}</td><td>${fcR0(r.romCm)} cm</td><td>${r.peak.toFixed(2)} m/s</td><td>${r.mean.toFixed(2)} m/s</td><td>${r.time.toFixed(1)} s</td><td>${fcR0(res.ex === "pushup" ? r.elbowBottom : r.kneeBottom)}°</td><td>${fcR0(res.ex === "squat" || res.ex === "deadlift" ? r.kneeTop : r.elbowTop)}°</td><td>${fcR0(r.lean)}${res.ex === "pushup" ? " cm" : "°"}</td></tr>`).join("")}
+      <section class="card"><span class="label">2 · Every rep measured</span><div class="fc-tw"><table class="fc-t"><thead><tr><th>Rep</th><th>Travel</th><th>Peak</th><th>Mean</th><th>Time</th><th>${fcAngLo(res)}</th><th>${fcAngHi(res)}</th><th>${res.ex === "pushup" ? "Hip sag" : "Lean"}</th></tr></thead><tbody>
+      ${res.reps.map((r) => `<tr><td>${r.n}</td><td>${fcR0(r.romCm)} cm</td><td>${r.peak.toFixed(2)} m/s</td><td>${r.mean.toFixed(2)} m/s</td><td>${r.time.toFixed(1)} s</td><td>${fcR0(fcAngLoV(res, r))}°</td><td>${fcR0(fcAngHiV(res, r))}°</td><td>${fcR0(r.lean)}${res.ex === "pushup" ? " cm" : "°"}</td></tr>`).join("")}
       ${res.reps.length > 1 ? `<tr class="fc-loss"><td colspan="8">${res.velLoss > 0 ? `Bar speed lost from rep 1 to rep ${res.reps.length}: <b>${res.velLoss}%</b>` : `Bar speed held steady from rep 1 to rep ${res.reps.length}`}</td></tr>` : ""}</tbody></table></div>
       <p class="caption">Distances use your height (${esc(res.height)} cm) to turn pixels into centimetres, so they're close estimates.</p></section>
       <section class="card"><div class="between"><span class="label">3 · Your score</span><span class="fc-score ${res.score >= 85 ? "hi" : res.score >= 65 ? "mid" : "lo"}">${res.score}<small>/100</small></span></div>
@@ -12041,19 +12132,19 @@ function renderForm() {
       <span class="label">The 1 fix that will help most</span><p class="fc-fix">${ic("bolt")}${esc(fcFixText(res))}</p></div></section>
       <section class="card"><span class="label">4 · Coach video</span><p class="caption">Your clip with lines on your arms, back and legs (green when the form is good, red when it isn't), each joint's angle, the bar path, live bar speed, each rep's score and a tip. 1080 × 1350, as long as your clip.</p>
       ${FC.vids.coach ? `<video class="fc-out" src="${FC.vids.coach.url}" controls playsinline></video><button class="btn ghost" data-fcsave="coach">${ic("share")}Save or share the video</button>` : `<button class="btn" id="fcMakeCoach" ${FC.busy ? "disabled" : ""}>${ic("play")}Make the coach video</button>`}</section>
-      <section class="card"><span class="label">5 · The ghost: a perfect rep to compare</span><p class="caption">A see-through stick figure with your own body proportions does one clean rep, started with each of yours. A red circle marks where you're furthest from it.</p>
+      <section class="card"><span class="label">5 · The ghost: ${res.def ? "your best rep to compare" : "a perfect rep to compare"}</span><p class="caption">${res.def ? "Your own best rep, see-through, replays in step with each of your other reps." : "A see-through stick figure with your own body proportions does one clean rep, started with each of yours."} A red circle marks where you're furthest from it.</p>
       ${FC.vids.ghost ? `<video class="fc-out" src="${FC.vids.ghost.url}" controls playsinline></video><ul class="fc-lines">${fcGhostLines(res).map((l) => `<li>${esc(l)}</li>`).join("")}</ul><button class="btn ghost" data-fcsave="ghost">${ic("share")}Save or share the video</button>` : `<button class="btn" id="fcMakeGhost" ${FC.busy ? "disabled" : ""}>${ic("play")}Make the ghost video</button>`}</section>
       <section class="card"><span class="label">6 · Coach report</span><p class="caption">One page a client can read in a minute: the score, every rep, bar speed, three frames with the lines drawn, 2 strong points, 1 main fix and 3 drills for next week.</p>
       ${FC.report ? `<img class="fc-rep-img" src="${FC.report.preview}" alt="Coach report preview"><button class="btn ghost" data-fcsave="report">${ic("share")}Save or share the PDF</button>` : `<button class="btn" id="fcMakeReport" ${FC.busy ? "disabled" : ""}>${ic("list")}Make the PDF report</button>`}</section>
-      <section class="card"><span class="caption">The eight checks for the ${esc(exr.name.toLowerCase())} come from: ${FC_SRC[res.ex].map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join(", ")}. General coaching feedback on technique, not medical advice.</span></section>`;
+      <section class="card"><span class="caption">${res.def ? `For ${esc(exr.name)} the checks are the ones that hold for every lift: full range, full extension, control, tempo, no swinging, planted feet, smooth reps and speed kept up. ` : ""}The eight checks${res.def ? " for the five main lifts" : ` for the ${esc(exr.name.toLowerCase())}`} come from: ${(FC_SRC[res.ex] || [...FC_SRC.squat.slice(0, 1), ...FC_SRC.deadlift.slice(0, 1), ...FC_SRC.pushup.slice(0, 1)]).map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join(", ")}. General coaching feedback on technique, not medical advice.</span></section>`;
   }
   return `${hdr("Form Check")}<div class="pad screen">${body}</div>`;
 }
 function fcBusy(msg) { FC.busy = msg; const el = document.getElementById("fcBusy"); if (el && msg) el.textContent = msg; else render(); }
 function bindForm() {
   $("#back").onclick = () => { screen = navParent ? "hub:" + navParent : null; navParent = null; render(); };
-  const keep = () => { const h = $("#fcH"), n = $("#fcN"), b = $("#fcB"); if (h) FC.height = h.value.trim(); if (n) FC.client = n.value.trim(); if (b) FC.brand = b.value.trim(); };
-  ["#fcH", "#fcN", "#fcB"].forEach((s) => { const el = $(s); if (el) el.oninput = keep; });
+  const keep = () => { const h = $("#fcH"), n = $("#fcN"), b = $("#fcB"), x = $("#fcX"); if (h) FC.height = h.value.trim(); if (n) FC.client = n.value.trim(); if (b) FC.brand = b.value.trim(); if (x) FC.name = x.value.trim(); };
+  ["#fcH", "#fcN", "#fcB", "#fcX"].forEach((s) => { const el = $(s); if (el) el.oninput = keep; });
   $$("[data-fcex]").forEach((b) => b.onclick = () => { keep(); FC.ex = b.dataset.fcex; render(); });
   const take = (inp) => { const f = inp.files && inp.files[0]; if (!f) return; keep(); if (FC.url) URL.revokeObjectURL(FC.url); FC.file = f; FC.url = URL.createObjectURL(f); FC.res = null; FC.vids = {}; FC.report = null; FC.err = null; render(); };
   const rec = $("#fcFileRec"), pk = $("#fcFile"); if (rec) rec.onchange = () => take(rec); if (pk) pk.onchange = () => take(pk);
@@ -12062,7 +12153,9 @@ function bindForm() {
     if (!(h >= 120 && h <= 230)) { FC.err = "Enter your height in centimetres (between 120 and 230) so I can turn pixels into real distances."; return render(); }
     FC.err = null; FC.res = null; FC.vids = {}; FC.report = null; fcBusy("Loading the body tracker…");
     try { const trk = await fcTrack(FC.url, (i, n) => fcBusy(`Tracking your body: frame ${i} of ${n}`)); fcBusy("Measuring every rep…");
-      FC.res = fcAnalyze(trk, FC.ex, h); } catch (e) { FC.err = (e && e.message) || "Something went wrong reading the video."; }
+      // a typed name that is one of the five graded lifts gets that lift's own checks
+      const exId = FC.ex === "any" && fcExFor(FC.name) && fcExFor(FC.name) !== "any" ? fcExFor(FC.name) : FC.ex; trk.name = FC.name || "Exercise";
+      FC.res = fcAnalyze(trk, exId, h); } catch (e) { FC.err = (e && e.message) || "Something went wrong reading the video."; }
     FC.busy = null; render(); };
   if (FC.res && $("#fcStills")) { const res = FC.res, r1 = res.reps[0], idx = [r1.s, r1.b === r1.s ? Math.round((r1.s + r1.k) / 2) : r1.b, r1.k];
     fcStills(res, FC.url, idx).then((cs) => { const box = $("#fcStills"); if (!box) return; box.innerHTML = ""; cs.forEach((c) => { c.className = "fc-still"; box.appendChild(c); }); }).catch(() => { const box = $("#fcStills"); if (box) box.textContent = "Couldn't draw the frames."; }); }
@@ -12086,7 +12179,7 @@ function fcExFor(name) { const n = String(name || "").toLowerCase();
   if (/push[ -]?press/.test(n)) return "pushpress"; if (/(military|overhead|shoulder|standing).*press|^press$|ohp/.test(n) && !/dumbbell|seated|machine/.test(n)) return "press";
   if (/deadlift/.test(n) && !/romanian|stiff|single|rdl/.test(n)) return "deadlift"; if (/push[ -]?ups?\b|pushups/.test(n) && !/handstand|pike/.test(n)) return "pushup";
   if (/squat/.test(n) && !/jump|split|bulgarian|sissy|wall|hack|pistol/.test(n)) return "squat"; return null; }
-document.addEventListener("click", (e) => { const b = e.target.closest && e.target.closest("[data-fcopen]"); if (!b) return; e.preventDefault(); FC.ex = b.dataset.fcopen; if (S && S.day) { toast("Finish or leave the workout first, then open Form Check from the menu."); return; } go("form"); });
+document.addEventListener("click", (e) => { const b = e.target.closest && e.target.closest("[data-fcopen]"); if (!b) return; e.preventDefault(); FC.ex = b.dataset.fcopen; FC.name = b.dataset.fcname || FC.name; if (S && S.day) { toast("Finish or leave the workout first, then open Form Check from the menu."); return; } go("form"); });
 window.__fc = { track: fcTrack, analyze: fcAnalyze, render: fcRender, report: fcReport, stills: fcStills, ghostLines: fcGhostLines, EX: FC_EX };   // used by the form-check tests
 
 function renderStrength() {
