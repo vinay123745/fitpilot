@@ -5,47 +5,69 @@
 // so nobody waits on it. If no provider can answer, the prompt is given back.
 //
 // Keys live only in this function's secrets (Supabase → Edge Functions → Secrets), with the names in the FitPilot
-// free AI keys guide: GEMINI_API_KEY, GROQ_API_KEY, MISTRAL_API_KEY, CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID, ZAI_API_KEY,
-// NVIDIA_API_KEY, LLM7_API_KEY, OPENROUTER_API_KEY, MODELSCOPE_API_KEY, GLM_API_KEY, OLLAMA_API_KEY, CEREBRAS_API_KEY,
-// SAMBANOVA_API_KEY, then the paid DEEPSEEK_API_KEY, OPENAI_API_KEY, XAI_API_KEY, plus AI_EXTRA_1..5_URL/_KEY/_MODEL.
+// free AI keys guide. Free: GEMINI_API_KEY, HETZNER_API_KEY, GROQ_API_KEY, MISTRAL_API_KEY, CLOUDFLARE_API_TOKEN +
+// CLOUDFLARE_ACCOUNT_ID, ZAI_API_KEY, NVIDIA_API_KEY, LLM7_API_KEY, OPENROUTER_API_KEY, MODELSCOPE_API_KEY, GLM_API_KEY,
+// OLLAMA_API_KEY. Older keys still used if you have them: CEREBRAS_API_KEY, SAMBANOVA_API_KEY, HF_TOKEN, CHUTES_API_KEY.
+// Paid backups (capped by PAID_AI_DAILY_LIMIT): DEEPSEEK_API_KEY, OPENROUTER_PAID=true (every major model through one
+// key), OPENAI_API_KEY (GPT), XAI_API_KEY (Grok). Plus AI_EXTRA_1..5_URL/_KEY/_MODEL for any OpenAI-compatible service.
+// Each provider tries its models in order (newest free ones first); a model a key can't use is skipped for 6 hours.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 
 type P = { name: string; url: string; models: string[]; key: string; paid: boolean; vision: string[] };
-// models that can read a meal photo, per provider (override with <NAME>_VISION_MODEL); providers without one are skipped for photos
-const VISION: Record<string, string> = { gemini: "gemini-2.5-flash", groq: "meta-llama/llama-4-scout-17b-16e-instruct", mistral: "mistral-small-latest",
-  nvidia: "meta/llama-4-maverick-17b-128e-instruct", openrouter: "meta-llama/llama-4-maverick:free", openai: "gpt-5.4-mini", xai: "grok-4.3" };
+// models that can read a meal photo, per provider, best first (override with <NAME>_VISION_MODEL); providers without one are skipped for photos
+const VISION: Record<string, string[]> = {
+  gemini: ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3-flash-preview", "gemini-3.1-flash-lite", "gemini-2.5-flash"],
+  hetzner: ["glm-5.3-flash"],
+  groq: ["qwen/qwen3.8-27b", "meta-llama/llama-4-scout-17b-16e-instruct"],
+  mistral: ["mistral-medium-latest", "mistral-small-latest", "pixtral-12b-2409"],
+  cloudflare: ["@cf/meta/llama-4-scout-17b-16e-instruct", "@cf/mistralai/mistral-small-3.1-24b-instruct"],
+  zai: ["glm-4.6v-flash", "glm-4.5v"], glm: ["glm-4v-flash"],
+  nvidia: ["nvidia/nemotron-nano-12b-v2-vl", "meta/llama-4-maverick-17b-128e-instruct"],
+  openrouter: ["nvidia/nemotron-nano-12b-v2-vl:free", "google/gemma-3-27b-it:free"],
+  modelscope: ["Qwen/Qwen2.5-VL-72B-Instruct"],
+  deepseek: [], openrouterpaid: ["openrouter/auto"], openai: ["gpt-5.4-mini"], xai: ["grok-4.3"] };
 const env = (k: string, d = "") => (Deno.env.get(k) || d).trim();
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-fp-ticket", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 
-function provider(name: string, url: string, model: string, paid = false, keyEnv = ""): P {
-  const N = name.toUpperCase();
-  const models = [env(`${N}_MODEL`, model), ...env(`${N}_MODELS`).split(",")].map((m) => m.trim()).filter((m, i, a) => m && a.indexOf(m) === i);
-  const vision = [env(`${N}_VISION_MODEL`, VISION[name] || "")].filter(Boolean);
+function provider(name: string, url: string, model: string | string[], paid = false, keyEnv = ""): P {
+  const N = name.toUpperCase(), defs = Array.isArray(model) ? model : [model];
+  // <NAME>_MODEL puts one model first; <NAME>_MODELS adds more after the built-in list
+  const models = [env(`${N}_MODEL`), ...defs, ...env(`${N}_MODELS`).split(",")].map((m) => m.trim()).filter((m, i, a) => m && a.indexOf(m) === i);
+  const vision = [env(`${N}_VISION_MODEL`), ...(VISION[name] || [])].filter((m, i, a) => m && a.indexOf(m) === i);
   return { name, url, models, key: env(keyEnv || `${N}_API_KEY`), paid, vision };
 }
 function chain(): P[] {
   const cf = env("CLOUDFLARE_ACCOUNT_ID");
   let c: P[] = [
-    provider("gemini", "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", "gemini-2.5-flash"),
-    provider("groq", "https://api.groq.com/openai/v1/chat/completions", "llama-3.3-70b-versatile"),
-    provider("mistral", "https://api.mistral.ai/v1/chat/completions", "mistral-small-latest"),
-    provider("cloudflare", `https://api.cloudflare.com/client/v4/accounts/${cf}/ai/v1/chat/completions`, "@cf/meta/llama-3.3-70b-instruct-fp8-fast", false, "CLOUDFLARE_API_TOKEN"),
-    provider("zai", "https://api.z.ai/api/paas/v4/chat/completions", "glm-4.5-flash"),
-    provider("nvidia", "https://integrate.api.nvidia.com/v1/chat/completions", "meta/llama-3.3-70b-instruct"),
+    // free keys first: the biggest free allowances lead
+    provider("gemini", "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+      ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3-flash-preview", "gemini-3.1-flash-lite", "gemini-2.5-flash", "gemini-2.5-flash-lite"]),
+    provider("hetzner", "https://inference.hetzner.com/v1/chat/completions", ["glm-5.3-flash", "glm-5.3", "kolibri-1"]),
+    provider("groq", "https://api.groq.com/openai/v1/chat/completions", ["llama-3.3-70b-versatile", "openai/gpt-oss-120b", "qwen/qwen3-32b", "moonshotai/kimi-k2-instruct", "openai/gpt-oss-20b", "llama-3.1-8b-instant"]),
+    provider("mistral", "https://api.mistral.ai/v1/chat/completions", ["mistral-small-latest", "mistral-medium-latest", "mistral-large-latest", "open-mistral-nemo", "ministral-8b-latest"]),
+    provider("cloudflare", `https://api.cloudflare.com/client/v4/accounts/${cf}/ai/v1/chat/completions`, ["@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/openai/gpt-oss-120b", "@cf/qwen/qwen3-30b-a3b-fp8"], false, "CLOUDFLARE_API_TOKEN"),
+    provider("zai", "https://api.z.ai/api/paas/v4/chat/completions", ["glm-4.5-flash", "glm-4.7-flash", "glm-4.5-air"]),
+    provider("nvidia", "https://integrate.api.nvidia.com/v1/chat/completions", ["meta/llama-3.3-70b-instruct", "deepseek-ai/deepseek-v3.1", "openai/gpt-oss-120b", "qwen/qwen3-235b-a22b", "mistralai/mistral-medium-3-instruct", "nvidia/llama-3.3-nemotron-super-49b-v1.5"]),
     provider("llm7", "https://api.llm7.io/v1/chat/completions", "default"),
-    provider("openrouter", "https://openrouter.ai/api/v1/chat/completions", "meta-llama/llama-3.3-70b-instruct:free"),
-    provider("modelscope", "https://api-inference.modelscope.cn/v1/chat/completions", "Qwen/Qwen2.5-72B-Instruct"),
-    provider("glm", "https://open.bigmodel.cn/api/paas/v4/chat/completions", "glm-4-flash"),
-    provider("ollama", "https://ollama.com/v1/chat/completions", "gpt-oss:120b"),
-    provider("cerebras", "https://api.cerebras.ai/v1/chat/completions", "llama-3.3-70b"),
-    provider("sambanova", "https://api.sambanova.ai/v1/chat/completions", "Meta-Llama-3.3-70B-Instruct"),
-    provider("deepseek", "https://api.deepseek.com/chat/completions", "deepseek-chat", true),
-    provider("openai", "https://api.openai.com/v1/chat/completions", "gpt-5.4-mini", true),
-    provider("xai", "https://api.x.ai/v1/chat/completions", "grok-4.3", true),
+    provider("openrouter", "https://openrouter.ai/api/v1/chat/completions", ["deepseek/deepseek-chat-v3.1:free", "openai/gpt-oss-120b:free", "z-ai/glm-4.5-air:free", "meta-llama/llama-3.3-70b-instruct:free", "qwen/qwen3-235b-a22b:free", "mistralai/mistral-small-3.2-24b-instruct:free", "x-ai/grok-4-fast:free"]),
+    provider("modelscope", "https://api-inference.modelscope.cn/v1/chat/completions", ["Qwen/Qwen3-235B-A22B-Instruct-2507", "Qwen/Qwen2.5-72B-Instruct", "deepseek-ai/DeepSeek-V3.1"]),
+    provider("glm", "https://open.bigmodel.cn/api/paas/v4/chat/completions", ["glm-4-flash", "glm-4.5-flash", "glm-z1-flash"]),
+    provider("ollama", "https://ollama.com/v1/chat/completions", ["gpt-oss:120b", "deepseek-v3.1:671b", "qwen3-coder:480b"]),
+    // no longer free for new sign-ups, still used when a key is set
+    provider("cerebras", "https://api.cerebras.ai/v1/chat/completions", ["gpt-oss-120b", "llama-3.3-70b", "qwen-3-235b-a22b-instruct-2507"]),
+    provider("sambanova", "https://api.sambanova.ai/v1/chat/completions", ["Meta-Llama-3.3-70B-Instruct", "DeepSeek-V3.1", "gpt-oss-120b"]),
+    provider("hf", "https://router.huggingface.co/v1/chat/completions", ["openai/gpt-oss-120b", "deepseek-ai/DeepSeek-V3.1", "meta-llama/Llama-3.3-70B-Instruct", "zai-org/GLM-4.5"], false, "HF_TOKEN"),
+    provider("chutes", "https://llm.chutes.ai/v1/chat/completions", ["deepseek-ai/DeepSeek-V3.1", "zai-org/GLM-4.5-Air", "openai/gpt-oss-120b"]),
+    // paid backups last, held to PAID_AI_DAILY_LIMIT answers a day together
+    provider("deepseek", "https://api.deepseek.com/chat/completions", ["deepseek-chat"], true),
+    provider("openrouterpaid", "https://openrouter.ai/api/v1/chat/completions", ["openrouter/auto"], true, "OPENROUTER_API_KEY"),
+    provider("openai", "https://api.openai.com/v1/chat/completions", ["gpt-5.4-mini", "gpt-5.4-nano"], true),
+    provider("xai", "https://api.x.ai/v1/chat/completions", ["grok-4.3", "grok-4-fast"], true),
   ];
   if (!cf) c = c.filter((p) => p.name !== "cloudflare");
+  if (env("OPENROUTER_PAID") !== "true") c = c.filter((p) => p.name !== "openrouterpaid");
   for (let i = 1; i <= 5; i++) {
     const u = env(`AI_EXTRA_${i}_URL`).replace(/\/$/, ""), m = env(`AI_EXTRA_${i}_MODEL`);
     if (u && m) c.push({ name: `extra${i}`, url: u.endsWith("/chat/completions") ? u : u + "/chat/completions", models: [m], key: env(`AI_EXTRA_${i}_KEY`), paid: false,
@@ -106,6 +128,7 @@ Deno.serve(async (req) => {
     if (Date.now() - started > 50000) break;   // keep the whole request under a minute
     for (const model of images.length ? p.vision : p.models) {
       if (resting.has(`${p.name}:${model}`)) continue;
+      if (Date.now() - started > 50000) break;
       if (p.paid) { const b = await db.rpc("ai_paid_bump", { lim: paidLimit }); if (b.data !== true) break; }
       const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), images.length ? 40000 : 25000);
       try {
