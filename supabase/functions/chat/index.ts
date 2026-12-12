@@ -3,7 +3,8 @@
 // database (start_prompt: 50 a day on Pro, 100 on Form Check, ads otherwise), and AI keys live only in this project's
 // secrets. Free keys are tried first, each inside its free budget; paid backups last.
 //
-// Request (JSON):  { "messages": [{ "role": "user" | "assistant", "content": "..." }, ...], "ticket": "<pass>", "level"?: "light" | "heavy" }
+// Request (JSON):  { "messages": [{ "role": "user" | "assistant", "content": "..." }, ...], "ticket": "<pass>", "level"?: "light" | "heavy",
+//                    "profile"?: { name, age, sex, height_cm, weight_kg, goal, activity, diet, kcal_target, protein_target, units } }
 //   with headers   Authorization: Bearer <the user's login token>, apikey: <publishable key>
 // Errors before the answer starts come back as JSON with an HTTP status and { code, message }:
 //   401 signed_out · 400 bad_request · 413 too_long · 429 slow_down · 402 no_prompt
@@ -17,10 +18,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { budgetFor, chain, clock, CORS, env, HEAVY_WORDS, json, orderModels, restAfter, restTools } from "../_shared/providers.ts";
 import { ping, providerChunks, sse, ThinkFilter } from "../_shared/sse.ts";
-
-const SYSTEM = "You are Calros Coach, the fitness and nutrition assistant inside the Calros app. Be accurate, friendly, brief and practical. " +
-  "Use short paragraphs and bullet lists. General fitness and nutrition guidance only, never medical advice: for pain, injury, illness, " +
-  "pregnancy, eating disorders or medication, say to see a doctor.";
+import { buildSystem, cleanProfile } from "../_shared/coach_prompt.ts";
 
 const LIMITS = { lastMessage: 2000, anyMessage: 8000, total: 60000, turns: 20, perMinute: 8, maxTokens: 1500 };
 const FIRST_BYTE_MS = 20000;   // an AI that hasn't started answering by then is skipped
@@ -42,7 +40,7 @@ Deno.serve(async (req) => {
   const uid = u.user.id;
 
   // 2. what they sent
-  let body: { messages?: unknown; ticket?: string; level?: string };
+  let body: { messages?: unknown; ticket?: string; level?: string; profile?: unknown };
   try { body = await req.json(); } catch { return json({ code: "bad_request", message: "Bad request." }, 400); }
   const raw = Array.isArray(body.messages) ? body.messages : [];
   const turns: Turn[] = raw
@@ -72,7 +70,8 @@ Deno.serve(async (req) => {
   const heavy = body.level === "heavy" ? true : body.level === "light" ? false
     : JSON.stringify(turns).length > 6000 || (last.length > 200 && HEAVY_WORDS.test(last));
   const tier = heavy ? "heavy" : "light";
-  const msgs = [{ role: "system", content: SYSTEM }, ...turns];
+  // the coach's personality and safety rules (../_shared/coach_prompt.ts), with this person's basics
+  const msgs = [{ role: "system", content: buildSystem(cleanProfile(body.profile)) }, ...turns];
   const est = Math.ceil(JSON.stringify(msgs).length / 3.5) + 600;   // tokens this answer will roughly use
 
   const { resting, restFor } = await restTools(db);
