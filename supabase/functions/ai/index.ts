@@ -41,6 +41,49 @@ const size = (m: string) => (BIG.test(m) ? 2 : SMALL.test(m) ? 0 : 1);
 const HEAVY_TASKS = new Set(["plan", "meals", "day", "custom", "coach", "strength", "sport", "profile"]);
 const HEAVY_WORDS = /\b(plan|program(me)?|schedule|week|analy[sz]e|compare|explain|why|diet|injur|periodi[sz])/i;
 const env = (k: string, d = "") => (Deno.env.get(k) || d).trim();
+
+// Free allowances, so no key ever runs out: each budget stops at AI_SAFE_SHARE (90%) of the provider's free limit, and the
+// daily and monthly ones are released gradually through the day / month (10% at the start, all of it by early evening),
+// so the allowance isn't used up in the morning. A model or provider over its budget is skipped; when every budget is
+// used, the app answers from its built-in engine instead. Override a limit with <NAME>_RPM / _RPD / _TPD / _RPMO / _TPMO
+// (e.g. OPENROUTER_RPD=1000 after a $10 top-up). Counts live in the ai_usage table (migration 20261212_ai_budgets.sql).
+type B = { per?: "model"; rpm?: number; rpd?: number; tpd?: number; rpmo?: number; tpmo?: number; tz?: string };
+const BUDGET: Record<string, (m: string) => B> = {
+  gemini: (m) => ({ per: "model", tz: "America/Los_Angeles", ...(/gemma/.test(m) ? { rpm: 30, rpd: 14400 } : /lite/.test(m) ? { rpm: 15, rpd: 1000 } : { rpm: 10, rpd: 250 }) }),
+  hetzner: () => ({ rpm: 10 }),
+  groq: (m) => ({ per: "model", rpm: 30, ...(/8b-instant/.test(m) ? { rpd: 14400, tpd: 500000 } : { rpd: 1000, tpd: 200000 }) }),
+  cerebras: () => ({ per: "model", rpm: 30, rpd: 14400, tpd: 1000000 }),
+  mistral: () => ({ rpm: 60, tpmo: 1000000000 }),
+  cloudflare: () => ({ tpd: 112000 }),
+  zai: () => ({ rpm: 20 }), glm: () => ({ rpm: 20 }),
+  nvidia: () => ({ rpm: 40 }),
+  llm7: () => ({ rpm: 30, tpd: 100000 }),
+  openrouter: () => ({ rpm: 20, rpd: 50 }),
+  modelscope: () => ({ rpd: 2000 }),
+  ollama: () => ({ rpd: 100 }),
+  qwen: () => ({ per: "model", tpmo: 300000 }),            // one-time 1M tokens per model for 90 days, spread over 3 months
+  siliconflow: () => ({ rpm: 100, rpd: 1000 }),
+  cohere: () => ({ rpm: 20, rpmo: 1000 }),
+};
+const SAFE = Math.min(1, Math.max(0.1, Number(env("AI_SAFE_SHARE", "0.9")) || 0.9));
+function clock(tz = "UTC") {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+    .formatToParts(new Date()).map((x) => [x.type, x.value]));
+  const day = `${p.year}-${p.month}-${p.day}`, mins = Number(p.hour) * 60 + Number(p.minute), dim = new Date(Date.UTC(+p.year, +p.month, 0)).getUTCDate();
+  return { day, month: `${p.year}-${p.month}`, minute: `${day}T${p.hour}:${p.minute}`, dayFrac: mins / 1440, monthFrac: (Number(p.day) - 1 + mins / 1440) / dim };
+}
+// share of a daily or monthly limit open by now: `start` at the beginning, rising to all of it (times SAFE) ~80% of the way through
+const paced = (cap: number, frac: number, start: number) => Math.max(1, Math.floor(cap * SAFE * Math.min(1, start + frac * (1 + start))));
+function budgetFor(name: string, model: string) {
+  const f = BUDGET[name]; if (!f) return { items: [] as { k: string; req?: number; tok?: number }[], perModel: false };
+  const b: B = { ...f(model) }, N = name.toUpperCase();
+  for (const [k, e] of [["rpm", "RPM"], ["rpd", "RPD"], ["tpd", "TPD"], ["rpmo", "RPMO"], ["tpmo", "TPMO"]] as const) { const v = Number(env(`${N}_${e}`)); if (v > 0) b[k] = v; }
+  const c = clock(b.tz), who = b.per === "model" ? `${name}:${model}` : name, items: { k: string; req?: number; tok?: number }[] = [];
+  if (b.rpm) items.push({ k: `${who}|m|${c.minute}`, req: Math.max(1, Math.floor(b.rpm * SAFE)) });
+  if (b.rpd || b.tpd) items.push({ k: `${who}|d|${c.day}`, req: b.rpd ? paced(b.rpd, c.dayFrac, 0.1) : 0, tok: b.tpd ? paced(b.tpd, c.dayFrac, 0.1) : 0 });
+  if (b.rpmo || b.tpmo) items.push({ k: `${who}|mo|${c.month}`, req: b.rpmo ? paced(b.rpmo, c.monthFrac, 0.05) : 0, tok: b.tpmo ? paced(b.tpmo, c.monthFrac, 0.05) : 0 });
+  return { items, perModel: b.per === "model" };
+}
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-fp-ticket", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 
@@ -158,6 +201,7 @@ Deno.serve(async (req) => {
   };
   const paidLimit = Number(env("PAID_AI_DAILY_LIMIT", "500")) || 500;
   const started = Date.now();
+  const est = Math.ceil(JSON.stringify(turns).length / 3.5) + images.length * 1500 + 700;   // tokens this answer will roughly use
 
   for (const p of usable) {
     if (resting.has(p.name)) continue;
@@ -166,6 +210,9 @@ Deno.serve(async (req) => {
       if (resting.has(`${p.name}:${model}`)) continue;
       if (Date.now() - started > 50000) break;
       if (p.paid) { const b = await db.rpc("ai_paid_bump", { lim: paidLimit }); if (b.data !== true) break; }
+      // stay inside this key's free budget: over it, try the next model (or the next provider when the budget is the whole key's)
+      const bud = budgetFor(p.name, model);
+      if (bud.items.length) { const t = await db.rpc("ai_take", { items: bud.items, est }); if (!t.error && t.data === false) { if (bud.perModel) continue; break; } }
       const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), images.length ? 40000 : 25000);
       try {
         const r = await fetch(p.url, { method: "POST", signal: ctl.signal,
@@ -180,6 +227,8 @@ Deno.serve(async (req) => {
         if (r.status === 404 || (r.status === 400 && /model/i.test(await r.clone().text().catch(() => "")))) { await restFor(`${p.name}:${model}`, 21600, "model not available"); continue; }
         if (!r.ok) { await restFor(`${p.name}:${model}`, 60, `error ${r.status}`); continue; }
         const d = await r.json();
+        const used = Number(d?.usage?.total_tokens) || 0;
+        if (bud.items.length && used) await db.rpc("ai_tokens", { keys: bud.items.map((i) => i.k), delta: used - est });
         // a basic answer that was cut off goes up to the next, bigger model
         if (!heavy && d?.choices?.[0]?.finish_reason === "length") { continue; }
         const text = String(d?.choices?.[0]?.message?.content ?? "").replace(/<think>[\s\S]*?<\/think>/g, "").trim();
