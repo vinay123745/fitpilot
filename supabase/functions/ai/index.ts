@@ -9,7 +9,7 @@
 // CLOUDFLARE_ACCOUNT_ID, ZAI_API_KEY, NVIDIA_API_KEY, LLM7_API_KEY, OPENROUTER_API_KEY, MODELSCOPE_API_KEY, GLM_API_KEY,
 // OLLAMA_API_KEY. Older keys still used if you have them: CEREBRAS_API_KEY, SAMBANOVA_API_KEY, HF_TOKEN, CHUTES_API_KEY.
 // Paid backups (capped by PAID_AI_DAILY_LIMIT): DEEPSEEK_API_KEY, OPENROUTER_PAID=true (every major model through one
-// key), OPENAI_API_KEY (GPT), XAI_API_KEY (Grok). Plus AI_EXTRA_1..5_URL/_KEY/_MODEL for any OpenAI-compatible service.
+// key), ANTHROPIC_API_KEY (Claude; CLAUDE_FIRST=true puts it before the free keys), OPENAI_API_KEY (GPT), XAI_API_KEY (Grok). Plus AI_EXTRA_1..5_URL/_KEY/_MODEL for any OpenAI-compatible service.
 // Each provider tries its models in order (newest free ones first); a model a key can't use is skipped for 6 hours.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
@@ -26,7 +26,7 @@ const VISION: Record<string, string[]> = {
   nvidia: ["nvidia/nemotron-nano-12b-v2-vl", "meta/llama-4-maverick-17b-128e-instruct"],
   openrouter: ["nvidia/nemotron-nano-12b-v2-vl:free", "google/gemma-3-27b-it:free"],
   modelscope: ["Qwen/Qwen2.5-VL-72B-Instruct"],
-  deepseek: [], openrouterpaid: ["openrouter/auto"], openai: ["gpt-5.4-mini"], xai: ["grok-4.3"] };
+  deepseek: [], anthropic: ["claude-haiku-5-5", "claude-sonnet-5-5"], openrouterpaid: ["openrouter/auto"], openai: ["gpt-5.4-mini"], xai: ["grok-4.3"] };
 const env = (k: string, d = "") => (Deno.env.get(k) || d).trim();
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-fp-ticket", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, "Content-Type": "application/json" } });
@@ -61,6 +61,7 @@ function chain(): P[] {
     provider("hf", "https://router.huggingface.co/v1/chat/completions", ["openai/gpt-oss-120b", "deepseek-ai/DeepSeek-V3.1", "meta-llama/Llama-3.3-70B-Instruct", "zai-org/GLM-4.5"], false, "HF_TOKEN"),
     provider("chutes", "https://llm.chutes.ai/v1/chat/completions", ["deepseek-ai/DeepSeek-V3.1", "zai-org/GLM-4.5-Air", "openai/gpt-oss-120b"]),
     // paid backups last, held to PAID_AI_DAILY_LIMIT answers a day together
+    provider("anthropic", "https://api.anthropic.com/v1/chat/completions", ["claude-haiku-5-5", "claude-sonnet-5-5"], true, "ANTHROPIC_API_KEY"),
     provider("deepseek", "https://api.deepseek.com/chat/completions", ["deepseek-chat"], true),
     provider("openrouterpaid", "https://openrouter.ai/api/v1/chat/completions", ["openrouter/auto"], true, "OPENROUTER_API_KEY"),
     provider("openai", "https://api.openai.com/v1/chat/completions", ["gpt-5.4-mini", "gpt-5.4-nano"], true),
@@ -68,6 +69,8 @@ function chain(): P[] {
   ];
   if (!cf) c = c.filter((p) => p.name !== "cloudflare");
   if (env("OPENROUTER_PAID") !== "true") c = c.filter((p) => p.name !== "openrouterpaid");
+  // Claude answers first for everyone while CLAUDE_FIRST=true (still inside PAID_AI_DAILY_LIMIT), otherwise it's the first paid backup
+  if (env("CLAUDE_FIRST") === "true") c = [...c.filter((p) => p.name === "anthropic"), ...c.filter((p) => p.name !== "anthropic")];
   for (let i = 1; i <= 5; i++) {
     const u = env(`AI_EXTRA_${i}_URL`).replace(/\/$/, ""), m = env(`AI_EXTRA_${i}_MODEL`);
     if (u && m) c.push({ name: `extra${i}`, url: u.endsWith("/chat/completions") ? u : u + "/chat/completions", models: [m], key: env(`AI_EXTRA_${i}_KEY`), paid: false,
@@ -134,7 +137,7 @@ Deno.serve(async (req) => {
       try {
         const r = await fetch(p.url, { method: "POST", signal: ctl.signal,
           headers: { "Content-Type": "application/json", ...(p.key ? { Authorization: `Bearer ${p.key}` } : {}) },
-          body: JSON.stringify({ model, messages: msgs, temperature: 0.4, max_tokens: 1800, ...(asJson && p.name !== "cloudflare" ? { response_format: { type: "json_object" } } : {}) }) });
+          body: JSON.stringify({ model, messages: msgs, temperature: 0.4, max_tokens: 1800, ...(asJson && p.name !== "cloudflare" && p.name !== "anthropic" ? { response_format: { type: "json_object" } } : {}) }) });
         if (r.status === 429) { const ra = Number(r.headers.get("retry-after")) || 0; const daily = /day|daily|quota|exhaust/i.test(await r.text().catch(() => ""));
           await restFor(`${p.name}:${model}`, daily ? 1800 : Math.min(600, Math.max(60, ra)), daily ? "daily limit" : "busy"); continue; }
         if (r.status === 401 || r.status === 403) { await restFor(p.name, 3600, "key refused"); break; }
