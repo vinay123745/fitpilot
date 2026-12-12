@@ -1,5 +1,5 @@
 -- FitPilot online AI: who may ask how many questions.
---   Pro (and the trial): 20 prompts a day, then 1 rewarded ad = 1 prompt.
+--   Pro (and the trial): 50 prompts a day; Pro + Form Check and Pro + Unlimited Form Check: 100 a day; then 1 rewarded ad = 1 prompt.
 --   Free: every prompt costs 2 rewarded ads.
 -- The app never decides this itself: it asks the database for a prompt (start_prompt), gets a short-lived pass (ticket),
 -- and the AI function only answers with a valid pass. Days follow the person's own time zone.
@@ -32,20 +32,25 @@ grant select on public.ai_allowance to authenticated;
 
 -- the settings in one place
 create or replace function public.fp_ai_rules() returns jsonb language sql immutable set search_path = '' as
-$$ select '{"pro_daily": 20, "free_ads_per_prompt": 2, "pro_ads_per_prompt": 1, "max_ads_per_day": 60, "min_seconds_between_ads": 12}'::jsonb $$;
+$$ select '{"pro_daily": 50, "form_daily": 100, "free_ads_per_prompt": 2, "pro_ads_per_prompt": 1, "max_ads_per_day": 60, "min_seconds_between_ads": 12}'::jsonb $$;
 
 -- today in the person's time zone (India when unknown)
 create or replace function public.fp_today(uid uuid) returns date language sql stable security definer set search_path = '' as $$
   select (now() at time zone coalesce((select nullif(p.tz, '') from public.profiles p where p.id = uid and p.tz in (select name from pg_timezone_names)), 'Asia/Kolkata'))::date $$;
 
+-- the plan's prompts a day: free 0, Pro and the trial 50, both Form Check plans 100 (the app sends its plan as the tier)
+create or replace function public.fp_daily(tier text) returns int language sql immutable set search_path = '' as $$
+  select case when tier in ('form', 'formu') then (public.fp_ai_rules() ->> 'form_daily')::int
+              when tier in ('pro', 'trial') then (public.fp_ai_rules() ->> 'pro_daily')::int else 0 end $$;
+
 create or replace function public.fp_status(a public.ai_allowance, tier text) returns jsonb language sql stable set search_path = '' as $$
   select jsonb_build_object(
     'tier', tier,
-    'daily_left', case when tier in ('pro', 'trial') then greatest(0, (public.fp_ai_rules() ->> 'pro_daily')::int - coalesce(a.free_used, 0)) else 0 end,
-    'daily_total', case when tier in ('pro', 'trial') then (public.fp_ai_rules() ->> 'pro_daily')::int else 0 end,
+    'daily_left', greatest(0, public.fp_daily(tier) - coalesce(a.free_used, 0)),
+    'daily_total', public.fp_daily(tier),
     'credits', coalesce(a.credits, 0),
     'ads_partial', coalesce(a.ads_partial, 0),
-    'ads_per_prompt', case when tier in ('pro', 'trial') then (public.fp_ai_rules() ->> 'pro_ads_per_prompt')::int else (public.fp_ai_rules() ->> 'free_ads_per_prompt')::int end,
+    'ads_per_prompt', case when tier <> 'free' then (public.fp_ai_rules() ->> 'pro_ads_per_prompt')::int else (public.fp_ai_rules() ->> 'free_ads_per_prompt')::int end,
     'ads_left_today', greatest(0, (public.fp_ai_rules() ->> 'max_ads_per_day')::int - coalesce(a.ads_today, 0))) $$;
 
 create or replace function public.fp_row(uid uuid) returns public.ai_allowance language plpgsql security definer set search_path = '' as $$
@@ -61,7 +66,7 @@ create or replace function public.my_allowance(tier text) returns jsonb language
 declare uid uuid := auth.uid(); r public.ai_allowance;
 begin
   if uid is null then raise exception 'not signed in' using errcode = '28000'; end if;
-  if tier not in ('free', 'trial', 'pro') then tier := 'free'; end if;
+  if tier not in ('free', 'trial', 'pro', 'form', 'formu') then tier := 'free'; end if;
   r := public.fp_row(uid);
   return public.fp_status(r, tier);
 end $$;
@@ -71,9 +76,9 @@ create or replace function public.start_prompt(tier text) returns jsonb language
 declare uid uuid := auth.uid(); r public.ai_allowance; how text; t uuid; st jsonb;
 begin
   if uid is null then raise exception 'not signed in' using errcode = '28000'; end if;
-  if tier not in ('free', 'trial', 'pro') then tier := 'free'; end if;
+  if tier not in ('free', 'trial', 'pro', 'form', 'formu') then tier := 'free'; end if;
   r := public.fp_row(uid);
-  if tier in ('pro', 'trial') and r.free_used < (public.fp_ai_rules() ->> 'pro_daily')::int then
+  if r.free_used < public.fp_daily(tier) then
     update public.ai_allowance set free_used = free_used + 1 where user_id = uid and day = r.day returning * into r; how := 'daily';
   elsif r.credits > 0 then
     update public.ai_allowance set credits = credits - 1 where user_id = uid and day = r.day returning * into r; how := 'ad';
@@ -91,8 +96,8 @@ create or replace function public.ad_watched(tier text) returns jsonb language p
 declare uid uuid := auth.uid(); r public.ai_allowance; per int; rules jsonb := public.fp_ai_rules();
 begin
   if uid is null then raise exception 'not signed in' using errcode = '28000'; end if;
-  if tier not in ('free', 'trial', 'pro') then tier := 'free'; end if;
-  per := case when tier in ('pro', 'trial') then (rules ->> 'pro_ads_per_prompt')::int else (rules ->> 'free_ads_per_prompt')::int end;
+  if tier not in ('free', 'trial', 'pro', 'form', 'formu') then tier := 'free'; end if;
+  per := case when tier <> 'free' then (rules ->> 'pro_ads_per_prompt')::int else (rules ->> 'free_ads_per_prompt')::int end;
   r := public.fp_row(uid);
   if r.ads_today >= (rules ->> 'max_ads_per_day')::int then
     return public.fp_status(r, tier) || jsonb_build_object('ok', false, 'reason', 'daily_cap'); end if;
