@@ -10,7 +10,9 @@
 // OLLAMA_API_KEY, QWEN_API_KEY (Alibaba Model Studio; QWEN_BASE_URL for your region), SILICONFLOW_API_KEY, COHERE_API_KEY. Older keys still used if you have them: SAMBANOVA_API_KEY, HF_TOKEN, CHUTES_API_KEY.
 // Paid backups (capped by PAID_AI_DAILY_LIMIT): DEEPSEEK_API_KEY, OPENROUTER_PAID=true (every major model through one
 // key), ANTHROPIC_API_KEY (Claude; CLAUDE_FIRST=true puts it before the free keys), OPENAI_API_KEY (GPT), XAI_API_KEY (Grok). Plus AI_EXTRA_1..5_URL/_KEY/_MODEL for any OpenAI-compatible service.
-// Each provider tries its models in order (newest free ones first); a model a key can't use is skipped for 6 hours.
+// Each provider tries its models in order; a model a key can't use is skipped for 6 hours. Basic work (short chat, logging food,
+// quick answers) tries each provider's small models first and only moves up to bigger ones when needed; plans, meal photos
+// and long questions start with the big ones. The app sends task (its kind of request) or level (light / heavy).
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 
@@ -30,6 +32,14 @@ const VISION: Record<string, string[]> = {
   deepseek: [], anthropic: ["claude-haiku-5-5", "claude-sonnet-5-5"], openrouterpaid: ["openrouter/auto"], openai: ["gpt-5.4-mini"], xai: ["grok-4.3"] };
 // providers whose daily limit is for the whole key, not per model
 const WIDE = new Set(["openrouter", "llm7", "cohere", "siliconflow"]);
+// model size from its name: 0 small and fast, 1 normal, 2 big. Basic work starts on small models and only moves up when
+// a small one can't answer (busy, cut off, bad JSON); plans, photos and long questions start on the big ones.
+const BIG = /(ultra|large|opus|sonnet|qwen4|[-_]max|kimi|minimax|deepseek-v4-pro|-pro\b|medium|super|(119|120|122|235|397|405|480|550|671|675)b)/i;
+const SMALL = /(lite|nano|(^|[-_/])mini\b|micro|lightning|haiku|turbo|instant|small|ministral|nemo\b|r7b|granite|lfm|flint|muse-ember|a3b|a4b|(^|[-_/:])(1\.7|3|7|8|9|12|20|26|27|30|32|36)b)/i;
+const size = (m: string) => (BIG.test(m) ? 2 : SMALL.test(m) ? 0 : 1);
+// app task kinds that need the bigger models (everything else is basic work)
+const HEAVY_TASKS = new Set(["plan", "meals", "day", "custom", "coach", "strength", "sport", "profile"]);
+const HEAVY_WORDS = /\b(plan|program(me)?|schedule|week|analy[sz]e|compare|explain|why|diet|injur|periodi[sz])/i;
 const env = (k: string, d = "") => (Deno.env.get(k) || d).trim();
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-fp-ticket", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, "Content-Type": "application/json" } });
@@ -113,7 +123,7 @@ Deno.serve(async (req) => {
   const jwt = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
   const { data: u } = await db.auth.getUser(jwt);
   if (!u || !u.user) return json({ code: "signed_out", message: "Log in again to use the AI." }, 401);
-  let body: { messages?: { role: string; content: string }[]; json?: boolean; ticket?: string; images?: { mime?: string; data?: string }[] };
+  let body: { messages?: { role: string; content: string }[]; json?: boolean; ticket?: string; images?: { mime?: string; data?: string }[]; task?: string; level?: string };
   try { body = await req.json(); } catch { return json({ code: "bad_request", message: "Bad request." }, 400); }
   const ticket = req.headers.get("x-fp-ticket") || body.ticket || "";
   const turns = (body.messages || []).filter((t) => t && typeof t.content === "string").slice(-20)
@@ -131,6 +141,12 @@ Deno.serve(async (req) => {
   if (ok.error || ok.data !== true) return json({ code: "no_prompt", message: "Get a prompt first: watch an ad or wait for tomorrow." }, 402);
 
   const asJson = !!body.json;
+  // basic or heavy: the app can say (level), else its task kind decides, else the question itself
+  const lastQ = String(turns[turns.length - 1].content);
+  const heavy = body.level === "heavy" ? true : body.level === "light" ? false
+    : images.length > 0 || HEAVY_TASKS.has(String(body.task || "")) || JSON.stringify(turns).length > 3000 || turns.length > 8 || (lastQ.length > 300 && HEAVY_WORDS.test(lastQ));
+  const tier = heavy ? "heavy" : "light";
+  const byTier = (list: string[]) => list.map((m, i) => ({ m, i, s: size(m) })).sort((a, b) => (heavy ? b.s - a.s : a.s - b.s) || a.i - b.i).map((x) => x.m);
   const msgs: { role: string; content: unknown }[] = [{ role: "system", content: SYSTEM + (asJson ? " Reply with one valid JSON value only: no prose, no code fences." : "") }, ...turns];
   if (images.length) { const last = msgs[msgs.length - 1]; last.content = [{ type: "text", text: String(last.content) }, ...images]; }
 
@@ -146,7 +162,7 @@ Deno.serve(async (req) => {
   for (const p of usable) {
     if (resting.has(p.name)) continue;
     if (Date.now() - started > 50000) break;   // keep the whole request under a minute
-    for (const model of images.length ? p.vision : p.models) {
+    for (const model of byTier(images.length ? p.vision : p.models)) {
       if (resting.has(`${p.name}:${model}`)) continue;
       if (Date.now() - started > 50000) break;
       if (p.paid) { const b = await db.rpc("ai_paid_bump", { lim: paidLimit }); if (b.data !== true) break; }
@@ -164,10 +180,12 @@ Deno.serve(async (req) => {
         if (r.status === 404 || (r.status === 400 && /model/i.test(await r.clone().text().catch(() => "")))) { await restFor(`${p.name}:${model}`, 21600, "model not available"); continue; }
         if (!r.ok) { await restFor(`${p.name}:${model}`, 60, `error ${r.status}`); continue; }
         const d = await r.json();
+        // a basic answer that was cut off goes up to the next, bigger model
+        if (!heavy && d?.choices?.[0]?.finish_reason === "length") { continue; }
         const text = String(d?.choices?.[0]?.message?.content ?? "").replace(/<think>[\s\S]*?<\/think>/g, "").trim();
         if (!text) { await restFor(`${p.name}:${model}`, 60, "empty answer"); continue; }
-        if (asJson) { try { return json({ value: parseJson(text), via: p.name }); } catch { continue; } }
-        return json({ text, via: p.name });
+        if (asJson) { try { return json({ value: parseJson(text), via: p.name, model, tier }); } catch { continue; } }
+        return json({ text, via: p.name, model, tier });
       } catch (_e) {
         await restFor(`${p.name}:${model}`, 60, "timeout or network");
       } finally { clearTimeout(timer); }

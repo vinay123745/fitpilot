@@ -296,12 +296,12 @@ def fp_run(kind, data, messages, lang):
   function withEngine(base) {
     const s = async (input, opts = {}) => {
       const { task, ...rest } = opts;   // Claude's AI gets the request as before; the task tag is only for the engine
-      if (base) { try { return await base(input, rest); } catch (e) { const r = await engineAnswer(input, opts); if (r && r.text) { await streamOut(r.text, opts); return { text: r.text, truncated: false }; } throw e; } }
+      if (base) { try { return await base(input, base.wantsTask ? opts : rest); } catch (e) { const r = await engineAnswer(input, opts); if (r && r.text) { await streamOut(r.text, opts); return { text: r.text, truncated: false }; } throw e; } }
       return sample(input, opts);
     };
     s.json = async (input, opts = {}) => {
       const { task, ...rest } = opts;
-      if (base) { try { return await base.json(input, rest); } catch (e) { const r = await engineAnswer(input, opts); if (r && "value" in r) return r.value; throw e; } }
+      if (base) { try { return await base.json(input, base.wantsTask ? opts : rest); } catch (e) { const r = await engineAnswer(input, opts); if (r && "value" in r) return r.value; throw e; } }
       return sample.json(input, opts);
     };
     s.limits = base && base.limits ? base.limits.bind(base) : sample.limits;
@@ -355,10 +355,12 @@ def fp_run(kind, data, messages, lang):
     const C = window.__fpCloud, t = window.__fpTicket, imgs = opts.images ? [].concat(opts.images).slice(0, 4) : [];
     if (!C || !t) throw imgs.length ? { code: "images_unavailable", message: "Photo reading needs an internet connection." } : { code: "unavailable", message: "No prompt to spend." };
     const images = []; for (const b of imgs) images.push({ mime: b.type || "image/jpeg", data: await toB64(b) });
-    return C.ai({ messages: turnsOf(input), json: !!asJson, ticket: t, ...(images.length ? { images } : {}) });
+    // task tells the AI function what this is, so basic work goes to small fast models and plans to the big ones
+    return C.ai({ messages: turnsOf(input), json: !!asJson, ticket: t, task: (opts.task && opts.task.kind) || "", ...(images.length ? { images } : {}) });
   };
   const cloud = async (input, opts = {}) => { const r = await cloudCall(input, false, opts); if (opts.onText) { try { opts.onText({ text: r.text, delta: "" }); } catch {} } return { text: r.text, truncated: false }; };
   cloud.json = async (input, opts = {}) => (await cloudCall(input, true, opts)).value;
+  cloud.wantsTask = true;   // Calros's own AI function uses the task tag to pick small or big models
   const nativeSample = withEngine(cloud);
   nativeSample.limits = async () => ({ maxPromptBytes: 65536, images: { maxCount: 4, maxInputBytes: 2e7, mediaTypes: ["image/jpeg", "image/png", "image/webp"] } });
   // saving a file (Download my data, the progress image) goes through the real viewer, which asks before saving
