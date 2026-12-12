@@ -1120,6 +1120,37 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .chip { border: 1.5px solid var(--line); background: var(--raised); border-radius: 999px; padding: 7px 13px; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .chip .icon { width: 15px; height: 15px; color: var(--muted); }
 .chip[aria-pressed="true"] { border-color: var(--brand-ink); background: var(--brand-soft); }
+/* ---- Form Check ---- */
+.fc-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.fc-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.fc-row .btn { width: 100%; padding: 0 10px; gap: 6px; }
+.fc-prev, .fc-out { width: 100%; max-height: 420px; border-radius: 14px; background: #000; }
+.fc-busy { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 14px; }
+.fc-err { color: var(--bad, #c0392b); font-weight: 600; font-size: 14px; margin: 0; }
+.fc-stills { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.fc-still { width: 100%; height: auto; border-radius: 10px; background: #000; }
+.fc-tw { overflow-x: auto; margin: 0 -4px; }
+.fc-t { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fc-t th { text-align: left; font-size: 11px; color: var(--muted); font-weight: 700; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.fc-t td { padding: 8px; border-bottom: 1px solid var(--line); font-weight: 600; }
+.fc-t .fc-loss td { color: var(--muted); font-weight: 500; border-bottom: 0; }
+.fc-score { font-size: 40px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.fc-score small { font-size: 14px; color: var(--muted); font-weight: 600; margin-left: 2px; }
+.fc-score.hi, .fc-pill.hi { color: #13915a; } .fc-score.mid, .fc-pill.mid { color: #b9851a; } .fc-score.lo, .fc-pill.lo { color: #c9412f; }
+.fc-rep { border-top: 1px solid var(--line); padding-top: 8px; }
+.fc-rep summary { display: flex; justify-content: space-between; align-items: center; cursor: pointer; list-style: none; padding: 4px 0; }
+.fc-pill { font-weight: 800; font-size: 18px; font-variant-numeric: tabular-nums; }
+.fc-checks { list-style: none; margin: 6px 0 4px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.fc-checks li { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
+.fc-checks .caption { text-align: right; max-width: 48%; }
+.fc-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; background: var(--muted); }
+.fc-checks .ok .fc-dot { background: #1fae6b; } .fc-checks .no .fc-dot { background: #e2493a; }
+.fc-sum { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px; }
+.fc-good, .fc-fix { display: flex; gap: 8px; margin: 0; font-size: 14px; line-height: 20px; font-weight: 500; }
+.fc-good .icon { color: #1fae6b; flex: none; } .fc-fix .icon { color: #b9851a; flex: none; }
+.fc-lines { margin: 0; padding-left: 18px; font-size: 14px; line-height: 20px; display: flex; flex-direction: column; gap: 4px; }
+.fc-rep-img { width: 100%; border-radius: 12px; border: 1px solid var(--line); }
+
 input, textarea { font: inherit; color: var(--ink); background: var(--raised); border: 1.5px solid var(--line); border-radius: var(--r-md); padding: 12px 14px; width: 100%; min-width: 0; min-height: 50px; }
 input:focus, textarea:focus { border-color: var(--brand-ink); outline: none; box-shadow: 0 0 0 1px var(--brand); }
 textarea { min-height: 170px; border-radius: var(--r-lg); padding: 16px; resize: none; }
@@ -5052,7 +5083,7 @@ function renderShareSheet(L) {
 // The menu shows one entry per group; each group opens a page with its features as tiles.
 const NAV_GROUPS = [
   ["plan", "Workouts & coach", "dumbbell", "Your workout plan, with the AI coach inside it.", [
-    ["plan", "dumbbell", "Workout Plan", "Your workouts, meals and AI coach"], ["notes", "edit", "Notebook", "Daily logs, workout notes and to-dos"]]],
+    ["plan", "dumbbell", "Workout Plan", "Your workouts, meals and AI coach"], ["form", "camera", "Form Check", "Film a set: every rep measured and graded"], ["notes", "edit", "Notebook", "Daily logs, workout notes and to-dos"]]],
   ["food", "Food & nutrition", "leaf", "What to eat, on any budget, and your daily targets.", [
     ["nutrition", "leaf", "Nutrition & Budget Diet", "What to eat, and a low-cost day of meals"]]],
   ["training", "Training & habits", "dumbbell", "Your lifts, your daily habits and Autopilot.", [
@@ -7655,7 +7686,7 @@ function formHtml(name, key, open) { const f = formFor(name), m = moveFor(name);
       <span class="caption"><span class="mkey main"></span><span>Main</span> <span class="mkey"></span><span>Also works</span></span></div>` : ""}
     <div class="fsec"><span class="label">Perfect form, step by step</span><ol>${f.steps.map(x => `<li>${esc(x)}</li>`).join("")}</ol></div>
     <p class="fhow"><strong>Breathing:</strong> ${esc(m.how[0])}</p><p class="fhow"><strong>Tempo:</strong> ${esc(m.how[1])}</p>
-    <p class="avoid"><strong>Avoid:</strong> ${esc(f.avoid)}</p></div></details>`; }
+    <p class="avoid"><strong>Avoid:</strong> ${esc(f.avoid)}</p>${fcExFor(name) ? `<button class="btn ghost sm" data-fcopen="${fcExFor(name)}" style="align-self:flex-start">${ic("camera")}Check my form on video</button>` : ""}</div></details>`; }
 
 // FP3D-BEGIN: the cable lateral raise in 3D, built only from three.js shapes (no image files).
 // fp3dLateralRaise(THREE, OrbitControls, element, opts) draws it into element and returns { dispose, groups, setSection }.
@@ -11395,6 +11426,669 @@ function spark(vals, w = 96, h = 28) {
   const pts = vals.map((v, i) => `${(i / (vals.length - 1) * (w - 4) + 2).toFixed(1)},${(h - 3 - (v - mn) / sp * (h - 6)).toFixed(1)}`).join(" ");
   return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="var(--brand)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 }
+// ================= Form Check: film a set from the side, every rep measured, graded, drawn on and reported =================
+// Pose tracking runs on the phone (MediaPipe Pose, inside the app); nothing about the video leaves the device.
+const FC_POSE_VER = "0.5.1675469404";
+const fcBase = () => window.__FC_BASE || (window.__FP_NATIVE ? "vendor/mediapipe-pose/" : `https://cdn.jsdelivr.net/npm/@mediapipe/pose@${FC_POSE_VER}/`);
+const FC = { ex: "squat", file: null, url: null, height: null, client: "", brand: "", busy: null, res: null, vids: {}, report: null, err: null };
+const FC_SRC = {   // the coaching pages the eight checks of each lift were written from
+  squat: [["NSCA / Human Kinetics: Squat technique", "https://us.humankinetics.com/blogs/strength-conditioning-fitness/squat-technique"], ["NASM: Squat misconceptions", "https://blog.nasm.org/newletter/diving-deeper-squat-common-misconceptions"], ["Back squat technique review (PMC)", "https://pmc.ncbi.nlm.nih.gov/articles/PMC4262933"]],
+  deadlift: [["University of Sussex: Barbell deadlift", "https://www.sussex.ac.uk/sport/documents/barbell-deadlift.pdf"], ["StrongLifts: How to deadlift", "https://stronglifts.com/deadlift/"], ["Life Time: Deadlift set-up", "https://experiencelife.lifetime.life/article/how-to-set-up-a-barbell-deadlift/"]],
+  press: [["CrossFit: The press series", "https://www.crossfit.com/essentials/the-push-press"], ["CSCCa (JMU): Push press technique", "https://educ.jmu.edu/~strength/CSCCA/CSCCa_ex_tech_Push_Press.htm"], ["NSCA: Push jerk", "https://nsca.com/education/articles/kinetic-select/push-jerk"]],
+  pushpress: [["CrossFit: The push press", "https://www.crossfit.com/essentials/the-push-press"], ["CSCCa (JMU): Push press technique", "https://educ.jmu.edu/~strength/CSCCA/CSCCa_ex_tech_Push_Press.htm"], ["NSCA: Push jerk", "https://nsca.com/education/articles/kinetic-select/push-jerk"]],
+  pushup: [["NASM: Push-up", "https://www.nasm.org/resource-center/exercise-library/push-up"], ["ACE: Master the push-up", "https://www.acefitness.org/resources/pros/expert-articles/5553/4-moves-to-help-you-master-the-push-up/"], ["CrossFit: The push-up revisited", "https://crossfit.com/pro-coach/the-lowly-push-up-revisited"]],
+};
+// lin: 1 when v is at or past `good`, 0 at or past `bad`, straight line between (works for either direction)
+const fcLin = (v, good, bad) => v == null || isNaN(v) ? null : good > bad ? (v >= good ? 1 : v <= bad ? 0 : (v - bad) / (good - bad)) : (v <= good ? 1 : v >= bad ? 0 : (bad - v) / (bad - good));
+const fcBand = (v, lo, hi, loBad, hiBad) => v == null ? null : v < lo ? fcLin(v, lo, loBad) : v > hi ? fcLin(v, hi, hiBad) : 1;
+const fcR0 = (v) => Math.round(v), fcR1 = (v) => Math.round(v * 10) / 10;
+// The five lifts. bar: the point that stands for the bar. startHigh: the rep starts standing tall (squat, push-up) instead of from the floor / the shoulders.
+// Each check: k id, n name, w weight, seg (body lines it turns red), v(rep) the measured value, s(v) 0..1, show(v) words, good / fix in plain words.
+const FC_EX = {
+  squat: { name: "Back squat", short: "Squat", bar: "sh", startHigh: true, phases: ["down", "bottom", "up", "top"], ghost: "squat", gapJ: ["kn", "hip", "sh"],
+    checks: [
+      { k: "depth", n: "Depth: hip crease to knee level", w: 1.5, seg: ["th"], v: (r) => r.at(r.b, "hipBelowKnee"), s: (v) => fcLin(v, 0, -12), show: (v) => v >= 0 ? `${fcR0(v)} cm below the knee` : `${fcR0(-v)} cm above the knee`,
+        good: "You squatted to depth: your hips went down to knee level.", fix: "Sit lower: let your hips drop until the crease of your hip is level with the top of your knee.", cue: "Sit lower, hips to knee level",
+        drills: [["Goblet squat to a low box", 3, "8"], ["Pause squat (2 s at the bottom), light", 3, "5"], ["Deep squat hold with a support", 3, "30 s"]] },
+      { k: "lockout", n: "Stand all the way up", w: 1, seg: ["sk", "th"], v: (r) => r.at(r.k, "knee"), s: (v) => fcLin(v, 165, 145), show: (v) => `knee ${fcR0(v)}° at the top`,
+        good: "You finished every rep standing fully tall.", fix: "Finish each rep: squeeze your glutes and straighten your knees at the top.", cue: "Stand tall at the top",
+        drills: [["Glute bridge with a 2 s squeeze", 3, "12"], ["Tempo squat, light", 3, "6"], ["Wall sit", 3, "40 s"]] },
+      { k: "lean", n: "Chest up at the bottom", w: 1, seg: ["to"], v: (r) => r.at(r.b, "lean"), s: (v) => fcLin(v, 45, 65), show: (v) => `${fcR0(v)}° of forward lean`,
+        good: "Your chest stayed up at the bottom.", fix: "Keep your chest up: brace your stomach and push your knees out as you sit down, so your back stays more upright.", cue: "Chest up, brace hard",
+        drills: [["Goblet squat", 3, "10"], ["Front squat, light", 3, "6"], ["Bird dog", 3, "8 each side"]] },
+      { k: "midfoot", n: "Bar over the middle of the foot", w: 1, seg: ["to"], v: (r) => r.at(r.b, "barMid"), s: (v) => fcLin(Math.abs(v), 6, 15), show: (v) => `${fcR0(Math.abs(v))} cm ${v > 0 ? "in front of" : "behind"} mid-foot`,
+        good: "The bar stayed over the middle of your foot, where it balances best.", fix: "Keep the bar over mid-foot: spread your weight over the whole foot, not your toes or heels.", cue: "Bar over mid-foot",
+        drills: [["Goblet squat with a 3 s lowering", 3, "8"], ["Heels-down squat to a box", 3, "8"], ["Calf and ankle stretch", 2, "45 s each side"]] },
+      { k: "path", n: "Straight bar path", w: 1, seg: ["to"], v: (r) => r.drift("bar", r.s, r.e), s: (v) => fcLin(v, 8, 18), show: (v) => `bar moved ${fcR0(v)} cm sideways`,
+        good: "The bar moved in a straight up-and-down line.", fix: "Move the bar straight up and down: drive your back up into the bar instead of letting it drift forward.", cue: "Straight up and down",
+        drills: [["Tempo squat (3 s down)", 3, "6"], ["Box squat", 3, "6"], ["Plank", 3, "40 s"]] },
+      { k: "heels", n: "Heels stay down", w: 1, seg: ["sk"], v: (r) => r.rise("heel", r.s, r.e), s: (v) => fcLin(v, 1.5, 5), show: (v) => `heel lifted ${fcR1(v)} cm`,
+        good: "Your heels stayed flat on the floor.", fix: "Keep your heels down: sit back a little more and keep your weight in the middle of your foot.", cue: "Heels down",
+        drills: [["Ankle rocks against a wall", 2, "12 each side"], ["Goblet squat with heels on the floor", 3, "8"], ["Calf stretch", 2, "45 s each side"]] },
+      { k: "tempo", n: "Controlled way down", w: 1, seg: ["th"], v: (r) => r.ecc, s: (v) => fcLin(v, 1.0, 0.4), show: (v) => `${fcR1(v)} s down`,
+        good: "You lowered under control.", fix: "Slow the way down: take about 2 seconds to lower instead of dropping.", cue: "2 seconds down",
+        drills: [["Tempo squat (3 s down)", 3, "6"], ["Pause squat", 3, "5"], ["Goblet squat", 3, "10"]] },
+      { k: "together", n: "Hips and chest rise together", w: 1, seg: ["to", "th"], v: (r) => r.at(r.mid, "lean") - r.at(r.b, "lean"), s: (v) => fcLin(v, 8, 20), show: (v) => v > 0 ? `chest dropped ${fcR0(v)}° as you stood` : "chest rose with the hips",
+        good: "Your hips and chest rose together out of the bottom.", fix: "Lead with your chest out of the bottom: push your upper back into the bar so your hips don't shoot up first.", cue: "Chest leads the way up",
+        drills: [["Pause squat", 3, "4"], ["Front squat, light", 3, "6"], ["Back extension", 3, "12"]] },
+    ] },
+  deadlift: { name: "Deadlift", short: "Deadlift", bar: "wr", startHigh: false, phases: ["pull", "lockout", "lower", "floor"], ghost: "deadlift", gapJ: ["hip", "sh", "wr"],
+    checks: [
+      { k: "start", n: "Bar over mid-foot at the start", w: 1, seg: ["ua", "fa"], v: (r) => r.at(r.s, "wrMid"), s: (v) => fcLin(Math.abs(v), 5, 14), show: (v) => `${fcR0(Math.abs(v))} cm ${v > 0 ? "in front of" : "behind"} mid-foot`,
+        good: "You set up with the bar over the middle of your foot.", fix: "Start with the bar over mid-foot: about 3 cm from your shins before you bend down.", cue: "Bar over mid-foot",
+        drills: [["Deadlift set-up practice, empty bar", 3, "5"], ["Romanian deadlift, light", 3, "8"], ["Rack pull", 3, "5"]] },
+      { k: "shoulders", n: "Shoulders just over the bar", w: 1, seg: ["to"], v: (r) => r.at(r.s, "shOverBar"), s: (v) => fcBand(v, -2, 12, -12, 22), show: (v) => v >= 0 ? `shoulders ${fcR0(v)} cm in front of the bar` : `shoulders ${fcR0(-v)} cm behind the bar`,
+        good: "Your shoulders started just over the bar.", fix: "Start with your shoulders a little in front of the bar and your arms straight down.", cue: "Shoulders over the bar",
+        drills: [["Deadlift set-up practice", 3, "5"], ["Paused deadlift just off the floor", 3, "3"], ["Romanian deadlift", 3, "8"]] },
+      { k: "hips", n: "Hips between knees and shoulders", w: 1, seg: ["th", "to"], v: (r) => r.at(r.s, "hipAboveKnee"), s: (v) => fcLin(v, 5, -5), show: (v) => v >= 0 ? `hips ${fcR0(v)} cm above the knees` : `hips ${fcR0(-v)} cm below the knees`,
+        good: "Your hips started in the right spot, above your knees and below your shoulders.", fix: "Set your hips higher: this is a pull, not a squat. Hips above knees, shoulders above hips.", cue: "Hips up, it's not a squat",
+        drills: [["Romanian deadlift", 3, "8"], ["Kettlebell deadlift", 3, "10"], ["Hip hinge with a dowel", 2, "10"]] },
+      { k: "close", n: "Bar stays close", w: 1, seg: ["ua", "fa"], v: (r) => r.maxAbs("wrMid", r.s, r.k), s: (v) => fcLin(v, 6, 14), show: (v) => `bar drifted up to ${fcR0(v)} cm from mid-foot`,
+        good: "The bar stayed close to your legs all the way up.", fix: "Keep the bar close: drag it up your shins and thighs.", cue: "Drag it up your legs",
+        drills: [["Romanian deadlift (bar on thighs)", 3, "8"], ["Straight-arm pulldown", 3, "12"], ["Paused deadlift at the knee", 3, "3"]] },
+      { k: "together", n: "Hips and shoulders rise together", w: 1.5, seg: ["to", "th"], v: (r) => r.at(r.kneeT, "lean") - r.at(r.s, "lean"), s: (v) => fcLin(v, 10, 22), show: (v) => v > 0 ? `hips rose first (${fcR0(v)}° more lean)` : "hips and shoulders rose together",
+        good: "Your hips and shoulders rose at the same speed.", fix: "Push the floor away with your legs so your hips and shoulders rise together, instead of hips first.", cue: "Push the floor away",
+        drills: [["Paused deadlift just off the floor", 3, "3"], ["Deficit deadlift, light", 3, "5"], ["Goblet squat", 3, "10"]] },
+      { k: "hipLock", n: "Hips fully locked out", w: 1, seg: ["to", "th"], v: (r) => r.at(r.k, "hipAng"), s: (v) => fcLin(v, 168, 150), show: (v) => `hip ${fcR0(v)}° at the top`,
+        good: "You finished with your hips fully through.", fix: "Finish the lift: squeeze your glutes and stand tall at the top.", cue: "Squeeze glutes at the top",
+        drills: [["Hip thrust", 3, "10"], ["Rack pull", 3, "5"], ["Glute bridge", 3, "12"]] },
+      { k: "kneeLock", n: "Knees locked at the top", w: 1, seg: ["sk", "th"], v: (r) => r.at(r.k, "knee"), s: (v) => fcLin(v, 168, 150), show: (v) => `knee ${fcR0(v)}° at the top`,
+        good: "You locked your knees at the top.", fix: "Straighten your knees fully at the top of each rep.", cue: "Knees straight at the top",
+        drills: [["Rack pull", 3, "5"], ["Romanian deadlift", 3, "8"], ["Glute bridge", 3, "12"]] },
+      { k: "noLean", n: "No leaning back at the top", w: 1, seg: ["to"], v: (r) => r.at(r.k, "lean"), s: (v) => fcLin(v, -8, -20), show: (v) => v < 0 ? `${fcR0(-v)}° leaning back` : "stood straight",
+        good: "You stood straight at the top without leaning back.", fix: "Stand straight at the top: no need to lean back, just squeeze your glutes.", cue: "Stand straight, don't lean back",
+        drills: [["Plank", 3, "40 s"], ["Dead bug", 3, "8 each side"], ["Rack pull", 3, "5"]] },
+    ] },
+  press: { name: "Overhead press", short: "Press", bar: "wr", startHigh: false, phases: ["press", "lockout", "lower", "rack"], ghost: "press", gapJ: ["wr", "el", "hip"],
+    checks: [
+      { k: "rack", n: "Bar starts at the shoulders", w: 1, seg: ["ua", "fa"], v: (r) => r.at(r.s, "elbow"), s: (v) => fcLin(v, 85, 115), show: (v) => `elbow ${fcR0(v)}° at the start`,
+        good: "Each rep started from the shoulders.", fix: "Start each rep from your shoulders: lower the bar all the way to your collarbone.", cue: "Bar to the collarbone",
+        drills: [["Press from a dead stop at the shoulders", 3, "5"], ["Front rack hold", 3, "20 s"], ["Wall slides", 2, "10"]] },
+      { k: "lockout", n: "Arms fully locked out", w: 1.5, seg: ["ua", "fa"], v: (r) => r.at(r.k, "elbow"), s: (v) => fcLin(v, 165, 140), show: (v) => `elbow ${fcR0(v)}° at the top`,
+        good: "You locked your arms out fully overhead.", fix: "Finish overhead: straighten your arms and push your head through so the bar is over your ears.", cue: "Lock out, head through",
+        drills: [["Overhead hold, light", 3, "20 s"], ["Dumbbell press", 3, "10"], ["Pike push-up", 3, "8"]] },
+      { k: "overMid", n: "Bar over mid-foot at the top", w: 1, seg: ["ua", "fa"], v: (r) => r.at(r.k, "wrMid"), s: (v) => fcLin(Math.abs(v), 6, 15), show: (v) => `${fcR0(Math.abs(v))} cm ${v > 0 ? "in front of" : "behind"} mid-foot`,
+        good: "The bar finished stacked over your mid-foot.", fix: "Finish with the bar over the middle of your foot, not in front of your face.", cue: "Bar over mid-foot",
+        drills: [["Overhead hold", 3, "20 s"], ["Wall slides", 2, "10"], ["Landmine press", 3, "10"]] },
+      { k: "path", n: "Straight bar path", w: 1, seg: ["fa"], v: (r) => r.drift("wr", r.s, r.k), s: (v) => fcLin(v, 10, 20), show: (v) => `bar moved ${fcR0(v)} cm sideways`,
+        good: "The bar travelled in a straight line.", fix: "Press straight up: move your head back a little so the bar can go up in a straight line.", cue: "Chin back, straight up",
+        drills: [["Press with a 2 s pause at the forehead", 3, "5"], ["Dumbbell press", 3, "10"], ["Wall slides", 2, "10"]] },
+      { k: "lean", n: "No leaning back", w: 1, seg: ["to"], v: (r) => r.min("lean", r.s, r.e), s: (v) => fcLin(v, -10, -22), show: (v) => v < 0 ? `${fcR0(-v)}° leaning back` : "no lean back",
+        good: "Your body stayed straight without leaning back.", fix: "Stop leaning back: squeeze your glutes and brace your stomach so your back stays straight.", cue: "Glutes tight, ribs down",
+        drills: [["Plank", 3, "40 s"], ["Half-kneeling press", 3, "8 each side"], ["Dead bug", 3, "8 each side"]] },
+      { k: "strict", n: "Strict: no leg drive", w: 1, seg: ["sk", "th"], v: (r) => r.min("knee", r.s, r.k), s: (v) => fcLin(v, 165, 145), show: (v) => `knees bent to ${fcR0(v)}°`,
+        good: "You kept it strict with straight legs.", fix: "Keep your knees locked: in a strict press only the arms move the bar.", cue: "Legs locked",
+        drills: [["Seated dumbbell press", 3, "10"], ["Half-kneeling press", 3, "8 each side"], ["Plank", 3, "40 s"]] },
+      { k: "tempo", n: "Controlled way down", w: 1, seg: ["fa"], v: (r) => r.ecc, s: (v) => fcLin(v, 0.8, 0.3), show: (v) => `${fcR1(v)} s down`,
+        good: "You lowered the bar under control.", fix: "Lower the bar slowly, about 1 to 2 seconds, instead of letting it fall.", cue: "Slow on the way down",
+        drills: [["Tempo press (3 s down)", 3, "5"], ["Dumbbell press", 3, "10"], ["Overhead hold", 3, "20 s"]] },
+      { k: "heels", n: "Feet flat", w: 1, seg: ["sk"], v: (r) => r.rise("heel", r.s, r.e), s: (v) => fcLin(v, 1.5, 5), show: (v) => `heel lifted ${fcR1(v)} cm`,
+        good: "Your feet stayed flat on the floor.", fix: "Keep your whole foot on the floor and your weight in the middle of your foot.", cue: "Feet flat",
+        drills: [["Calf stretch", 2, "45 s each side"], ["Overhead hold", 3, "20 s"], ["Plank", 3, "40 s"]] },
+    ] },
+  pushpress: { name: "Push press", short: "Push press", bar: "wr", startHigh: false, phases: ["dip", "press", "lockout", "lower"], ghost: "pushpress", gapJ: ["wr", "hip", "kn"],
+    checks: [
+      { k: "dip", n: "Dip depth: knee bend", w: 1.5, seg: ["sk", "th"], v: (r) => r.at(r.dip, "knee"), s: (v) => fcBand(v, 125, 160, 105, 175), show: (v) => `knee ${fcR0(v)}° in the dip`,
+        good: "Your dip was the right depth: a short, quick knee bend.", fix: v => v > 160 ? "Dip a little deeper: bend your knees about a quarter of the way down." : "Shorten the dip: just a quick quarter bend of the knees, not a squat.", cue: "Short, quick dip",
+        drills: [["Dip and drive with an empty bar", 3, "6"], ["Jump squat", 3, "5"], ["Push press, light", 3, "5"]] },
+      { k: "upright", n: "Torso upright in the dip", w: 1, seg: ["to"], v: (r) => r.maxAbs("lean", r.s, r.dip), s: (v) => fcLin(v, 10, 22), show: (v) => `${fcR0(v)}° of lean in the dip`,
+        good: "Your torso stayed upright as you dipped.", fix: "Dip straight down: keep your chest tall and bend at the knees, not the hips.", cue: "Dip straight down",
+        drills: [["Dip with your back against a wall", 3, "6"], ["Front rack hold", 3, "20 s"], ["Plank", 3, "40 s"]] },
+      { k: "heelsDip", n: "Heels down in the dip", w: 1, seg: ["sk"], v: (r) => r.rise("heel", r.s, r.dip), s: (v) => fcLin(v, 1.5, 5), show: (v) => `heel lifted ${fcR1(v)} cm in the dip`,
+        good: "Your heels stayed down through the dip.", fix: "Keep your heels down in the dip, then drive through the whole foot.", cue: "Heels down, then drive",
+        drills: [["Dip and hold 1 s", 3, "6"], ["Calf stretch", 2, "45 s each side"], ["Goblet squat", 3, "8"]] },
+      { k: "legs", n: "Legs finish the drive", w: 1, seg: ["sk", "th"], v: (r) => r.at(r.k, "knee"), s: (v) => fcLin(v, 168, 150), show: (v) => `knee ${fcR0(v)}° at the top`,
+        good: "Your legs finished straight as the bar went up.", fix: "Finish the leg drive: straighten your knees hard before your arms take over.", cue: "Snap the knees straight",
+        drills: [["Jump squat", 3, "5"], ["Push press, light", 3, "5"], ["Calf raise", 3, "12"]] },
+      { k: "lockout", n: "Arms fully locked out", w: 1.5, seg: ["ua", "fa"], v: (r) => r.at(r.k, "elbow"), s: (v) => fcLin(v, 165, 140), show: (v) => `elbow ${fcR0(v)}° at the top`,
+        good: "You locked the bar out fully overhead.", fix: "Lock your arms out at the top and push your head through.", cue: "Lock out, head through",
+        drills: [["Overhead hold", 3, "20 s"], ["Strict press", 3, "6"], ["Pike push-up", 3, "8"]] },
+      { k: "overMid", n: "Bar over mid-foot at the top", w: 1, seg: ["ua", "fa"], v: (r) => r.at(r.k, "wrMid"), s: (v) => fcLin(Math.abs(v), 6, 15), show: (v) => `${fcR0(Math.abs(v))} cm ${v > 0 ? "in front of" : "behind"} mid-foot`,
+        good: "The bar finished over your mid-foot.", fix: "Finish with the bar over the middle of your foot, over your ears.", cue: "Bar over mid-foot",
+        drills: [["Overhead hold", 3, "20 s"], ["Wall slides", 2, "10"], ["Strict press", 3, "6"]] },
+      { k: "path", n: "Straight bar path", w: 1, seg: ["fa"], v: (r) => r.drift("wr", r.s, r.k), s: (v) => fcLin(v, 10, 20), show: (v) => `bar moved ${fcR0(v)} cm sideways`,
+        good: "The bar went straight up.", fix: "Drive the bar straight up: move your chin back so the bar clears your face.", cue: "Chin back, straight up",
+        drills: [["Push press with a pause in the dip", 3, "4"], ["Strict press", 3, "6"], ["Wall slides", 2, "10"]] },
+      { k: "noLean", n: "No leaning back at the top", w: 1, seg: ["to"], v: (r) => r.at(r.k, "lean"), s: (v) => fcLin(v, -8, -20), show: (v) => v < 0 ? `${fcR0(-v)}° leaning back` : "stood straight",
+        good: "You stood straight under the bar.", fix: "Stand straight under the bar: squeeze your glutes and keep your ribs down.", cue: "Ribs down, glutes tight",
+        drills: [["Plank", 3, "40 s"], ["Dead bug", 3, "8 each side"], ["Overhead hold", 3, "20 s"]] },
+    ] },
+  pushup: { name: "Push-up", short: "Push-up", bar: "sh", startHigh: true, phases: ["down", "bottom", "up", "top"], ghost: "pushup", gapJ: ["hip", "sh"],
+    checks: [
+      { k: "sag", n: "Hips don't sag", w: 1.5, seg: ["to", "th"], v: (r) => r.max("sag", r.s, r.e), s: (v) => fcLin(v, 6, 14), show: (v) => v > 0 ? `hips dropped ${fcR0(v)} cm` : "body straight",
+        good: "Your body stayed in a straight line, no sagging hips.", fix: "Keep a straight line from head to heels: squeeze your glutes and brace your stomach.", cue: "Straight line, glutes tight",
+        drills: [["Plank", 3, "40 s"], ["Push-up with hands on a bench", 3, "10"], ["Glute bridge", 3, "12"]] },
+      { k: "pike", n: "Hips don't pike up", w: 1, seg: ["to", "th"], v: (r) => -r.min("sag", r.s, r.e), s: (v) => fcLin(v, 5, 12), show: (v) => v > 0 ? `hips raised ${fcR0(v)} cm` : "hips level",
+        good: "Your hips stayed level, not pushed up in the air.", fix: "Lower your hips into line with your shoulders and heels.", cue: "Hips in line",
+        drills: [["Plank", 3, "40 s"], ["Incline push-up", 3, "10"], ["Dead bug", 3, "8 each side"]] },
+      { k: "depth", n: "Chest goes low", w: 1.5, seg: ["ua", "fa"], v: (r) => r.at(r.b, "elbow"), s: (v) => fcLin(v, 95, 120), show: (v) => `elbow ${fcR0(v)}° at the bottom`,
+        good: "You went all the way down on each rep.", fix: "Go lower: bring your chest to about a fist's height from the floor.", cue: "Chest to the floor",
+        drills: [["Slow negative push-up (3 s down)", 3, "6"], ["Incline push-up, full range", 3, "10"], ["Push-up hold at the bottom", 3, "10 s"]] },
+      { k: "lockout", n: "Arms straight at the top", w: 1, seg: ["ua", "fa"], v: (r) => r.at(r.k, "elbow"), s: (v) => fcLin(v, 160, 140), show: (v) => `elbow ${fcR0(v)}° at the top`,
+        good: "You straightened your arms at the top.", fix: "Push all the way up until your arms are straight.", cue: "Arms straight at the top",
+        drills: [["Plank shoulder taps", 3, "10 each side"], ["Incline push-up", 3, "10"], ["Triceps dip on a bench", 3, "10"]] },
+      { k: "hands", n: "Hands under the shoulders", w: 1, seg: ["fa"], v: (r) => r.at(r.k, "wrUnderSh"), s: (v) => fcLin(Math.abs(v), 8, 18), show: (v) => `hands ${fcR0(Math.abs(v))} cm ${v > 0 ? "ahead of" : "behind"} the shoulders`,
+        good: "Your hands were right under your shoulders.", fix: "Put your hands right under your shoulders, a bit wider than your chest.", cue: "Hands under shoulders",
+        drills: [["Plank", 3, "40 s"], ["Incline push-up", 3, "10"], ["Wall push-up", 2, "15"]] },
+      { k: "head", n: "Head in line", w: 1, seg: ["nk"], v: (r) => r.max("neck", r.s, r.e), s: (v) => fcLin(v, 20, 40), show: (v) => `head ${fcR0(v)}° out of line`,
+        good: "Your head stayed in line with your body.", fix: "Keep your head in line: look at the floor just in front of your hands.", cue: "Look at the floor",
+        drills: [["Plank, eyes down", 3, "40 s"], ["Chin tucks", 2, "10"], ["Incline push-up", 3, "10"]] },
+      { k: "tempo", n: "Controlled way down", w: 1, seg: ["ua"], v: (r) => r.ecc, s: (v) => fcLin(v, 0.8, 0.3), show: (v) => `${fcR1(v)} s down`,
+        good: "You lowered under control.", fix: "Lower slowly, about 2 seconds down.", cue: "2 seconds down",
+        drills: [["Slow negative push-up", 3, "6"], ["Push-up hold at the bottom", 3, "10 s"], ["Plank", 3, "40 s"]] },
+      { k: "range", n: "Same depth every rep", w: 1, seg: ["ua", "fa"], v: (r) => r.romShare, s: (v) => fcLin(v, 0.85, 0.6), show: (v) => `${fcR0(v * 100)}% of your deepest rep`,
+        good: "Every rep went as deep as your best one.", fix: "Keep the same depth on every rep, even when it gets hard. Stop the set when you can't.", cue: "Same depth every rep",
+        drills: [["Push-up to a target (a book under your chest)", 3, "8"], ["Incline push-up", 3, "10"], ["Plank", 3, "40 s"]] },
+    ] },
+};
+// The perfect rep (the ghost): segment directions in degrees from straight up, positive towards where the person faces.
+// sk shin (ankle to knee), th thigh (knee to hip), to torso (hip to shoulder), ua upper arm (shoulder to elbow), fa forearm (elbow to wrist).
+const FC_GHOST = {
+  squat: [[0, { sk: 0, th: 0, to: 0, ua: -150, fa: 25 }], [0.5, { sk: 34, th: -98, to: 42, ua: -160, fa: 30 }], [1, { sk: 0, th: 0, to: 0, ua: -150, fa: 25 }]],
+  deadlift: [[0, { sk: 14, th: -62, to: 58, ua: 180, fa: 180 }], [0.4, { sk: 0, th: 0, to: 0, ua: 180, fa: 180 }], [0.6, { sk: 0, th: 0, to: 0, ua: 180, fa: 180 }], [1, { sk: 14, th: -62, to: 58, ua: 180, fa: 180 }]],
+  press: [[0, { sk: 0, th: 0, to: 0, ua: 150, fa: 8 }], [0.42, { sk: 0, th: 0, to: 0, ua: 4, fa: 2 }], [0.58, { sk: 0, th: 0, to: 0, ua: 4, fa: 2 }], [1, { sk: 0, th: 0, to: 0, ua: 150, fa: 8 }]],
+  pushpress: [[0, { sk: 0, th: 0, to: 0, ua: 150, fa: 8 }], [0.14, { sk: 20, th: -20, to: 0, ua: 150, fa: 8 }], [0.28, { sk: 0, th: 0, to: 0, ua: 70, fa: 15 }], [0.42, { sk: 0, th: 0, to: 0, ua: 4, fa: 2 }], [0.58, { sk: 0, th: 0, to: 0, ua: 4, fa: 2 }], [1, { sk: 0, th: 0, to: 0, ua: 150, fa: 8 }]],
+  pushup: [[0, { sk: 76, th: 76, to: 76, ua: 180, fa: 180 }], [0.5, { sk: 84, th: 84, to: 84, ua: -55, fa: 180 }], [1, { sk: 76, th: 76, to: 76, ua: 180, fa: 180 }]],
+};
+const FC_JN = { kn: "Knee", hip: "Hips", sh: "Shoulders", wr: "Bar", el: "Elbow" };
+
+// ---- loading the pose tracker ----
+let fcPoseP = null;
+function fcLoadScript(src) { return new Promise((ok, no) => { const s = document.createElement("script"); s.src = src; s.crossOrigin = "anonymous"; s.onload = ok; s.onerror = () => no(new Error("could not load " + src)); document.head.appendChild(s); }); }
+function fcPose() {
+  if (fcPoseP) return fcPoseP;
+  fcPoseP = (async () => {
+    if (!window.Pose) await fcLoadScript(fcBase() + "pose.js");
+    const pose = new window.Pose({ locateFile: (f) => fcBase() + f });
+    pose.setOptions({ modelComplexity: 1, smoothLandmarks: true, enableSegmentation: false, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5, selfieMode: false });
+    await pose.initialize(); return pose;
+  })().catch((e) => { fcPoseP = null; throw new Error("The body tracker couldn't start on this device" + (window.__FP_NATIVE ? ". Update Android System WebView from the Play Store and try again." : ". Form Check works best in the Calros.ai app.")); });
+  return fcPoseP;
+}
+const fcWait = (el, ev) => new Promise((ok, no) => { const f = () => { el.removeEventListener(ev, f); el.removeEventListener("error", g); ok(); }; const g = () => { el.removeEventListener(ev, f); el.removeEventListener("error", g); no(new Error("video could not be read")); }; el.addEventListener(ev, f); el.addEventListener("error", g); });
+async function fcVideoEl(url) {
+  const v = document.createElement("video"); v.muted = true; v.playsInline = true; v.preload = "auto"; v.crossOrigin = "anonymous"; v.src = url;
+  if (v.readyState < 1) await fcWait(v, "loadedmetadata");
+  if (!isFinite(v.duration)) { v.currentTime = 1e9; await fcWait(v, "seeked"); v.currentTime = 0; await fcWait(v, "seeked"); }   // some recorders leave the length unknown
+  return v;
+}
+async function fcSeek(v, t) { if (Math.abs(v.currentTime - t) < 1e-4 && v.readyState >= 2) return; v.currentTime = t; await fcWait(v, "seeked"); }
+
+// ---- step 1: track the body in every frame ----
+async function fcTrack(url, onProg) {
+  const pose = await fcPose(), v = await fcVideoEl(url);
+  const dur = Math.min(v.duration || 0, 30), fps = dur > 12 ? 15 : 20, n = Math.max(2, Math.floor(dur * fps));
+  const W = v.videoWidth, H = v.videoHeight, k = Math.min(1, 720 / Math.max(W, H));
+  const cv = document.createElement("canvas"); cv.width = Math.round(W * k); cv.height = Math.round(H * k); const cx = cv.getContext("2d");
+  let last = null; const frames = [];
+  pose.onResults((r) => { last = r.poseLandmarks || null; });
+  pose.reset && pose.reset();
+  for (let i = 0; i < n; i++) {
+    const t = i / fps; await fcSeek(v, t); cx.drawImage(v, 0, 0, cv.width, cv.height);
+    last = null; await pose.send({ image: cv });
+    frames.push({ t, lm: last ? last.map((p) => [p.x * W, p.y * H, p.visibility == null ? 1 : p.visibility]) : null });
+    if (onProg && (i % 4 === 0 || i === n - 1)) onProg(i + 1, n);
+  }
+  return { frames, W, H, dur, fps, video: v };
+}
+
+// ---- step 2: the numbers ----
+const FC_IDX = { L: { ear: 7, sh: 11, el: 13, wr: 15, hip: 23, kn: 25, an: 27, heel: 29, toe: 31, nose: 0 }, R: { ear: 8, sh: 12, el: 14, wr: 16, hip: 24, kn: 26, an: 28, heel: 30, toe: 32, nose: 0 } };
+const fcAng = (a, b, c) => { const v1x = a.x - b.x, v1y = a.y - b.y, v2x = c.x - b.x, v2y = c.y - b.y; const d = Math.hypot(v1x, v1y) * Math.hypot(v2x, v2y); return d ? Math.acos(Math.max(-1, Math.min(1, (v1x * v2x + v1y * v2y) / d))) * 180 / Math.PI : 180; };
+const fcMed = (a) => { const s = a.filter((x) => x != null && isFinite(x)).sort((x, y) => x - y); return s.length ? s[s.length >> 1] : null; };
+const fcDist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+function fcSeries(frames) {
+  // the side facing the camera: the one the tracker sees better
+  let sl = 0, sr = 0; frames.forEach((f) => { if (!f.lm) return; for (const k of ["sh", "el", "wr", "hip", "kn", "an", "heel", "toe"]) { sl += f.lm[FC_IDX.L[k]][2]; sr += f.lm[FC_IDX.R[k]][2]; } });
+  const side = sl >= sr ? "L" : "R", I = FC_IDX[side], n = frames.length, J = {};
+  let tracked = 0; frames.forEach((f) => { if (f.lm && ["sh", "hip", "kn", "an"].every((k) => f.lm[I[k]][2] > 0.3)) tracked++; });
+  for (const [k, idx] of Object.entries(I)) {
+    const raw = frames.map((f) => f.lm && f.lm[idx][2] > 0.25 ? { x: f.lm[idx][0], y: f.lm[idx][1] } : null);
+    // fill gaps by straight lines between the frames on either side, then a light 5-frame average
+    let prev = -1;
+    for (let i = 0; i <= n; i++) { if (i < n && !raw[i]) continue;
+      if (i - prev > 1) for (let j = prev + 1; j < i; j++) { const a = prev >= 0 ? raw[prev] : raw[i], b = i < n ? raw[i] : raw[prev]; if (!a || !b) continue; const q = prev >= 0 && i < n ? (j - prev) / (i - prev) : 0; raw[j] = { x: a.x + (b.x - a.x) * q, y: a.y + (b.y - a.y) * q }; }
+      prev = i; }
+    const sm = raw.map((p, i) => { if (!p) return null; let sx = 0, sy = 0, c = 0; for (let j = Math.max(0, i - 2); j <= Math.min(n - 1, i + 2); j++) if (raw[j]) { sx += raw[j].x; sy += raw[j].y; c++; } return { x: sx / c, y: sy / c }; });
+    J[k] = sm;
+  }
+  return { J, side, tracked };
+}
+function fcAnalyze(trk, exId, heightCm) {
+  const ex = FC_EX[exId], { frames, fps } = trk, n = frames.length, dt = 1 / fps;
+  const { J, side, tracked } = fcSeries(frames);
+  if (tracked < n * 0.4 || !J.hip.some(Boolean)) throw new Error("I couldn't see your whole body in enough of the video. Film from the side with your head and feet in the frame, in good light.");
+  // which way the person faces (+1 right, -1 left): toes point forwards; on a push-up the head is forwards
+  const fRaw = exId === "pushup" ? fcMed(J.sh.map((p, i) => p && J.an[i] ? p.x - J.an[i].x : null)) : fcMed(J.toe.map((p, i) => p && J.heel[i] ? p.x - J.heel[i].x : null));
+  const f = fRaw < 0 ? -1 : 1;
+  // pixels per centimetre from the leg: ankle to hip is about 49% of standing height
+  const leg = fcMed(J.an.map((a, i) => a && J.kn[i] && J.hip[i] ? fcDist(a, J.kn[i]) + fcDist(J.kn[i], J.hip[i]) : null));
+  const pxcm = leg / (0.49 * heightCm);
+  const L = { sk: fcMed(J.an.map((a, i) => a && J.kn[i] ? fcDist(a, J.kn[i]) : null)), th: fcMed(J.kn.map((a, i) => a && J.hip[i] ? fcDist(a, J.hip[i]) : null)),
+    to: fcMed(J.hip.map((a, i) => a && J.sh[i] ? fcDist(a, J.sh[i]) : null)), ua: fcMed(J.sh.map((a, i) => a && J.el[i] ? fcDist(a, J.el[i]) : null)),
+    fa: fcMed(J.el.map((a, i) => a && J.wr[i] ? fcDist(a, J.wr[i]) : null)), nk: fcMed(J.sh.map((a, i) => a && J.ear[i] ? fcDist(a, J.ear[i]) : null)) };
+  // every per-frame measurement the checks use
+  const M = [];
+  for (let i = 0; i < n; i++) {
+    const g = (k) => J[k][i]; if (!g("sh") || !g("hip") || !g("kn") || !g("an")) { M.push(null); continue; }
+    const mid = g("heel") && g("toe") ? (g("heel").x + g("toe").x) / 2 : g("an").x + f * 4 * pxcm;
+    const bar = g(ex.bar);
+    // hip distance below the line from ankle to shoulder (push-up sag), in cm
+    const an = g("an"), sh = g("sh"), hp = g("hip"), lx = sh.x - an.x, ly = sh.y - an.y, ll = Math.hypot(lx, ly) || 1;
+    const sagSigned = ((hp.x - an.x) * ly - (hp.y - an.y) * lx) / ll * (lx * f > 0 ? 1 : -1);
+    M.push({
+      knee: fcAng(g("hip"), g("kn"), g("an")), hipAng: fcAng(g("sh"), g("hip"), g("kn")), elbow: g("el") && g("wr") ? fcAng(g("sh"), g("el"), g("wr")) : null,
+      lean: Math.atan2(f * (sh.x - hp.x), hp.y - sh.y) * 180 / Math.PI,
+      hipBelowKnee: (hp.y - g("kn").y) / pxcm, hipAboveKnee: (g("kn").y - hp.y) / pxcm,
+      barMid: bar ? f * (bar.x - mid) / pxcm : null, wrMid: g("wr") ? f * (g("wr").x - mid) / pxcm : null,
+      shOverBar: g("wr") ? f * (sh.x - g("wr").x) / pxcm : null, wrUnderSh: g("wr") ? f * (g("wr").x - sh.x) / pxcm : null,
+      sag: -sagSigned / pxcm,
+      neck: g("ear") ? Math.abs(fcAng(g("ear"), sh, hp) - 180) : null,
+      barH: bar ? -bar.y / pxcm : null,
+    });
+  }
+  // the bar's height, 0 at its lowest and 1 at its highest
+  const H = M.map((m) => m && m.barH), hs = H.filter((x) => x != null).sort((a, b) => a - b);
+  const lo = hs[Math.floor(hs.length * 0.02)], hi = hs[Math.floor(hs.length * 0.98)];
+  if (hi - lo < 8) throw new Error("I couldn't find a full rep: the bar moved less than 8 cm. Film at least one complete rep from the side.");
+  const E = H.map((h) => h == null ? null : (h - lo) / (hi - lo));
+  const V = H.map((h, i) => { const a = H[Math.max(0, i - 1)], b = H[Math.min(n - 1, i + 1)]; return a == null || b == null ? 0 : (b - a) / ((Math.min(n - 1, i + 1) - Math.max(0, i - 1)) * dt) / 100; });   // m/s, up is positive
+  // high and low stretches of the bar, with a gap between so a wobble can't count as a rep
+  const segs = []; let st = null, s0 = 0;
+  E.forEach((e, i) => { if (e == null) return; const ns = e > 0.7 ? "H" : e < 0.3 ? "L" : st; if (ns !== st) { if (st) segs.push({ s: st, a: s0, b: i - 1 }); st = ns; s0 = i; } });
+  if (st) segs.push({ s: st, a: s0, b: n - 1 });
+  const argm = (a, b, fn, sign) => { let bi = a, bv = null; for (let i = a; i <= b; i++) if (E[i] != null && (bv == null || sign * fn(i) > sign * bv)) { bv = fn(i); bi = i; } return bi; };
+  const reps = [];
+  for (let q = 0; q + 2 < segs.length; q++) {
+    const A = segs[q], B = segs[q + 1], C = segs[q + 2];
+    if (ex.startHigh && A.s === "H" && B.s === "L" && C.s === "H") {
+      let s = A.b; for (let i = A.b; i >= A.a; i--) if (E[i] >= 0.92) { s = i; break; }
+      const b = argm(B.a, B.b, (i) => E[i], -1);
+      let k = C.a; for (let i = C.a; i <= C.b; i++) if (E[i] >= 0.92) { k = i; break; }
+      reps.push({ s, b, k, e: k });
+    } else if (!ex.startHigh && A.s === "L" && B.s === "H" && C.s === "L") {
+      let s = A.b; for (let i = A.b; i >= A.a; i--) if (E[i] <= 0.08) { s = i; break; }
+      let k = B.a; for (let i = B.a; i <= B.b; i++) if (E[i] >= 0.92) { k = i; break; }
+      const kTop = argm(B.a, B.b, (i) => E[i], 1); k = Math.max(k, Math.min(kTop, k + Math.round(0.3 * fps)));
+      let e = C.a; for (let i = C.a; i <= C.b; i++) if (E[i] <= 0.08) { e = i; break; }
+      let tl = B.b; for (let i = B.b; i >= B.a; i--) if (E[i] >= 0.9) { tl = i; break; }
+      reps.push({ s, b: s, k, e, topEnd: tl });
+    }
+  }
+  // a set that ends at the top (deadlift, press) has no final low stretch: count the last lift too
+  if (!ex.startHigh && segs.length >= 2) { const A = segs[segs.length - 2], B = segs[segs.length - 1];
+    if (A.s === "L" && B.s === "H" && !reps.some((r) => r.k >= B.a)) { let s = A.b; for (let i = A.b; i >= A.a; i--) if (E[i] <= 0.08) { s = i; break; }
+      let k = B.a; for (let i = B.a; i <= B.b; i++) if (E[i] >= 0.92) { k = i; break; } reps.push({ s, b: s, k, e: B.b, topEnd: B.b }); } }
+  if (!reps.length) throw new Error("I couldn't find a complete rep. Film the whole set from the side, starting and ending in the start position.");
+  // per-rep helpers the checks call
+  const at = (i, key) => M[Math.max(0, Math.min(n - 1, i))] ? M[Math.max(0, Math.min(n - 1, i))][key] : null;
+  const range = (a, b, key) => { const out = []; for (let i = a; i <= b; i++) if (M[i] && M[i][key] != null) out.push(M[i][key]); return out; };
+  const pt = (k, a, b) => { const out = []; for (let i = a; i <= b; i++) if (J[k][i]) out.push(J[k][i]); return out; };
+  const travel = reps.map((r) => Math.abs(at(r.k, "barH") - at(r.b, "barH")));
+  const maxTravel = Math.max(...travel);
+  reps.forEach((r, i) => {
+    r.n = i + 1; r.at = at; r.min = (key, a, b) => Math.min(...range(a, b, key)); r.max = (key, a, b) => Math.max(...range(a, b, key)); r.maxAbs = (key, a, b) => Math.max(...range(a, b, key).map(Math.abs));
+    r.drift = (k, a, b) => { const xs = pt(k === "bar" ? ex.bar : k, a, b).map((p) => p.x / pxcm); return xs.length ? Math.max(...xs) - Math.min(...xs) : null; };
+    r.rise = (k, a, b) => { const ys = pt(k, a, b).map((p) => p.y / pxcm); if (!ys.length) return null; const base = fcMed(ys.slice(0, Math.max(1, Math.round(ys.length * 0.2)))); return Math.max(0, base - Math.min(...ys)); };
+    r.mid = Math.round(r.b + (r.k - r.b) / 3);
+    r.kneeT = r.s; for (let j = r.s; j <= r.k; j++) if (J.wr[j] && J.kn[j] && J.wr[j].y <= J.kn[j].y) { r.kneeT = j; break; }
+    r.dip = r.s; { let best = null; for (let j = r.s; j <= r.k; j++) if (J.hip[j] && (best == null || J.hip[j].y > best)) { best = J.hip[j].y; r.dip = j; } }
+    r.romCm = travel[i]; r.romShare = maxTravel ? travel[i] / maxTravel : 1;
+    const cv = V.slice(r.b, r.k + 1); r.peak = Math.max(...cv); r.mean = (r.k - r.b) > 0 ? travel[i] / 100 / ((r.k - r.b) * dt) : 0;
+    r.time = (r.e - r.s) * dt; r.con = (r.k - r.b) * dt;
+    r.ecc = ex.startHigh ? (r.b - r.s) * dt : ((r.e - (r.topEnd != null ? r.topEnd : r.k)) * dt);
+    r.kneeBottom = at(exId === "pushpress" ? r.dip : r.b, "knee"); r.kneeTop = at(r.k, "knee"); r.elbowBottom = at(r.b, "elbow"); r.elbowTop = at(r.k, "elbow");
+    r.lean = exId === "pushup" ? Math.max(0, ...range(r.s, r.e, "sag")) : Math.max(...range(r.s, r.e, "lean").map(Math.abs));
+    // the eight checks
+    r.checks = ex.checks.map((c) => { let v = null; try { v = c.v(r); } catch {} const sc = v == null || !isFinite(v) ? null : c.s(v); return { k: c.k, v, s: sc, pass: sc != null && sc >= 0.7 }; });
+    const scored = r.checks.map((c, j) => [c, ex.checks[j].w]).filter(([c]) => c.s != null);
+    r.score = scored.length ? Math.round(100 * scored.reduce((a, [c, w]) => a + c.s * w, 0) / scored.reduce((a, [, w]) => a + w, 0)) : 0;
+  });
+  const velLoss = reps.length > 1 && reps[0].peak > 0 ? Math.round((reps[0].peak - reps[reps.length - 1].peak) / reps[0].peak * 100) : 0;
+  // strong points and the one fix: the checks with the best and worst average across the set
+  const avg = ex.checks.map((c, j) => { const s = reps.map((r) => r.checks[j].s).filter((x) => x != null); return { j, c, m: s.length ? s.reduce((a, b) => a + b, 0) / s.length : null }; }).filter((x) => x.m != null);
+  const strong = [...avg].sort((a, b) => b.m - a.m || b.c.w - a.c.w).slice(0, 2);
+  const weak = [...avg].sort((a, b) => (a.m - 1) * a.c.w - (b.m - 1) * b.c.w)[0];
+  const fixC = weak && weak.m < 0.9 ? weak : null;
+  const res = { ex: exId, exName: ex.name, side, f, pxcm, L, J, M, E, V, reps, velLoss, fps, n, tracked, W: trk.W, H: trk.H, dur: trk.dur,
+    score: Math.round(reps.reduce((a, r) => a + r.score, 0) / reps.length), strong, fix: fixC, height: heightCm };
+  res.ghost = fcGhostFrames(res);
+  return res;
+}
+const fcFixText = (res) => { if (!res.fix) return "Nothing big to fix: keep this form and add a little weight next session."; const t = res.fix.c.fix, v = fcMed(res.reps.map((r) => r.checks[res.fix.j].v)); return typeof t === "function" ? t(v) : t; };
+const fcDrills = (res) => res.fix ? res.fix.c.drills : FC_EX[res.ex].checks[0].drills;
+
+// ---- step 5: the ghost, a perfect rep with this person's own limb lengths, started with each of their reps ----
+function fcGhostAt(res, kind, p) {
+  const K = FC_GHOST[kind]; let a = K[0], b = K[K.length - 1];
+  for (let i = 0; i < K.length - 1; i++) if (p >= K[i][0] && p <= K[i + 1][0]) { a = K[i]; b = K[i + 1]; break; }
+  const q = b[0] > a[0] ? (p - a[0]) / (b[0] - a[0]) : 0, e = (1 - Math.cos(Math.PI * Math.max(0, Math.min(1, q)))) / 2;
+  const A = {}; for (const k of Object.keys(a[1])) A[k] = a[1][k] + (b[1][k] - a[1][k]) * e; return A;
+}
+function fcGhostFK(res, A, base) {
+  const { L, f } = res, step = (p, len, deg) => ({ x: p.x + f * len * Math.sin(deg * Math.PI / 180), y: p.y - len * Math.cos(deg * Math.PI / 180) });
+  const an = base, kn = step(an, L.sk, A.sk), hip = step(kn, L.th, A.th), sh = step(hip, L.to, A.to), ear = step(sh, L.nk || L.to * 0.3, A.to), el = step(sh, L.ua, A.ua), wr = step(el, L.fa, A.fa);
+  return { an, kn, hip, sh, ear, el, wr };
+}
+// the ghost's moment in its perfect rep, lined up with the person's own: their bottom with its bottom, their lockout with its lockout
+function fcGhostPhase(res, r, i) {
+  const seg = (pts) => { for (let q = 0; q < pts.length - 1; q++) { const [a, pa] = pts[q], [b, pb] = pts[q + 1]; if (i <= b) return b > a ? pa + (pb - pa) * Math.max(0, (i - a) / (b - a)) : pb; } return 1; };
+  const top = r.topEnd != null ? r.topEnd : r.k;
+  if (res.ex === "squat" || res.ex === "pushup") return seg([[r.s, 0], [r.b, 0.5], [r.e, 1]]);
+  if (res.ex === "deadlift") return seg([[r.s, 0], [r.k, 0.4], [top, 0.6], [r.e, 1]]);
+  if (res.ex === "pushpress") return seg([[r.s, 0], [r.dip, 0.14], [r.k, 0.42], [top, 0.58], [r.e, 1]]);
+  return seg([[r.s, 0], [r.k, 0.42], [top, 0.58], [r.e, 1]]);
+}
+function fcGhostFrames(res) {
+  const ex = FC_EX[res.ex], out = new Array(res.n).fill(null), gaps = [];
+  res.reps.forEach((r) => {
+    const base = res.J.an[r.s] || res.J.an.find(Boolean); let worst = { d: -1 };
+    // a push-up's body line starts at the person's own angle to the floor (feet on a step or not)
+    let tilt = 0; if (res.ex === "pushup" && res.J.sh[r.s] && res.J.an[r.s]) { const a = res.J.an[r.s], s = res.J.sh[r.s]; tilt = Math.atan2(res.f * (s.x - a.x), a.y - s.y) * 180 / Math.PI - 76; }
+    for (let i = r.s; i <= r.e; i++) {
+      const p = fcGhostPhase(res, r, i), A = fcGhostAt(res, ex.ghost, p); if (tilt) { A.sk += tilt; A.th += tilt; A.to += tilt; } const g = fcGhostFK(res, A, res.J.an[i] || base); out[i] = g;
+      for (const j of ex.gapJ) { const ps = [i - 1, i, i + 1].map((q) => res.J[j][q]).filter(Boolean); if (!ps.length) continue; const u = { x: ps.reduce((a, p) => a + p.x, 0) / ps.length, y: ps.reduce((a, p) => a + p.y, 0) / ps.length }; const d = fcDist(u, g[j]) / res.pxcm; if (d > worst.d) worst = { d, i, j, dx: res.f * (u.x - g[j].x) / res.pxcm, dy: (g[j].y - u.y) / res.pxcm }; }
+    }
+    if (worst.d >= 4) { const dir = Math.abs(worst.dx) > Math.abs(worst.dy) ? (worst.dx > 0 ? "too far forward" : "too far back") : (worst.dy > 0 ? "too high" : "too low");
+      r.gap = { i: worst.i, j: worst.j, cm: Math.round(worst.d), label: `${FC_JN[worst.j]} ${Math.round(worst.d)} cm ${dir}` }; gaps.push(r.gap); }
+  });
+  return out;
+}
+function fcGhostLines(res) {
+  const g = res.reps.map((r) => r.gap).filter(Boolean); if (!g.length) return ["The ghost matched you closely on every rep."];
+  const worst = g.reduce((a, b) => b.cm > a.cm ? b : a), byJ = {}; g.forEach((x) => { byJ[x.j] = (byJ[x.j] || 0) + 1; });
+  const common = Object.entries(byJ).sort((a, b) => b[1] - a[1])[0][0], best = res.reps.reduce((a, b) => (b.gap ? b.gap.cm : 0) < (a.gap ? a.gap.cm : 0) ? b : a);
+  return [`Your ${FC_JN[common].toLowerCase()} left the clean path most often (${byJ[common]} of ${res.reps.length} reps).`,
+    `Biggest gap: rep ${res.reps.find((r) => r.gap === worst).n}, ${worst.label.toLowerCase()}.`,
+    `Rep ${best.n} was closest to the perfect rep${best.gap ? ` (within ${best.gap.cm} cm)` : ""}.`];
+}
+
+// ---- step 4: the coach video, drawn on top of the clip, 1080 x 1350 ----
+const FC_SEG = { sk: ["an", "kn"], th: ["kn", "hip"], to: ["hip", "sh"], ua: ["sh", "el"], fa: ["el", "wr"], nk: ["sh", "ear"] };
+function fcFrameAt(res, t) { return Math.max(0, Math.min(res.n - 1, Math.round(t * res.fps))); }
+function fcRepAt(res, i) { return res.reps.find((r) => i >= r.s && i <= r.e) || null; }
+function fcPhase(res, i, r) { const ex = FC_EX[res.ex]; if (!r) return ex.startHigh ? 3 : 3;
+  if (ex.startHigh) return i < r.b - 1 ? 0 : i <= r.b + 1 ? 1 : i < r.k ? 2 : 3;
+  if (res.ex === "pushpress") return i <= r.dip ? 0 : i < r.k ? 1 : i <= (r.topEnd || r.k) ? 2 : 3;
+  return i < r.k ? 0 : i <= (r.topEnd || r.k) ? 1 : 2; }
+function fcDrawPose(cx, P, map, colors, alpha, width, dots, labels) {
+  cx.save(); cx.globalAlpha = alpha; cx.lineCap = "round"; cx.lineJoin = "round";
+  for (const [k, [a, b]] of Object.entries(FC_SEG)) { if (!P[a] || !P[b]) continue; const A = map(P[a]), B = map(P[b]);
+    cx.strokeStyle = "rgba(0,0,0,.35)"; cx.lineWidth = width + 4; cx.beginPath(); cx.moveTo(A.x, A.y); cx.lineTo(B.x, B.y); cx.stroke();
+    cx.strokeStyle = colors[k] || colors.def; cx.lineWidth = width; cx.beginPath(); cx.moveTo(A.x, A.y); cx.lineTo(B.x, B.y); cx.stroke(); }
+  if (dots) for (const k of ["an", "kn", "hip", "sh", "el", "wr"]) { if (!P[k]) continue; const A = map(P[k]); cx.fillStyle = "#fff"; cx.beginPath(); cx.arc(A.x, A.y, 9, 0, 7); cx.fill(); cx.fillStyle = "#0B0F0E"; cx.beginPath(); cx.arc(A.x, A.y, 4.5, 0, 7); cx.fill(); }
+  if (labels) { cx.font = "700 24px Manrope, sans-serif"; cx.textBaseline = "middle";
+    for (const [k, v] of labels) { if (!P[k] || v == null) continue; const A = map(P[k]), s = `${Math.round(v)}°`, w = cx.measureText(s).width + 16;
+      cx.fillStyle = "rgba(11,15,14,.78)"; fcRound(cx, A.x + 14, A.y - 17, w, 34, 10); cx.fill(); cx.fillStyle = "#fff"; cx.fillText(s, A.x + 22, A.y + 1); } }
+  cx.restore();
+}
+function fcRound(cx, x, y, w, h, r) { cx.beginPath(); cx.moveTo(x + r, y); cx.arcTo(x + w, y, x + w, y + h, r); cx.arcTo(x + w, y + h, x, y + h, r); cx.arcTo(x, y + h, x, y, r); cx.arcTo(x, y, x + w, y, r); cx.closePath(); }
+function fcPanel(cx, res, i, r, t, opts) {
+  const ex = FC_EX[res.ex], X = 690, Wp = 390, gold = "#E9B949", mint = "#7FE3C0", ink = "#F4F1E8", mute = "#9FB3AA";
+  cx.fillStyle = "rgba(9,13,12,.94)"; cx.fillRect(X - 10, 0, Wp + 10, 1350);
+  cx.textBaseline = "alphabetic"; cx.fillStyle = ink; cx.font = "800 46px Manrope, sans-serif"; cx.fillText(ex.short.toUpperCase(), X + 18, 74);
+  const done = res.reps.filter((x) => x.e <= i), cur = r || done[done.length - 1] || null;
+  const sc = cur && (cur.e <= i || !r) ? cur.score : null;
+  cx.textAlign = "right"; cx.font = "800 64px Manrope, sans-serif"; cx.fillStyle = sc == null ? mute : sc >= 85 ? mint : sc >= 65 ? gold : "#FF7A6B"; cx.fillText(sc == null ? "--" : String(sc), X + Wp - 46, 80);
+  cx.font = "600 18px Manrope, sans-serif"; cx.fillStyle = mute; cx.fillText("/100", X + Wp - 8, 80); cx.textAlign = "left";
+  cx.font = "500 20px Manrope, sans-serif"; cx.fillStyle = mute; cx.fillText(`side view${r ? `, rep ${r.n} of ${res.reps.length}` : ""}`, X + 18, 112);
+  // phase chips
+  const ph = fcPhase(res, i, r), cw = (Wp - 36 - 18) / 4; ex.phases.forEach((p, j) => { const x = X + 18 + j * (cw + 6); cx.fillStyle = j === ph && r ? "#1FB5C9" : "rgba(255,255,255,.08)"; fcRound(cx, x, 132, cw, 38, 8); cx.fill();
+    cx.fillStyle = j === ph && r ? "#04161A" : ink; cx.font = "700 17px Manrope, sans-serif"; cx.textAlign = "center"; cx.fillText(p, x + cw / 2, 157); cx.textAlign = "left"; });
+  // rep boxes
+  const nb = Math.min(5, res.reps.length), bw = (Wp - 36 - (nb - 1) * 8) / nb; res.reps.slice(0, nb).forEach((rp, j) => { const x = X + 18 + j * (bw + 8), on = r && r.n === rp.n;
+    cx.strokeStyle = on ? "#1FB5C9" : "rgba(255,255,255,.18)"; cx.lineWidth = on ? 3 : 1.5; fcRound(cx, x, 186, bw, 70, 8); cx.stroke();
+    cx.fillStyle = mute; cx.font = "600 15px Manrope, sans-serif"; cx.fillText(`rep ${rp.n}`, x + 10, 208);
+    cx.fillStyle = ink; cx.font = "800 30px Manrope, sans-serif"; cx.textAlign = "right"; cx.fillText(rp.e <= i ? String(rp.score) : "–", x + bw - 10, 244); cx.textAlign = "left"; });
+  // bar height chart
+  const gx = X + 18, gy = 296, gw = Wp - 36, gh = 130; cx.fillStyle = ink; cx.font = "700 19px Manrope, sans-serif"; cx.fillText("Bar height", gx, gy - 12);
+  cx.fillStyle = mute; cx.font = "500 15px Manrope, sans-serif"; cx.textAlign = "right"; cx.fillText(`${t.toFixed(1)} of ${res.dur.toFixed(0)} s`, gx + gw, gy - 12); cx.textAlign = "left";
+  cx.fillStyle = "rgba(255,255,255,.05)"; cx.fillRect(gx, gy, gw, gh); cx.strokeStyle = "rgba(255,255,255,.35)"; cx.lineWidth = 2; cx.beginPath();
+  res.E.forEach((e, j) => { if (e == null) return; const x = gx + j / (res.n - 1) * gw, y = gy + gh - 8 - e * (gh - 16); j ? cx.lineTo(x, y) : cx.moveTo(x, y); }); cx.stroke();
+  const cxp = gx + i / (res.n - 1) * gw; cx.strokeStyle = "#1FB5C9"; cx.lineWidth = 3; cx.beginPath(); cx.moveTo(cxp, gy); cx.lineTo(cxp, gy + gh); cx.stroke();
+  if (res.E[i] != null) { cx.fillStyle = "#1FB5C9"; cx.beginPath(); cx.arc(cxp, gy + gh - 8 - res.E[i] * (gh - 16), 7, 0, 7); cx.fill(); }
+  // live bar speed
+  const v = res.V[i] || 0; cx.fillStyle = ink; cx.font = "800 92px Manrope, sans-serif"; cx.fillText(Math.abs(v).toFixed(2), gx, gy + gh + 110);
+  const vw = cx.measureText(Math.abs(v).toFixed(2)).width; cx.font = "600 20px Manrope, sans-serif"; cx.fillStyle = mute; cx.fillText("m/s", gx + vw + 10, gy + gh + 108);
+  cx.fillStyle = v > 0.05 ? "#1FB5C9" : v < -0.05 ? gold : mute; cx.font = "700 19px Manrope, sans-serif"; cx.fillText(v > 0.05 ? "▲ bar rising" : v < -0.05 ? "▼ bar lowering" : "● bar still", gx + vw + 62, gy + gh + 108);
+  cx.fillStyle = mute; cx.font = "500 16px Manrope, sans-serif"; cx.fillText("bar speed now", gx + vw + 62, gy + gh + 82);
+  // rep numbers
+  let y = gy + gh + 160; cx.fillStyle = ink; cx.font = "700 20px Manrope, sans-serif"; cx.fillText(cur ? `Rep ${cur.n} numbers` : "Rep numbers", gx, y); y += 12;
+  const kv = cur ? [["Travel", `${fcR0(cur.romCm)} cm`], ["Peak speed", `${cur.peak.toFixed(2)} m/s`], ["Time", `${cur.time.toFixed(1)} s`],
+    res.ex === "pushup" ? ["Elbow, bottom", `${fcR0(cur.elbowBottom)}°`] : ["Knee, bottom", `${fcR0(cur.kneeBottom)}°`], [res.ex === "pushup" ? "Hip sag" : "Max lean", `${fcR0(cur.lean)}${res.ex === "pushup" ? " cm" : "°"}`], [res.ex === "squat" || res.ex === "deadlift" ? "Knee, top" : "Elbow, top", `${fcR0(res.ex === "squat" || res.ex === "deadlift" ? cur.kneeTop : cur.elbowTop)}°`]] : [];
+  kv.forEach(([k, val], j) => { const col = j % 2, row = j >> 1, x = gx + col * (gw / 2), yy = y + 26 + row * 62;
+    cx.fillStyle = mute; cx.font = "500 15px Manrope, sans-serif"; cx.fillText(k, x, yy); cx.fillStyle = ink; cx.font = "800 28px Manrope, sans-serif"; cx.fillText(val, x, yy + 32); });
+  y += 26 + 3 * 62 + 14;
+  // live checks of this rep
+  cx.fillStyle = ink; cx.font = "700 20px Manrope, sans-serif"; cx.fillText("Checks", gx, y); y += 10;
+  ex.checks.forEach((c, j) => { const st = cur ? cur.checks[j] : null, yy = y + 22 + j * 30, ok = st && st.s != null ? st.pass : null;
+    cx.fillStyle = ok == null ? mute : ok ? "#3DDC84" : "#FF5A4E"; cx.beginPath(); cx.arc(gx + 8, yy - 6, 7, 0, 7); cx.fill();
+    cx.fillStyle = ink; cx.font = "500 16px Manrope, sans-serif"; cx.fillText(c.n.length > 34 ? c.n.slice(0, 33) + "…" : c.n, gx + 24, yy); });
+  // the tip
+  const tip = opts.tip || (res.fix ? res.fix.c.cue : "Great form: add weight next time"); cx.fillStyle = gold; fcRound(cx, gx, 1240, gw, 84, 14); cx.fill();
+  cx.fillStyle = "#1A1405"; cx.font = "600 15px Manrope, sans-serif"; cx.fillText("TIP", gx + 16, 1266); cx.font = "800 22px Manrope, sans-serif"; cx.fillText(tip.length > 30 ? tip.slice(0, 30) + "…" : tip, gx + 16, 1302);
+}
+function fcFrame(cx, res, vid, t, opts = {}) {
+  const i = fcFrameAt(res, t), r = fcRepAt(res, i), VW = 680, VH = 1350;
+  const bb = res.bbox || (res.bbox = (() => { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const k of ["an", "kn", "hip", "sh", "el", "wr", "ear", "heel", "toe"]) for (const p of res.J[k]) if (p) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }
+    const pw = (x1 - x0) * 0.15 + 20, ph = (y1 - y0) * 0.12 + 20; return { x0: Math.max(0, x0 - pw), x1: Math.min(res.W, x1 + pw), y0: Math.max(0, y0 - ph), y1: Math.min(res.H, y1 + ph) }; })());
+  // fill the area with the video, but never crop the body: zoom out (dark bars) when the body is wide, as on a push-up
+  const s = Math.min(Math.max(VW / res.W, VH / res.H), VW / (bb.x1 - bb.x0), VH / (bb.y1 - bb.y0));
+  const ccx = (bb.x0 + bb.x1) / 2, ccy = (bb.y0 + bb.y1) / 2;
+  let ox = VW / 2 - ccx * s, oy = VH / 2 - ccy * s;
+  if (res.W * s >= VW) ox = Math.min(0, Math.max(VW - res.W * s, ox)); else ox = (VW - res.W * s) / 2;
+  if (res.H * s >= VH) oy = Math.min(0, Math.max(VH - res.H * s, oy)); else oy = (VH - res.H * s) / 2;
+  const map = (p) => ({ x: ox + p.x * s, y: oy + p.y * s });
+  cx.fillStyle = "#0B100E"; cx.fillRect(0, 0, 1080, 1350);
+  cx.save(); cx.beginPath(); cx.rect(0, 0, VW, VH); cx.clip();
+  if (res.H * s < VH) { const s2 = VH / res.H; cx.globalAlpha = 0.35; cx.drawImage(vid, VW / 2 - res.W * s2 / 2, 0, res.W * s2, VH); cx.globalAlpha = 1; cx.fillStyle = "rgba(11,16,14,.55)"; cx.fillRect(0, 0, VW, VH); }
+  cx.drawImage(vid, ox, oy, res.W * s, res.H * s);
+  cx.fillStyle = "rgba(0,0,0,.12)"; cx.fillRect(0, 0, VW, VH);
+  const P = {}; for (const k of ["an", "kn", "hip", "sh", "el", "wr", "ear"]) P[k] = res.J[k][i];
+  // bar path of this rep: a dotted line
+  if (r) { const bk = FC_EX[res.ex].bar; cx.setLineDash([2, 12]); cx.lineCap = "round"; cx.strokeStyle = "rgba(255,255,255,.9)"; cx.lineWidth = 6; cx.beginPath(); let st = false;
+    for (let j = r.s; j <= i; j++) { const p = res.J[bk][j]; if (!p) continue; const m = map(p); st ? cx.lineTo(m.x, m.y) : cx.moveTo(m.x, m.y); st = true; } cx.stroke(); cx.setLineDash([]);
+    const p = res.J[bk][i]; if (p) { const m = map(p); cx.strokeStyle = "#1FB5C9"; cx.lineWidth = 4; cx.beginPath(); cx.arc(m.x, m.y, 16, 0, 7); cx.stroke(); } }
+  // the ghost first, under the person's own lines
+  if (opts.ghost && res.ghost[i]) { fcDrawPose(cx, res.ghost[i], map, { def: "#FFFFFF" }, 0.72, 13, false, null);
+    if (r && r.gap && Math.abs(i - r.gap.i) <= Math.round(res.fps * 0.6) && res.J[r.gap.j][r.gap.i]) { const m = map(res.J[r.gap.j][r.gap.i]);
+      cx.strokeStyle = "#FF3B30"; cx.lineWidth = 6; cx.beginPath(); cx.arc(m.x, m.y, 44, 0, 7); cx.stroke();
+      cx.font = "800 26px Manrope, sans-serif"; const w = cx.measureText(r.gap.label).width + 24, lx = Math.max(10, Math.min(VW - w - 10, m.x - w / 2)), ly = Math.max(10, m.y - 104);
+      cx.fillStyle = "#FF3B30"; fcRound(cx, lx, ly, w, 46, 12); cx.fill(); cx.fillStyle = "#fff"; cx.textBaseline = "middle"; cx.fillText(r.gap.label, lx + 12, ly + 24); cx.textBaseline = "alphabetic"; } }
+  // green where the rep's checks pass, red where one fails
+  const colors = { def: "#3DDC84" }; if (r) FC_EX[res.ex].checks.forEach((c, j) => { const st = r.checks[j]; if (st.s != null && !st.pass) c.seg.forEach((sg) => { colors[sg] = "#FF4B3E"; }); });
+  for (const k of Object.keys(FC_SEG)) colors[k] = colors[k] || "#3DDC84";
+  const m = res.M[i], lab = res.ex === "squat" || res.ex === "deadlift" ? [["kn", "knee"], ["hip", "hipAng"]] : res.ex === "pushup" ? [["el", "elbow"], ["hip", "hipAng"]] : [["el", "elbow"], ["kn", "knee"]];
+  fcDrawPose(cx, P, map, colors, 1, 9, true, m ? lab.map(([j, k]) => [j, m[k]]) : null);
+  cx.restore();
+  cx.fillStyle = "rgba(255,255,255,.75)"; cx.font = "600 18px Manrope, sans-serif"; cx.fillText((opts.brand || "Calros.ai") + (opts.ghost ? " · ghost" : " · form check"), 24, 1326);
+  fcPanel(cx, res, i, r, t, opts);
+}
+function fcRecType() { for (const t of ["video/mp4;codecs=avc1.42E01E", "video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"]) if (window.MediaRecorder && MediaRecorder.isTypeSupported(t)) return t; return null; }
+async function fcRender(res, url, opts, onProg) {
+  const type = fcRecType(); if (!type) throw new Error("This phone can't record video from the app.");
+  const v = await fcVideoEl(url), cv = document.createElement("canvas"); cv.width = 1080; cv.height = 1350; const cx = cv.getContext("2d");
+  const dur = Math.min(v.duration, res.dur + 0.05), st = cv.captureStream(30), mr = new MediaRecorder(st, { mimeType: type, videoBitsPerSecond: 8e6 }), ch = [];
+  mr.ondataavailable = (e) => e.data && e.data.size && ch.push(e.data);
+  await fcSeek(v, 0); fcFrame(cx, res, v, 0, opts); mr.start(250);
+  v.playbackRate = 1; await v.play();
+  // draw about 30 times a second while the clip plays; stop if it stalls
+  await new Promise((ok, no) => { let lastT = -1, still = 0; const tick = () => { const t = v.currentTime; fcFrame(cx, res, v, t, opts); onProg && onProg(Math.min(1, t / dur));
+      if (v.ended || t >= dur) { v.pause(); return ok(); } if (t === lastT) { if (++still > 150) { v.pause(); return no(new Error("The video stopped playing while it was being drawn.")); } } else { still = 0; lastT = t; }
+      setTimeout(tick, 30); }; tick(); });
+  fcFrame(cx, res, v, dur, opts); await new Promise((r) => setTimeout(r, 300)); mr.stop(); await new Promise((r) => { mr.onstop = r; });
+  return { blob: new Blob(ch, { type: type.split(";")[0] }), ext: type.includes("mp4") ? "mp4" : "webm" };
+}
+
+// ---- step 1 check: three still frames with the points drawn ----
+async function fcStills(res, url, idx, opts = {}) {
+  const v = await fcVideoEl(url), out = [];
+  for (const i of idx) { await fcSeek(v, i / res.fps); const k = Math.min(1, 540 / Math.max(res.W, res.H)), cv = document.createElement("canvas"); cv.width = Math.round(res.W * k); cv.height = Math.round(res.H * k);
+    const cx = cv.getContext("2d"); cx.drawImage(v, 0, 0, cv.width, cv.height); const P = {}; for (const kk of ["an", "kn", "hip", "sh", "el", "wr", "ear"]) P[kk] = res.J[kk][i];
+    const r = fcRepAt(res, i), colors = { def: "#3DDC84" }; if (opts.graded && r) FC_EX[res.ex].checks.forEach((c, j) => { if (r.checks[j].s != null && !r.checks[j].pass) c.seg.forEach((sg) => { colors[sg] = "#FF4B3E"; }); });
+    for (const kk of Object.keys(FC_SEG)) colors[kk] = colors[kk] || "#3DDC84";
+    fcDrawPose(cx, P, (p) => ({ x: p.x * k, y: p.y * k }), colors, 1, 5, true, null); out.push(cv); }
+  return out;
+}
+
+// ---- step 6: the one-page coach report (PDF) ----
+async function fcReport(res, url, meta) {
+  const W = 1654, H = 2339, cv = document.createElement("canvas"); cv.width = W; cv.height = H; const cx = cv.getContext("2d"), gold = "#E9B949", ink = "#F4F1E8", mute = "#9FB3AA", m = 90;
+  cx.fillStyle = "#0B100E"; cx.fillRect(0, 0, W, H);
+  cx.fillStyle = gold; cx.fillRect(0, 0, W, 14);
+  cx.fillStyle = mute; cx.font = "700 30px Manrope, sans-serif"; cx.fillText("FORM CHECK REPORT", m, 110);
+  cx.fillStyle = ink; cx.font = "800 84px Manrope, sans-serif"; cx.fillText(meta.client || "Client", m, 208);
+  cx.font = "500 38px Manrope, sans-serif"; cx.fillStyle = mute; cx.fillText(`${res.exName} · ${meta.date} · ${res.reps.length} rep${res.reps.length === 1 ? "" : "s"} · side view`, m, 270);
+  cx.textAlign = "right"; cx.fillStyle = gold; cx.font = "800 200px Manrope, sans-serif"; cx.fillText(String(res.score), W - m - 110, 250); cx.font = "700 40px Manrope, sans-serif"; cx.fillText("/100", W - m, 250);
+  cx.fillStyle = mute; cx.font = "600 26px Manrope, sans-serif"; cx.fillText("AVERAGE SCORE", W - m, 300); cx.textAlign = "left";
+  cx.fillStyle = "rgba(255,255,255,.1)"; cx.fillRect(m, 340, W - 2 * m, 2);
+  // the rep table
+  const cols = [["Rep", 90], ["Score", 130], ["Travel", 150], ["Peak m/s", 170], ["Mean m/s", 170], ["Time", 120], [res.ex === "pushup" ? "Elbow low" : "Knee low", 170], [res.ex === "pushup" ? "Hip sag" : "Lean", 120], ["Checks", 150]];
+  let x = m, y = 410; cx.font = "700 26px Manrope, sans-serif"; cx.fillStyle = mute; cols.forEach(([c, w]) => { cx.fillText(c, x, y); x += w; });
+  res.reps.slice(0, 6).forEach((r, j) => { y += 58; x = m; const pass = r.checks.filter((c) => c.pass).length;
+    const vals = [String(r.n), String(r.score), `${fcR0(r.romCm)} cm`, r.peak.toFixed(2), r.mean.toFixed(2), `${r.time.toFixed(1)} s`, `${fcR0(res.ex === "pushup" ? r.elbowBottom : r.kneeBottom)}°`, `${fcR0(r.lean)}${res.ex === "pushup" ? " cm" : "°"}`, `${pass}/8`];
+    if (j % 2 === 0) { cx.fillStyle = "rgba(255,255,255,.04)"; cx.fillRect(m - 14, y - 40, W - 2 * m + 28, 58); }
+    vals.forEach((v, q) => { cx.fillStyle = q === 1 ? (r.score >= 85 ? "#7FE3C0" : r.score >= 65 ? gold : "#FF7A6B") : ink; cx.font = (q === 1 ? "800 " : "600 ") + "30px Manrope, sans-serif"; cx.fillText(v, x, y); x += cols[q][1]; }); });
+  y += 50; cx.fillStyle = mute; cx.font = "500 26px Manrope, sans-serif"; cx.fillText(res.reps.length > 1 ? (res.velLoss > 0 ? `Bar speed lost from the first rep to the last: ${res.velLoss}%` : `Bar speed held steady from the first rep to the last (${res.velLoss === 0 ? "no change" : "+" + -res.velLoss + "%"})`) : "One rep filmed", m, y);
+  // three frames with the lines drawn, across the page
+  y += 50; const r1 = res.reps[0], pick = [r1.s, r1.b === r1.s ? Math.round((r1.s + r1.k) / 2) : r1.b, r1.k], st = await fcStills(res, url, pick, { graded: true });
+  const labels = ["Start", res.ex === "deadlift" || res.ex === "press" || res.ex === "pushpress" ? "Mid-lift" : "Bottom", "Top"], fw = (W - 2 * m - 40) / 3, fhMax = 470;
+  st.forEach((c, j) => { const k = Math.min(fw / c.width, fhMax / c.height), dw = c.width * k, dh = c.height * k, dx = m + j * (fw + 20) + (fw - dw) / 2;
+    cx.save(); fcRound(cx, dx, y, dw, dh, 16); cx.clip(); cx.drawImage(c, dx, y, dw, dh); cx.restore();
+    cx.font = "700 24px Manrope, sans-serif"; cx.fillStyle = "rgba(11,16,14,.8)"; fcRound(cx, dx + 12, y + 12, cx.measureText(labels[j]).width + 30, 44, 12); cx.fill(); cx.fillStyle = ink; cx.font = "700 24px Manrope, sans-serif"; cx.fillText(labels[j], dx + 26, y + 42); });
+  y += Math.min(fhMax, Math.max(...st.map((c) => c.height * Math.min(fw / c.width, fhMax / c.height)))) + 80;
+  // bar speed chart (left) beside the strong points and the fix (right)
+  const chW = 520, chH = 250; cx.fillStyle = ink; cx.font = "800 34px Manrope, sans-serif"; cx.fillText("Peak bar speed", m, y);
+  const vmax = Math.max(...res.reps.map((r) => r.peak), 0.1), shown = res.reps.slice(0, 8), bw = Math.min(80, (chW - 20) / shown.length - 16);
+  shown.forEach((r, j) => { const h = Math.max(4, r.peak / vmax * (chH - 60)), bx = m + 10 + j * (bw + 16), by = y + 40 + chH - h;
+    cx.fillStyle = gold; fcRound(cx, bx, by, bw, h, 8); cx.fill(); cx.fillStyle = ink; cx.font = "700 22px Manrope, sans-serif"; cx.textAlign = "center"; cx.fillText(r.peak.toFixed(2), bx + bw / 2, by - 10);
+    cx.fillStyle = mute; cx.fillText(`rep ${r.n}`, bx + bw / 2, y + 40 + chH + 32); cx.textAlign = "left"; });
+  const wrap = (txt, x0, y0, w, lh, font, col) => { cx.font = font; cx.fillStyle = col; const words = String(txt).split(" "); let line = "", yy = y0; for (const wd of words) { const tt = line ? line + " " + wd : wd; if (cx.measureText(tt).width > w && line) { cx.fillText(line, x0, yy); line = wd; yy += lh; } else line = tt; } if (line) cx.fillText(line, x0, yy); return yy + lh; };
+  const rx = m + chW + 70, rw = W - m - rx;
+  cx.fillStyle = "#7FE3C0"; cx.font = "800 34px Manrope, sans-serif"; cx.fillText("2 strong points", rx, y);
+  let yl = y + 54; res.strong.forEach((s) => { cx.fillStyle = "#7FE3C0"; cx.beginPath(); cx.arc(rx + 12, yl - 11, 9, 0, 7); cx.fill(); yl = wrap(s.c.good, rx + 36, yl, rw - 40, 40, "500 30px Manrope, sans-serif", ink) + 10; });
+  const fy = yl + 24;
+  cx.fillStyle = gold; cx.font = "800 34px Manrope, sans-serif"; cx.fillText("1 main fix", rx, fy);
+  let yr = wrap(fcFixText(res), rx, fy + 54, rw, 40, "600 30px Manrope, sans-serif", ink);
+  y = Math.max(yr, y + 40 + chH + 60) + 50; cx.fillStyle = "rgba(255,255,255,.1)"; cx.fillRect(m, y - 50, W - 2 * m, 2);
+  cx.fillStyle = ink; cx.font = "800 34px Manrope, sans-serif"; cx.fillText("3 drills for next week", m, y); y += 20;
+  fcDrills(res).forEach(([d, sets, reps], j) => { const by = y + 20 + j * 96; cx.fillStyle = "rgba(255,255,255,.05)"; fcRound(cx, m, by, W - 2 * m, 80, 16); cx.fill();
+    cx.fillStyle = gold; cx.font = "800 32px Manrope, sans-serif"; cx.fillText(String(j + 1), m + 28, by + 52); cx.fillStyle = ink; cx.font = "600 30px Manrope, sans-serif"; cx.fillText(d, m + 80, by + 52);
+    cx.textAlign = "right"; cx.fillStyle = mute; cx.fillText(`${sets} sets × ${reps}`, W - m - 28, by + 52); cx.textAlign = "left"; });
+  // footer
+  cx.fillStyle = "rgba(255,255,255,.1)"; cx.fillRect(m, H - 150, W - 2 * m, 2);
+  cx.fillStyle = gold; cx.font = "800 34px Manrope, sans-serif"; cx.fillText(meta.brand || "Calros.ai", m, H - 88);
+  cx.fillStyle = mute; cx.font = "500 22px Manrope, sans-serif"; cx.textAlign = "right"; cx.fillText("Measured from video on the phone. General coaching feedback on technique, not medical advice.", W - m, H - 90); cx.textAlign = "left";
+  const jpg = await new Promise((ok) => cv.toBlob(ok, "image/jpeg", 0.9));
+  return { pdf: fcPdf(new Uint8Array(await jpg.arrayBuffer()), W, H), preview: cv.toDataURL("image/jpeg", 0.7) };
+}
+// a one-page A4 PDF holding one JPEG, written by hand (no library needed)
+function fcPdf(jpg, w, h) {
+  const enc = new TextEncoder(), parts = [], offs = []; let len = 0; const push = (x) => { const b = typeof x === "string" ? enc.encode(x) : x; parts.push(b); len += b.length; };
+  const obj = (n, body, stream) => { offs[n] = len; push(`${n} 0 obj\n${body}\n`); if (stream) { push("stream\n"); push(stream); push("\nendstream\n"); } push("endobj\n"); };
+  push("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n"); const pw = 595.28, ph = 841.89, content = enc.encode(`q ${pw} 0 0 ${ph} 0 0 cm /Im0 Do Q`);
+  obj(1, "<< /Type /Catalog /Pages 2 0 R >>"); obj(2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
+  obj(3, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`);
+  obj(4, `<< /Type /XObject /Subtype /Image /Width ${w} /Height ${h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>`, jpg);
+  obj(5, `<< /Length ${content.length} >>`, content);
+  const xref = len; push(`xref\n0 6\n0000000000 65535 f \n${[1, 2, 3, 4, 5].map((n) => String(offs[n]).padStart(10, "0") + " 00000 n \n").join("")}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  return new Blob(parts, { type: "application/pdf" });
+}
+
+// ---- saving: share sheet on the phone, a download on the web ----
+async function fcSave(blob, name, title) {
+  const FS = capPlugin("Filesystem"), SH = capPlugin("Share");
+  if (FS && SH) {
+    const b64 = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = no; r.readAsDataURL(blob); });
+    const w = await FS.writeFile({ path: name, data: b64, directory: "CACHE" });
+    try { await SH.share({ title, files: [w.uri] }); } catch (e) { if (!/cancel/i.test(String(e && e.message))) throw e; }
+    return;
+  }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+}
+const capPlugin = (n) => window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins[n];
+
+// ---- the screen ----
+function renderForm() {
+  const prof = (P && P.profile) || {};
+  if (FC.height == null) FC.height = prof.height_cm || "";
+  if (!FC.client) FC.client = prof.name || "";
+  const res = FC.res, ex = FC_EX[FC.ex];
+  const exChips = Object.entries(FC_EX).map(([id, e]) => `<button class="chip" data-fcex="${id}" aria-pressed="${FC.ex === id}">${esc(e.name)}</button>`).join("");
+  let body = `<section class="card fc-intro"><span class="label">Grade every rep from a side-view video</span>
+    <p class="caption">Film 10 to 15 seconds from the side, your whole body in the frame, phone at hip height and still. The tracking runs on your phone: the video isn't uploaded.</p>
+    <div class="fc-chips">${exChips}</div>
+    <div class="fc-row"><div class="field"><label class="label" for="fcH">Your height (cm)</label><div class="in"><input id="fcH" inputmode="numeric" value="${esc(FC.height)}" placeholder="e.g. 172"></div></div>
+      <div class="field"><label class="label" for="fcN">Name on the report</label><div class="in"><input id="fcN" value="${esc(FC.client)}" placeholder="Client or your name"></div></div></div>
+    <div class="field"><label class="label" for="fcB">Brand on the report (optional)</label><div class="in"><input id="fcB" value="${esc(FC.brand)}" placeholder="Calros.ai"></div></div>
+    <div class="fc-row"><button class="btn" id="fcRec">${ic("camera")}Record a set</button><button class="btn ghost" id="fcPick">${ic("image")}Choose a video</button></div>
+    <input type="file" id="fcFileRec" accept="video/*" capture="environment" hidden><input type="file" id="fcFile" accept="video/*" hidden>
+    ${FC.url ? `<video class="fc-prev" src="${FC.url}" controls playsinline muted></video><button class="btn" id="fcGo" ${FC.busy ? "disabled" : ""}>${ic("spark")}Track and grade my ${esc(ex.short.toLowerCase())}</button>` : ""}
+    ${FC.busy ? `<div class="fc-busy"><span class="spin"></span><span id="fcBusy">${esc(FC.busy)}</span></div>` : ""}
+    ${FC.err ? `<p class="fc-err">${esc(FC.err)}</p>` : ""}</section>`;
+  if (res) {
+    const exr = FC_EX[res.ex];
+    body += `<section class="card"><div class="between"><div class="col" style="gap:2px"><span class="label">1 · Body tracking</span><span class="caption">Tracked ${res.tracked} of ${res.n} frames (${res.fps} a second), ${res.side === "L" ? "left" : "right"} side facing the camera. Check that the dots sit on your joints.</span></div></div>
+      <div class="fc-stills" id="fcStills"><span class="caption">Drawing frames…</span></div></section>
+      <section class="card"><span class="label">2 · Every rep measured</span><div class="fc-tw"><table class="fc-t"><thead><tr><th>Rep</th><th>Travel</th><th>Peak</th><th>Mean</th><th>Time</th><th>${res.ex === "pushup" ? "Elbow low" : "Knee low"}</th><th>${res.ex === "squat" || res.ex === "deadlift" ? "Knee top" : "Elbow top"}</th><th>${res.ex === "pushup" ? "Hip sag" : "Lean"}</th></tr></thead><tbody>
+      ${res.reps.map((r) => `<tr><td>${r.n}</td><td>${fcR0(r.romCm)} cm</td><td>${r.peak.toFixed(2)} m/s</td><td>${r.mean.toFixed(2)} m/s</td><td>${r.time.toFixed(1)} s</td><td>${fcR0(res.ex === "pushup" ? r.elbowBottom : r.kneeBottom)}°</td><td>${fcR0(res.ex === "squat" || res.ex === "deadlift" ? r.kneeTop : r.elbowTop)}°</td><td>${fcR0(r.lean)}${res.ex === "pushup" ? " cm" : "°"}</td></tr>`).join("")}
+      ${res.reps.length > 1 ? `<tr class="fc-loss"><td colspan="8">${res.velLoss > 0 ? `Bar speed lost from rep 1 to rep ${res.reps.length}: <b>${res.velLoss}%</b>` : `Bar speed held steady from rep 1 to rep ${res.reps.length}`}</td></tr>` : ""}</tbody></table></div>
+      <p class="caption">Distances use your height (${esc(res.height)} cm) to turn pixels into centimetres, so they're close estimates.</p></section>
+      <section class="card"><div class="between"><span class="label">3 · Your score</span><span class="fc-score ${res.score >= 85 ? "hi" : res.score >= 65 ? "mid" : "lo"}">${res.score}<small>/100</small></span></div>
+      ${res.reps.map((r) => `<details class="fc-rep"${r.n === 1 ? " open" : ""}><summary><span class="strong">Rep ${r.n}</span><span class="fc-pill ${r.score >= 85 ? "hi" : r.score >= 65 ? "mid" : "lo"}">${r.score}</span></summary>
+        <ul class="fc-checks">${exr.checks.map((c, j) => { const s = r.checks[j]; return `<li class="${s.s == null ? "na" : s.pass ? "ok" : "no"}"><span class="fc-dot"></span><span class="grow">${esc(c.n)}</span><span class="caption">${s.v == null ? "not seen" : esc(c.show(s.v))}</span></li>`; }).join("")}</ul></details>`).join("")}
+      <div class="fc-sum"><span class="label">2 strong points</span>${res.strong.map((s) => `<p class="fc-good">${ic("check")}${esc(s.c.good)}</p>`).join("")}
+      <span class="label">The 1 fix that will help most</span><p class="fc-fix">${ic("bolt")}${esc(fcFixText(res))}</p></div></section>
+      <section class="card"><span class="label">4 · Coach video</span><p class="caption">Your clip with lines on your arms, back and legs (green when the form is good, red when it isn't), each joint's angle, the bar path, live bar speed, each rep's score and a tip. 1080 × 1350, as long as your clip.</p>
+      ${FC.vids.coach ? `<video class="fc-out" src="${FC.vids.coach.url}" controls playsinline></video><button class="btn ghost" data-fcsave="coach">${ic("share")}Save or share the video</button>` : `<button class="btn" id="fcMakeCoach" ${FC.busy ? "disabled" : ""}>${ic("play")}Make the coach video</button>`}</section>
+      <section class="card"><span class="label">5 · The ghost: a perfect rep to compare</span><p class="caption">A see-through stick figure with your own body proportions does one clean rep, started with each of yours. A red circle marks where you're furthest from it.</p>
+      ${FC.vids.ghost ? `<video class="fc-out" src="${FC.vids.ghost.url}" controls playsinline></video><ul class="fc-lines">${fcGhostLines(res).map((l) => `<li>${esc(l)}</li>`).join("")}</ul><button class="btn ghost" data-fcsave="ghost">${ic("share")}Save or share the video</button>` : `<button class="btn" id="fcMakeGhost" ${FC.busy ? "disabled" : ""}>${ic("play")}Make the ghost video</button>`}</section>
+      <section class="card"><span class="label">6 · Coach report</span><p class="caption">One page a client can read in a minute: the score, every rep, bar speed, three frames with the lines drawn, 2 strong points, 1 main fix and 3 drills for next week.</p>
+      ${FC.report ? `<img class="fc-rep-img" src="${FC.report.preview}" alt="Coach report preview"><button class="btn ghost" data-fcsave="report">${ic("share")}Save or share the PDF</button>` : `<button class="btn" id="fcMakeReport" ${FC.busy ? "disabled" : ""}>${ic("list")}Make the PDF report</button>`}</section>
+      <section class="card"><span class="caption">The eight checks for the ${esc(exr.name.toLowerCase())} come from: ${FC_SRC[res.ex].map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join(", ")}. General coaching feedback on technique, not medical advice.</span></section>`;
+  }
+  return `${hdr("Form Check")}<div class="pad screen">${body}</div>`;
+}
+function fcBusy(msg) { FC.busy = msg; const el = document.getElementById("fcBusy"); if (el && msg) el.textContent = msg; else render(); }
+function bindForm() {
+  $("#back").onclick = () => { screen = navParent ? "hub:" + navParent : null; navParent = null; render(); };
+  const keep = () => { const h = $("#fcH"), n = $("#fcN"), b = $("#fcB"); if (h) FC.height = h.value.trim(); if (n) FC.client = n.value.trim(); if (b) FC.brand = b.value.trim(); };
+  ["#fcH", "#fcN", "#fcB"].forEach((s) => { const el = $(s); if (el) el.oninput = keep; });
+  $$("[data-fcex]").forEach((b) => b.onclick = () => { keep(); FC.ex = b.dataset.fcex; render(); });
+  const take = (inp) => { const f = inp.files && inp.files[0]; if (!f) return; keep(); if (FC.url) URL.revokeObjectURL(FC.url); FC.file = f; FC.url = URL.createObjectURL(f); FC.res = null; FC.vids = {}; FC.report = null; FC.err = null; render(); };
+  const rec = $("#fcFileRec"), pk = $("#fcFile"); if (rec) rec.onchange = () => take(rec); if (pk) pk.onchange = () => take(pk);
+  const rb = $("#fcRec"), pb = $("#fcPick"); if (rb) rb.onclick = () => rec.click(); if (pb) pb.onclick = () => pk.click();
+  const go = $("#fcGo"); if (go) go.onclick = async () => { keep(); const h = Number(FC.height);
+    if (!(h >= 120 && h <= 230)) { FC.err = "Enter your height in centimetres (between 120 and 230) so I can turn pixels into real distances."; return render(); }
+    FC.err = null; FC.res = null; FC.vids = {}; FC.report = null; fcBusy("Loading the body tracker…");
+    try { const trk = await fcTrack(FC.url, (i, n) => fcBusy(`Tracking your body: frame ${i} of ${n}`)); fcBusy("Measuring every rep…");
+      FC.res = fcAnalyze(trk, FC.ex, h); } catch (e) { FC.err = (e && e.message) || "Something went wrong reading the video."; }
+    FC.busy = null; render(); };
+  if (FC.res && $("#fcStills")) { const res = FC.res, r1 = res.reps[0], idx = [r1.s, r1.b === r1.s ? Math.round((r1.s + r1.k) / 2) : r1.b, r1.k];
+    fcStills(res, FC.url, idx).then((cs) => { const box = $("#fcStills"); if (!box) return; box.innerHTML = ""; cs.forEach((c) => { c.className = "fc-still"; box.appendChild(c); }); }).catch(() => { const box = $("#fcStills"); if (box) box.textContent = "Couldn't draw the frames."; }); }
+  const make = async (kind) => { fcBusy(kind === "ghost" ? "Drawing the ghost on your video…" : "Drawing the coach video…");
+    try { const out = await fcRender(FC.res, FC.url, { ghost: kind === "ghost", brand: FC.brand || "Calros.ai" }, (q) => fcBusy(`Recording the ${kind === "ghost" ? "ghost" : "coach"} video: ${Math.round(q * 100)}%`));
+      FC.vids[kind] = { ...out, url: URL.createObjectURL(out.blob) }; } catch (e) { FC.err = (e && e.message) || "Couldn't make the video."; }
+    FC.busy = null; render(); };
+  const mc = $("#fcMakeCoach"), mg = $("#fcMakeGhost"), mr = $("#fcMakeReport");
+  if (mc) mc.onclick = () => make("coach"); if (mg) mg.onclick = () => make("ghost");
+  if (mr) mr.onclick = async () => { fcBusy("Making the report…");
+    try { FC.report = await fcReport(FC.res, FC.url, { client: FC.client || "Client", brand: FC.brand || "Calros.ai", date: new Date().toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) }); }
+    catch (e) { FC.err = (e && e.message) || "Couldn't make the report."; } FC.busy = null; render(); };
+  $$("[data-fcsave]").forEach((b) => b.onclick = async () => { const k = b.dataset.fcsave, nm = (FC.client || "form").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase() || "form", ex = FC.res.ex;
+    try { if (k === "report") await fcSave(FC.report.pdf, `${nm}-${ex}-report.pdf`, "Form check report");
+      else { const v = FC.vids[k]; await fcSave(v.blob, `${nm}-${ex}-${k}.${v.ext}`, k === "ghost" ? "Ghost rep video" : "Coach video"); } }
+    catch (e) { toast("Couldn't save: " + ((e && e.message) || "try again")); } });
+}
+
+// which Form Check lift an exercise of the plan is, if any
+function fcExFor(name) { const n = String(name || "").toLowerCase();
+  if (/push[ -]?press/.test(n)) return "pushpress"; if (/(military|overhead|shoulder|standing).*press|^press$|ohp/.test(n) && !/dumbbell|seated|machine/.test(n)) return "press";
+  if (/deadlift/.test(n) && !/romanian|stiff|single|rdl/.test(n)) return "deadlift"; if (/push[ -]?ups?\b|pushups/.test(n) && !/handstand|pike/.test(n)) return "pushup";
+  if (/squat/.test(n) && !/jump|split|bulgarian|sissy|wall|hack|pistol/.test(n)) return "squat"; return null; }
+document.addEventListener("click", (e) => { const b = e.target.closest && e.target.closest("[data-fcopen]"); if (!b) return; e.preventDefault(); FC.ex = b.dataset.fcopen; if (S && S.day) { toast("Finish or leave the workout first, then open Form Check from the menu."); return; } go("form"); });
+window.__fc = { track: fcTrack, analyze: fcAnalyze, render: fcRender, report: fcReport, stills: fcStills, ghostLines: fcGhostLines, EX: FC_EX };   // used by the form-check tests
+
 function renderStrength() {
   if (workoutsLocked()) return `${hdr("Strength & PRs")}<div class="pad screen">${workoutLockHtml()}</div>`;
   const rows = strengthRows(), prs = (P.prLog || []).slice(-6).reverse();
@@ -13911,6 +14605,7 @@ async function render() {
     return ui.trackTab === "water" ? renderWater() : ui.trackTab === "sleep" ? renderSleep() : renderTracker(); }
   if (screen === "goals") { ui.trackTab = "goals"; screen = "tracker"; }
   if (screen === "settings") { root.innerHTML = `<div class="shell">${renderSettings()}</div>`; $("#back").onclick = () => { screen = null; render(); }; return bindSettings(); }
+  if (screen === "form") { root.innerHTML = `<div class="shell">${renderForm()}</div>`; return bindForm(); }
   if (screen === "strength") { root.innerHTML = `<div class="shell">${renderStrength()}</div>`; $("#back").onclick = () => { screen = null; render(); }; $$("[data-go]").forEach(b => b.onclick = () => go(b.dataset.go)); bindTraining(); return; }
   if (screen === "quiz") { root.innerHTML = `<div class="shell">${hdr("Daily Quiz")}<div class="pad screen"><div class="status"><span class="spin"></span>Loading…</div></div></div>`; return renderQuiz(); }
   if (screen === "insights") { root.innerHTML = `<div class="shell">${hdr("Smart Insights")}<div class="pad screen"><div class="status"><span class="spin"></span>Reading your data…</div></div></div>`; return renderInsights(); }

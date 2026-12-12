@@ -85,4 +85,10 @@ fs.copyFileSync(path.join(FONT, "manrope-latin-ext-wght-normal.woff2"), path.joi
 const PY = path.join(__dirname, "node_modules", "pyodide");
 fs.mkdirSync(path.join(OUT, "pyodide"));
 for (const f of ["pyodide.js", "pyodide.asm.js", "pyodide.asm.wasm", "python_stdlib.zip", "pyodide-lock.json"]) fs.copyFileSync(path.join(PY, f), path.join(OUT, "pyodide", f));
+// Form Check: MediaPipe Pose (Apache-2.0) runs inside the app, so a lifter's video never leaves the phone.
+// The full landmark model and the SIMD build (every current Android WebView has SIMD); the lite/heavy models stay out.
+const MP = path.join(__dirname, "node_modules", "@mediapipe", "pose");
+fs.mkdirSync(path.join(OUT, "vendor", "mediapipe-pose"), { recursive: true });
+for (const f of ["pose.js", "pose_web.binarypb", "pose_solution_packed_assets.data", "pose_solution_packed_assets_loader.js", "pose_solution_simd_wasm_bin.js", "pose_solution_simd_wasm_bin.wasm", "pose_solution_simd_wasm_bin.data", "pose_landmark_full.tflite", "README.md"])
+  fs.copyFileSync(path.join(MP, f), path.join(OUT, "vendor", "mediapipe-pose", f));
 console.log("www built:", fs.readdirSync(OUT).join(", "));
