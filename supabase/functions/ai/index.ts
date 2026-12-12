@@ -1,5 +1,5 @@
 // Calros AI: answers one app prompt (text, or a meal photo with a vision model). The app first asks the database for a prompt (start_prompt), which checks the
-// person's allowance (Pro: 20 a day, then ads; Free: 2 ads per prompt) and returns a short-lived pass. This function
+// person's allowance (Pro: 50 a day, Pro + Form Check: 100, then ads; Free: 2 ads per prompt) and returns a short-lived pass. This function
 // only answers with that pass, then asks the AI providers in order: every free key first, paid backups last. A provider
 // that is busy, out of its free allowance or misconfigured is rested for a while (shared through the ai_rest table),
 // so nobody waits on it. If no provider can answer, the prompt is given back.
@@ -159,6 +159,26 @@ function parseJson(text: string): unknown {
   try { return JSON.parse(t); } catch { const m = t.match(/(\{[\s\S]*\}|\[[\s\S]*\])/); if (m) return JSON.parse(m[1]); throw new Error("not json"); }
 }
 
+// Calros's brain: what one unit of each food in a meal came to, learned from the AI's own answer. The app sends a key
+// per part of the meal ({k: "aloo paratha", u: "piece", q: 2}); when the answer has one food per part, each is stored
+// per unit (per 100 g for weights) and phones later log those foods without the AI.
+const UNIT_OK = new Set(["", "g", "piece", "cup", "bowl", "plate", "glass", "scoop", "slice", "tbsp", "tsp", "serving"]);
+function brainItems(sent: unknown, value: unknown) {
+  const parts = Array.isArray(sent) ? sent.slice(0, 12) : [];
+  const foods = value && typeof value === "object" && Array.isArray((value as { foods?: unknown[] }).foods) ? (value as { foods: Record<string, unknown>[] }).foods : [];
+  if (!parts.length || parts.length !== foods.length) return [];
+  const out: Record<string, unknown>[] = [];
+  parts.forEach((x, i) => {
+    const k = String((x as { k?: unknown })?.k || "").toLowerCase().replace(/[^a-z ]/g, " ").replace(/\s+/g, " ").trim().slice(0, 60);
+    const u = String((x as { u?: unknown })?.u || ""), q = Number((x as { q?: unknown })?.q), f = foods[i] || {};
+    if (!k || !UNIT_OK.has(u) || !(q > 0) || q > (u === "g" ? 3000 : 20)) return;
+    const per = u === "g" ? 100 / q : 1 / q, n = (v: unknown) => Math.round(Number(v) * per * 10) / 10;
+    if (!(Number(f.kcal) > 0)) return;
+    out.push({ k, u, name: String(f.name || k).slice(0, 80), type: f.type ? String(f.type).slice(0, 20) : null, kcal: n(f.kcal), p: n(f.p || 0), c: n(f.c || 0), f: n(f.f || 0) });
+  });
+  return out;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json({ code: "bad_request", message: "POST only" }, 405);
@@ -168,7 +188,7 @@ Deno.serve(async (req) => {
   const jwt = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
   const { data: u } = await db.auth.getUser(jwt);
   if (!u || !u.user) return json({ code: "signed_out", message: "Log in again to use the AI." }, 401);
-  let body: { messages?: { role: string; content: string }[]; json?: boolean; ticket?: string; images?: { mime?: string; data?: string }[]; task?: string; level?: string };
+  let body: { messages?: { role: string; content: string }[]; json?: boolean; ticket?: string; images?: { mime?: string; data?: string }[]; task?: string; level?: string; brain?: unknown };
   try { body = await req.json(); } catch { return json({ code: "bad_request", message: "Bad request." }, 400); }
   const ticket = req.headers.get("x-fp-ticket") || body.ticket || "";
   const turns = (body.messages || []).filter((t) => t && typeof t.content === "string").slice(-20)
@@ -235,7 +255,18 @@ Deno.serve(async (req) => {
         if (!heavy && d?.choices?.[0]?.finish_reason === "length") { continue; }
         const text = String(d?.choices?.[0]?.message?.content ?? "").replace(/<think>[\s\S]*?<\/think>/g, "").trim();
         if (!text) { await restFor(`${p.name}:${model}`, 60, "empty answer"); continue; }
-        if (asJson) { try { return json({ value: parseJson(text), via: p.name, model, tier }); } catch { continue; } }
+        if (asJson) {
+          let value: unknown; try { value = parseJson(text); } catch { continue; }
+          if (body.task === "log" && !images.length) {
+            const items = brainItems(body.brain, value);
+            if (items.length) {
+              const job = db.rpc("brain_learn", { items, who: u.user.id }).then(() => {}, () => {});
+              const rt = (globalThis as { EdgeRuntime?: { waitUntil?: (p: Promise<unknown>) => void } }).EdgeRuntime;
+              if (rt && rt.waitUntil) rt.waitUntil(job); else await job;
+            }
+          }
+          return json({ value, via: p.name, model, tier });
+        }
         return json({ text, via: p.name, model, tier });
       } catch (_e) {
         await restFor(`${p.name}:${model}`, 60, "timeout or network");

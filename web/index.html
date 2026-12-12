@@ -356,7 +356,7 @@ def fp_run(kind, data, messages, lang):
     if (!C || !t) throw imgs.length ? { code: "images_unavailable", message: "Photo reading needs an internet connection." } : { code: "unavailable", message: "No prompt to spend." };
     const images = []; for (const b of imgs) images.push({ mime: b.type || "image/jpeg", data: await toB64(b) });
     // task tells the AI function what this is, so basic work goes to small fast models and plans to the big ones
-    return C.ai({ messages: turnsOf(input), json: !!asJson, ticket: t, task: (opts.task && opts.task.kind) || "", ...(images.length ? { images } : {}) });
+    return C.ai({ messages: turnsOf(input), json: !!asJson, ticket: t, task: (opts.task && opts.task.kind) || "", ...(opts.task && Array.isArray(opts.task.brain) && !images.length ? { brain: opts.task.brain.slice(0, 12) } : {}), ...(images.length ? { images } : {}) });
   };
   const cloud = async (input, opts = {}) => { const r = await cloudCall(input, false, opts); if (opts.onText) { try { opts.onText({ text: r.text, delta: "" }); } catch {} } return { text: r.text, truncated: false }; };
   cloud.json = async (input, opts = {}) => (await cloudCall(input, true, opts)).value;
@@ -581,6 +581,7 @@ def fp_run(kind, data, messages, lang):
       start: async (tier) => sb("/rest/v1/rpc/start_prompt", { tok: await tokenNow(), body: { tier } }),
       adWatched: async (tier) => sb("/rest/v1/rpc/ad_watched", { tok: await tokenNow(), body: { tier } }),
       status: async (tier) => sb("/rest/v1/rpc/my_allowance", { tok: await tokenNow(), body: { tier } }),
+      brain: async () => sb("/rest/v1/rpc/brain_pack", { tok: await tokenNow(), body: {} }),
     };
     // ---- Google / GitHub / Facebook sign-in (Supabase OAuth with PKCE): the provider's page opens in a secure browser tab
     // (Google blocks sign-in inside app web views); it returns to com.calros.app://login-callback with a one-time
@@ -4184,6 +4185,38 @@ function learn(e) {
   const keys = Object.keys(foods.items);
   if (keys.length > 300) keys.sort((a, b) => foods.items[a].at - foods.items[b].at).slice(0, keys.length - 300).forEach(x => delete foods.items[x]);
 }
+// Calros's brain: foods the AI worked out for many people (3 or more), downloaded once a day, so the phone can log
+// them itself without the AI and without using a prompt. Keys are the food's name and unit: "aloo paratha|piece".
+const BRAIN_UNITS = ["piece", "cup", "bowl", "plate", "glass", "scoop", "slice", "tbsp", "tsp", "serving"];
+function brainKey(chunk) {
+  const q = parseQty(chunk), k = normName(String(q.name || "")).replace(/[^a-z ]/g, " ").replace(/\s+/g, " ").trim();
+  if (k.length < 3 || k.length > 60) return null;
+  if (["g", "ml", "kg", "l"].includes(q.unit)) return { k, u: "g", q: q.unit === "kg" || q.unit === "l" ? q.qty * 1000 : q.qty, ml: q.unit === "ml" || q.unit === "l" };
+  if (q.unit && !BRAIN_UNITS.includes(q.unit)) return null;
+  return { k, u: q.unit || "", q: Math.round(q.qty * (q.size || 1) * 100) / 100, n: q.qty, unit: q.unit };
+}
+let brainData = null;
+const brainItems = () => { if (!brainData) { const b = LSX.get("fp:brain"); brainData = (b && b.items) || {}; } return brainData; };
+function brainFood(chunk) {
+  const b = brainKey(chunk); if (!b || !(b.q > 0)) return null;
+  const v = brainItems()[`${b.k}|${b.u}`]; if (!Array.isArray(v) || !(v[2] > 0)) return null;
+  const m = b.u === "g" ? b.q / 100 : b.q, one = (x) => Math.round(Number(x) * m * 10) / 10;
+  const qty = b.u === "g" ? `${r0(b.q)} ${b.ml ? "ml" : "g"}` : `${b.n === 0.5 ? "half" : fmt(b.n)} ${b.unit ? b.unit + (b.n > 1 ? (b.unit === "glass" ? "es" : "s") : "") : "serving" + (b.n > 1 ? "s" : "")}`;
+  return { name: String(v[0]).slice(0, 80), qty, type: v[1] || null, kcal: r0(v[2] * m), p: one(v[3]), c: one(v[4]), f: one(v[5]), table: true, brain: true, from: `Calros's brain (logged by ${fmt(v[6] || 3)} people)` };
+}
+// one key per part of the meal (exercise, steps and sleep left out), so the AI function can learn each food it works out
+function brainParts(text, ctx) {
+  const t = String(text || "").replace(/(\d[\d,]*)\s*(k\s*)?steps?/i, " ").replace(/(?:slept|sleep)\D{0,12}(\d+(?:\.\d+)?)\s*(?:hours?|hrs|hr|h)\b/i, " ")
+    .replace(/\b(i had|i ate|i did|i drank|for breakfast|for lunch|for dinner|today|this morning|tonight)\b/gi, " ");
+  const parts = splitMeal(t).filter(c => !localExercise(c, (ctx && ctx.weight) || 70));
+  const keys = parts.map(brainKey);
+  return parts.length && parts.length <= 12 && keys.every(Boolean) ? keys.map(({ k, u, q }) => ({ k, u, q })) : [];
+}
+async function brainSync() {
+  const C = window.__fpCloud; if (!C || !C.brain || !navigator.onLine) return;
+  const b = LSX.get("fp:brain"); if (b && Date.now() - (b.at || 0) < 20 * 3600 * 1000) return;
+  try { const items = await C.brain(); if (items && typeof items === "object" && !Array.isArray(items)) { LSX.set("fp:brain", { at: Date.now(), items }); brainData = items; } } catch {}
+}
 const splitMeal = (text) => text.split(/,|\band\b|\+|;|\n/i).map(s => s.trim()).filter(Boolean);
 function regression(pts) {
   const n = pts.length; if (n < 2) return null;
@@ -5005,7 +5038,7 @@ async function logEntry(text, file) {
         ui.draft = ""; addPost(text, [], `Added to your tracker: ${bits.join(" and ")}.`); render(); scrollEnd(); return;
       }
     }
-    const parts = splitMeal(text), hits = parts.map(c => findFood(c) || tableFood(c));
+    const parts = splitMeal(text), hits = parts.map(c => findFood(c) || brainFood(c) || tableFood(c));
     // anything left with a weight ("120 g amul paneer") can come from the free online food databases
     if (parts.length && !hits.every(Boolean) && typeof window.fpFoodSearch === "function") {
       ui.busy = true; ui.busyDay = sel; ui.busyText = "Checking the food databases…"; render();
@@ -5014,12 +5047,12 @@ async function logEntry(text, file) {
     }
     if (parts.length && hits.every(Boolean)) {
       hits.filter(h => !h.table).forEach(h => { h.n++; h.at = Date.now(); }); if (hits.some(h => !h.table)) saveFoods();
-      const mem = hits.some(h => !h.table), tab = hits.some(h => h.table);
+      const mem = hits.some(h => !h.table), tab = hits.some(h => h.table && !h.brain), brn = hits.some(h => h.brain);
       const ents = hits.map(h => h.table ? applyPortion({ name: h.name, qty: h.qty, type: h.type, kcal: h.kcal, p: h.p, c: h.c, f: h.f, fromTable: true, assumption: `Values from ${h.from}`, source: h.name })
           : { name: h.name, qty: h.qty, type: h.type, kcal: h.kcal, p: h.p, c: h.c, f: h.f, learned: true, source: h.name });
       const kc = ents.reduce((a, h) => a + h.kcal, 0);
       ui.draft = "";
-      addPost(text, ents, `Added from ${mem && tab ? "your foods and the food tables" : tab ? "the food tables" : "your foods"}: ${fmt(kc)} kcal, ${fmt(ents.reduce((a, h) => a + h.p, 0))} g protein. ${fmt(Math.max(0, t.kcal - s.kcal + s.ex - kc))} kcal left today.`);
+      addPost(text, ents, `Added from ${brn ? (mem || tab ? "your foods, the food tables and Calros's brain" : "Calros's brain") : mem && tab ? "your foods and the food tables" : tab ? "the food tables" : "your foods"}: ${fmt(kc)} kcal, ${fmt(ents.reduce((a, h) => a + h.p, 0))} g protein. ${fmt(Math.max(0, t.kcal - s.kcal + s.ex - kc))} kcal left today.`);
       render(); scrollEnd(); return;
     }
     if (hits.some(Boolean)) ui.logRef = parts.map((c, i) => hits[i] ? `- "${c}" = ${hits[i].name}, ${hits[i].qty}: ${hits[i].kcal} kcal, protein ${hits[i].p} g, carbs ${hits[i].c} g, fat ${hits[i].f} g` : null).filter(Boolean).join("\n");
@@ -5036,11 +5069,11 @@ async function logEntry(text, file) {
     // one AI prompt, including the text-only retry when the photo can't be read
     const local = draft ? () => localLog(draft, ctx) : null;
     const r = await aiPrompt("log", async () => {
-      try { return await sample.json(LOG_PROMPT(draft, useVision, ctx) + ref, useVision ? { images: file.blob, modelTier: "quick" } : { modelTier: "quick", local, task: { kind: "log", data: { text: draft, ctx } } }); }
+      try { return await sample.json(LOG_PROMPT(draft, useVision, ctx) + ref, useVision ? { images: file.blob, modelTier: "quick" } : { modelTier: "quick", local, task: { kind: "log", data: { text: draft, ctx }, brain: brainParts(draft, ctx) } }); }
       catch (e) {
         const code = e && e.code, busy = code === "rate_limited" || code === "unavailable";
         // a note was typed: log from the words alone; otherwise keep the photo and say what to do
-        if (useVision && draft && (code === "images_unavailable" || code === "image_rejected" || busy || canTakeOver(e))) { if (code === "images_unavailable") canImages = false; return await sample.json(LOG_PROMPT(draft, false, ctx), { modelTier: "quick", local, task: { kind: "log", data: { text: draft, ctx } } }); }
+        if (useVision && draft && (code === "images_unavailable" || code === "image_rejected" || busy || canTakeOver(e))) { if (code === "images_unavailable") canImages = false; return await sample.json(LOG_PROMPT(draft, false, ctx), { modelTier: "quick", local, task: { kind: "log", data: { text: draft, ctx }, brain: brainParts(draft, ctx) } }); }
         else if (useVision && code === "images_unavailable") { canImages = false; ui.pending = file; throw { code: "photo_text" }; }
         else if (useVision && busy) { ui.pending = file; throw { code: "photo_busy" }; }
         else if (useVision && !draft && canTakeOver(e)) { ui.pending = file; throw { code: "photo_offline" }; }
@@ -13242,7 +13275,7 @@ function localLog(text, ctx) {
   splitMeal(text.replace(/\b(i had|i ate|i did|i drank|for breakfast|for lunch|for dinner|today|this morning|tonight)\b/gi, " ")).forEach(chunk => {
     const ex = localExercise(chunk, ctx.weight);
     if (ex) { out.exercises.push({ name: ex.name, minutes: ex.minutes, kcal: ex.kcal }); return; }
-    const known = findFood(chunk) || tableFood(chunk);
+    const known = findFood(chunk) || brainFood(chunk) || tableFood(chunk);
     if (known) { out.foods.push({ name: known.name, qty: known.qty, type: known.type, kcal: known.kcal, p: known.p, c: known.c, f: known.f, confidence: "high", assumption: known.table ? `Values from ${known.from}` : null }); return; }
     const g = guessFood(chunk);
     if (g) out.foods.push(g); else if (norm(chunk).length > 1) missed.push(chunk.trim().slice(0, 40));
@@ -15202,6 +15235,7 @@ async function boot() {
   billingInit();
   authGate(); acctSyncStats();
   setTimeout(() => apRun(), 1200);
+  setTimeout(() => brainSync(), 4000);   // Calros's brain: the day's learned foods, so more meals log without the AI
   // warm up this week's days so tapping them is instant
   const mon = mondayOf(dayKey()); WEEK.forEach((_, i) => { const k = addDays(mon, i); if (k <= dayKey() && !days.has(k)) loadDay(k); });
 }
