@@ -535,10 +535,30 @@ def fp_run(kind, data, messages, lang):
       if (window.CdvPurchase) go(); else document.addEventListener("deviceready", go, { once: true });
       setTimeout(() => no({ code: "unavailable", message: "Google Play billing isn't available on this phone." }), 15000);
     }));
+    // The server checks each Google Play purchase with Google itself (verify-purchase), so the plan's AI chats a day
+    // can't be faked from the phone. Sent when a plan is found and again every 12 hours; nothing here blocks the app.
+    let playBusy = false;
+    async function verifyPlay(st, plan) {
+      if (playBusy) return; playBusy = true;
+      try {
+        const C = window.__fpCloud; if (!C || !C.verifyPurchase || !sess()) return;
+        const tx = st.findInLocalReceipts && st.findInLocalReceipts(st.get(SKU[plan]));
+        const token = tx && (tx.purchaseId || (tx.nativePurchase && tx.nativePurchase.purchaseToken)); if (!token) return;
+        const last = LS.get("fp:app:playChecked");
+        if (last && last.t === token && Date.now() - last.at < 12 * 3600 * 1000) return;
+        const r = await C.verifyPurchase(token, SKU[plan]);
+        LS.set("fp:app:playChecked", { t: token, at: Date.now(), tier: r && r.tier, active: !!(r && r.active) });
+      } catch (e) {
+        // "other_account": this Google Play purchase is linked to a different Calros account
+        if (e && e.code === "other_account") LS.set("fp:app:playChecked", { t: "", at: Date.now(), other: true });
+      } finally { playBusy = false; }
+    }
+    window.fpPlayRecheck = () => { if (storeP) storeP.then((st) => sync(st)).catch(() => {}); };
     // Pro follows what Google Play says this account owns: switched on when a subscription is active, off when it ends
     function sync(st) {
       // the best plan this Google account owns: Form Check (which includes Pro) first
       const plan = ["fcu_yearly", "fcu_monthly", "fc_yearly", "fc_monthly", "yearly", "monthly"].find((k) => st.owned(SKU[k])) || null, t = now();
+      if (plan) setTimeout(() => verifyPlay(st, plan), 0);
       if (plan) { if (!lic || !lic.active || lic.plan !== plan) saveLic({ license: "PLAY." + plan, plan, provider: "play", renews: t + DAYS[plan] * 86400, exp: t + (DAYS[plan] + 3) * 86400, active: true, paid: { at: t, amount: 0, cur: "" } }); }
       else if (lic && lic.provider === "play" && st.isReady !== false) saveLic(Object.assign({}, lic, { active: false, exp: t - 1 }));
     }
@@ -593,6 +613,8 @@ def fp_run(kind, data, messages, lang):
         if (!r.ok || !r.body) { let j = null; try { j = await r.json(); } catch {} throw { code: (j && j.code) || "chat_error", status: r.status, message: (j && j.message) || "The coach couldn't answer. Try again." }; }
         return r.body;
       },
+      // the server checks a Google Play purchase with Google and remembers it for this account
+      verifyPurchase: async (purchase_token, product_id) => sb("/functions/v1/verify-purchase", { tok: await tokenNow(), body: { purchase_token, product_id } }),
       // saved coach chats (each person sees only their own; the chat function writes the messages)
       chats: {
         list: async () => sb("/rest/v1/chat_threads?select=id,title,updated_at,msg_count&order=updated_at.desc&limit=100", { method: "GET", tok: await tokenNow() }),
@@ -15528,7 +15550,8 @@ async function boot() {
   billingInit();
   authGate(); acctSyncStats();
   setTimeout(() => apRun(), 1200);
-  setTimeout(() => brainSync(), 4000);   // Calros's brain: the day's learned foods, so more meals log without the AI
+  setTimeout(() => brainSync(), 4000);
+  setTimeout(() => { if (window.fpPlayRecheck) window.fpPlayRecheck(); }, 8000);   // purchase check with the server (signed in later, or every 12 h)   // Calros's brain: the day's learned foods, so more meals log without the AI
   // warm up this week's days so tapping them is instant
   const mon = mondayOf(dayKey()); WEEK.forEach((_, i) => { const k = addDays(mon, i); if (k <= dayKey() && !days.has(k)) loadDay(k); });
 }

@@ -11,7 +11,9 @@
 // Older apps send the whole conversation instead and nothing is saved:  { "messages": [{ "role", "content" }, ...], "ticket", ... }
 //   with headers   Authorization: Bearer <the user's login token>, apikey: <publishable key>
 // Errors before the answer starts come back as JSON with an HTTP status and { code, message }:
-//   401 signed_out · 400 bad_request · 404 no_chat · 413 too_long · 429 slow_down · 402 no_prompt
+//   401 signed_out · 400 bad_request / junk / blocked · 404 no_chat · 413 too_long · 429 slow_down / paused · 402 no_prompt
+// Moderation (../_shared/moderation.ts) runs first: blocked or junk messages give the prompt back; a message that suggests
+// someone may hurt themselves gets a caring reply with help lines instead of an AI answer (no prompt used, nothing saved).
 // Otherwise the reply is 200 text/event-stream with these events:
 //   meta  { via, model, tier, thread_id, title }   the AI that is answering (sent with the first words) and the chat
 //   delta { t }                         the next piece of text
@@ -23,6 +25,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { budgetFor, chain, clock, CORS, env, HEAVY_WORDS, json, orderModels, restAfter, restTools } from "../_shared/providers.ts";
 import { ping, providerChunks, sse, ThinkFilter } from "../_shared/sse.ts";
 import { buildSystem, cleanProfile } from "../_shared/coach_prompt.ts";
+import { CRISIS_REPLY, moderate } from "../_shared/moderation.ts";
 import { createThread, isUuid, loadThread, makeTitle, maybeSummarize, recentTurns, saveTurn, type Thread } from "../_shared/history.ts";
 
 const LIMITS = { lastMessage: 2000, anyMessage: 8000, total: 60000, turns: 20, perMinute: 8, maxTokens: 1500 };
@@ -72,15 +75,37 @@ Deno.serve(async (req) => {
     return json({ code: "too_long", message: "This chat is too long. Start a new chat." }, 413);
   }
 
-  // 3. no more than a few messages a minute per person (stops scripts hammering the AI)
+  // 3. moderation, before any prompt is spent (blocked and junk messages give the prompt back)
+  const ticket = req.headers.get("x-fp-ticket") || body.ticket || "";
+  const refund = () => (ticket ? db.rpc("refund_ticket", { t: ticket }) : Promise.resolve());
+  const paused = await db.rpc("chat_blocked_until", { uid });
+  if (!paused.error && paused.data) {
+    await refund();
+    return json({ code: "paused", message: "The coach is paused for your account for a while because of messages that broke the rules. Try again later." }, 429);
+  }
+  const verdict = moderate(last);
+  if (verdict.action === "junk") { await refund(); return json({ code: "junk", message: "Type a question for the coach, for example: what should I eat after a workout?" }, 400); }
+  if (verdict.action === "block") {
+    await refund(); await db.rpc("chat_strike", { uid });
+    return json({ code: "blocked", message: "The coach can't help with that. Messages like this can pause the coach for your account." }, 400);
+  }
+  if (verdict.action === "crisis") {
+    await refund();
+    const parts = CRISIS_REPLY.split(/(?<=\n)/);
+    return new Response(new ReadableStream<Uint8Array>({ start(out) {
+      out.enqueue(sse("meta", { via: "calros-safety", model: "", tier: "safety", thread_id: thread ? thread.id : null, title: thread ? thread.title : null }));
+      for (const t of parts) out.enqueue(sse("delta", { t }));
+      out.enqueue(sse("done", { truncated: false, chars: CRISIS_REPLY.length, saved: false, safety: true })); out.close(); } }), { headers: SSE_HEADERS });
+  }
+
+  // 4. no more than a few messages a minute per person (stops scripts hammering the AI)
   const burst = await db.rpc("ai_take", { items: [{ k: `user:${uid}|m|${clock().minute}`, req: LIMITS.perMinute }], est: 0 });
   if (!burst.error && burst.data === false) {
     return new Response(JSON.stringify({ code: "slow_down", message: "You're sending messages very fast. Wait a minute and try again." }),
       { status: 429, headers: { ...CORS, "Content-Type": "application/json", "Retry-After": "60" } });
   }
 
-  // 4. the pass for this prompt (the daily allowance was already checked when the app got it)
-  const ticket = req.headers.get("x-fp-ticket") || body.ticket || "";
+  // 5. the pass for this prompt (the daily allowance was already checked when the app got it)
   const ok = await db.rpc("use_ticket", { t: ticket, uid });
   if (ok.error || ok.data !== true) return json({ code: "no_prompt", message: "Get a prompt first: watch an ad or wait for tomorrow." }, 402);
   // a new saved chat starts here (it's removed again if no AI can answer)
@@ -90,7 +115,7 @@ Deno.serve(async (req) => {
     catch { await db.rpc("refund_ticket", { t: ticket }); return json({ code: "busy", message: "Couldn't start a chat. Your prompt wasn't used: try again." }, 503); }
   }
 
-  // 5. basic or heavy: plans and long questions start on the big models, everyday chat on the small fast ones
+  // 6. basic or heavy: plans and long questions start on the big models, everyday chat on the small fast ones
   const heavy = body.level === "heavy" ? true : body.level === "light" ? false
     : JSON.stringify(turns).length > 6000 || (last.length > 200 && HEAVY_WORDS.test(last));
   const tier = heavy ? "heavy" : "light";
@@ -139,7 +164,7 @@ Deno.serve(async (req) => {
             }
             if (!r.ok) { clearTimeout(firstByte); if (await restAfter(r, p, model, restFor) === "provider") continue providers; continue; }
 
-            // 6. pass the answer on as it arrives
+            // 7. pass the answer on as it arrives
             const think = new ThinkFilter();
             let chars = 0, truncated = false, usage = 0, lead = true, answer = "";
             const emit = (text: string) => {
@@ -186,7 +211,7 @@ Deno.serve(async (req) => {
             }
             if (!chars) { if (!gone) await restFor(`${p.name}:${model}`, 60, "empty answer"); continue; }
 
-            // 7. finished: correct the token estimate with the real (or estimated) use
+            // 8. finished: correct the token estimate with the real (or estimated) use
             const used = usage || Math.ceil(JSON.stringify(msgs).length / 3.5 + chars / 3.5);
             if (bud.items.length) await db.rpc("ai_tokens", { keys: bud.items.map((i) => i.k), delta: used - est });
             const ok = await store(gone ? "Stopped" : truncated ? "Cut off at the length limit" : "");
