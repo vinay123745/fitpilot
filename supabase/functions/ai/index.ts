@@ -53,8 +53,8 @@ const BUDGET: Record<string, (m: string) => B> = {
   hetzner: () => ({ rpm: 10 }),
   groq: (m) => ({ per: "model", rpm: 30, ...(/8b-instant/.test(m) ? { rpd: 14400, tpd: 500000 } : { rpd: 1000, tpd: 200000 }) }),
   cerebras: () => ({ per: "model", rpm: 30, rpd: 14400, tpd: 1000000 }),
-  mistral: () => ({ rpm: 60, tpmo: 1000000000 }),
-  cloudflare: () => ({ tpd: 112000 }),
+  mistral: () => ({ rpm: 60, tpmo: 1000000000 }),          // 1B tokens a month; MISTRAL_PER_MODEL=true counts it for each model
+  cloudflare: () => ({ tpd: 166000 }),                     // 10,000 free neurons a day, about 5M tokens a month
   zai: () => ({ rpm: 20 }), glm: () => ({ rpm: 20 }),
   nvidia: () => ({ rpm: 40 }),
   llm7: () => ({ rpm: 30, tpd: 100000 }),
@@ -77,6 +77,7 @@ const paced = (cap: number, frac: number, start: number) => Math.max(1, Math.flo
 function budgetFor(name: string, model: string) {
   const f = BUDGET[name]; if (!f) return { items: [] as { k: string; req?: number; tok?: number }[], perModel: false };
   const b: B = { ...f(model) }, N = name.toUpperCase();
+  if (env(`${N}_PER_MODEL`) === "true") b.per = "model";     // when the provider's console shows the limit is per model
   for (const [k, e] of [["rpm", "RPM"], ["rpd", "RPD"], ["tpd", "TPD"], ["rpmo", "RPMO"], ["tpmo", "TPMO"]] as const) { const v = Number(env(`${N}_${e}`)); if (v > 0) b[k] = v; }
   const c = clock(b.tz), who = b.per === "model" ? `${name}:${model}` : name, items: { k: string; req?: number; tok?: number }[] = [];
   if (b.rpm) items.push({ k: `${who}|m|${c.minute}`, req: Math.max(1, Math.floor(b.rpm * SAFE)) });
@@ -104,7 +105,7 @@ function chain(): P[] {
     provider("groq", "https://api.groq.com/openai/v1/chat/completions", ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b", "llama-3.3-70b-versatile", "llama-3.1-8b-instant"]),
     // Cerebras: very fast; free daily tokens where the account has them, otherwise its sign-up credit
     provider("cerebras", "https://api.cerebras.ai/v1/chat/completions", ["gpt-oss-120b", "qwen-3.8-27b", "inkling-2-small", "qwen-3-235b-a22b-instruct-2507", "llama-3.3-70b"]),
-    provider("mistral", "https://api.mistral.ai/v1/chat/completions", ["mistral-small-latest", "mistral-medium-latest", "mistral-large-latest", "magistral-small-latest", "magistral-medium-latest", "ministral-14b-latest", "ministral-8b-latest", "ministral-3b-latest", "open-mistral-nemo"]),
+    provider("mistral", "https://api.mistral.ai/v1/chat/completions", ["mistral-small-latest", "mistral-medium-latest", "mistral-large-latest", "magistral-small-latest", "magistral-medium-latest", "ministral-14b-latest", "ministral-8b-latest", "ministral-3b-latest", "open-mistral-nemo", "codestral-latest"]),
     provider("cloudflare", `https://api.cloudflare.com/client/v4/accounts/${cf}/ai/v1/chat/completions`, ["@cf/zai-org/glm-5.3-flash", "@cf/openai/gpt-oss-120b", "@cf/deepseek-ai/deepseek-v4.1-flash-1017", "@cf/qwen/qwen3.8-27b",
       "@cf/nvidia/nemotron-3-120b-a12b", "@cf/moonshotai/kimi-k2.6", "@cf/google/gemma-4-26b-a4b-it", "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/openai/gpt-oss-20b",
       "@cf/qwen/qwen3-30b-a3b-fp8", "@cf/ibm-granite/granite-4.0-h-micro"], false, "CLOUDFLARE_API_TOKEN"),
@@ -131,8 +132,9 @@ function chain(): P[] {
     provider("hf", "https://router.huggingface.co/v1/chat/completions", ["openai/gpt-oss-120b", "deepseek-ai/DeepSeek-V3.1", "meta-llama/Llama-3.3-70B-Instruct", "zai-org/GLM-4.5"], false, "HF_TOKEN"),
     provider("chutes", "https://llm.chutes.ai/v1/chat/completions", ["deepseek-ai/DeepSeek-V3.1", "zai-org/GLM-4.5-Air", "openai/gpt-oss-120b"]),
     // paid backups last, held to PAID_AI_DAILY_LIMIT answers a day together
-    provider("anthropic", "https://api.anthropic.com/v1/chat/completions", ["claude-haiku-5-5", "claude-sonnet-5-5"], true, "ANTHROPIC_API_KEY"),
+    // DeepSeek first: new accounts get a free trial (about 10M tokens), so it's used before anything that costs money
     provider("deepseek", "https://api.deepseek.com/chat/completions", ["deepseek-chat"], true),
+    provider("anthropic", "https://api.anthropic.com/v1/chat/completions", ["claude-haiku-5-5", "claude-sonnet-5-5"], true, "ANTHROPIC_API_KEY"),
     provider("openrouterpaid", "https://openrouter.ai/api/v1/chat/completions", ["openrouter/auto"], true, "OPENROUTER_API_KEY"),
     provider("openai", "https://api.openai.com/v1/chat/completions", ["gpt-5.4-mini", "gpt-5.4-nano"], true),
     provider("xai", "https://api.x.ai/v1/chat/completions", ["grok-4.3", "grok-4-fast"], true),
