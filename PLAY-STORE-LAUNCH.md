@@ -192,9 +192,9 @@ First release of FitPilot: workout and diet plans for your goal, food and macro 
 
 ## 9. Updating the app later
 
-**Website changes** (the app's screens, features and prices) go live in the Play app as soon as you redeploy the server. You don't need to upload anything to Play.
+The app carries its own copy of the screens (built with Capacitor from `web/index.html`), so **every change to the
+app's screens, features or prices needs a new Play release**. Server changes (AI, chat, database) go live without one.
 
-**For changes to the Android shell itself** (name, icon, colours), rebuild in PWABuilder:
-- Use the **same package ID and the same signing.keystore** ("Use mine" under signing key).
-- Bump the version code (2, 3, …).
-- Upload the new `.aab`.
+The full steps (version number, GitHub build, signing with `tools/sign-release.sh`, internal → closed → production
+testing, and what to do if a release goes wrong) are in **`DEPLOY.md`, section 6**. Always use the same upload key
+(`fitpilot-upload.keystore`) and a higher version code than the last upload.
