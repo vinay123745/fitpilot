@@ -15649,8 +15649,8 @@ function firstName() {
 }
 // Legal pages. The Android app carries only its own screens, so its links to the privacy policy, terms, about and contact
 // pages (and the sign-up note's fitpilotcoach.com links) open the hosted pages in the phone's browser instead.
-// The pages are built from site/ by tools/build_legal_site.py and served by GitHub Pages from docs/.
-const LEGAL_URL = "https://vinay123745.github.io/fitpilot";
+// The pages are built from site/ by tools/build_legal_site.py into docs/, which the Render static site "calros-legal" serves.
+const LEGAL_URL = "https://calros-legal.onrender.com";
 const LEGAL_MAP = { "about.html": "", "contact.html": "#contact", "pricing.html": "", "terms.html": "terms.html", "refunds.html": "terms.html#refunds",
   "privacy.html": "privacy.html", "delete-account.html": "delete-account.html", "terms": "terms.html", "privacy": "privacy.html" };
 if (window.__FP_NATIVE) document.addEventListener("click", (ev) => {

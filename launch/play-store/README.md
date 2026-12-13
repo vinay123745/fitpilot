@@ -5,19 +5,18 @@ Text to paste is in `3-text/`; images are in `2-graphics/`; the app is in `1-app
 
 | Folder | What's inside |
 |---|---|
-| `1-app/` | `Calros-1.0.37.aab` (upload to Play), `Calros-1.0.37.apk` (install on a phone to test first) |
+| `1-app/` | `Calros-1.0.38.aab` (upload to Play), `Calros-1.0.38.apk` (install on a phone to test first) |
 | `2-graphics/` | App icon 512 × 512, feature graphic 1024 × 500, 8 phone screenshots 1080 × 1920 |
 | `3-text/` | Store listing text, App content answers (incl. Data safety), subscriptions, release notes |
 
 ## Before you start (once)
-1. **Public pages** (privacy policy, terms, delete account; Play checks these links):
-   - Put the contact email you want shown in `site/legal.json`, then run `python3 tools/build_legal_site.py` and push.
-   - GitHub → the `fitpilot` repository → **Settings → Pages** → Source: **Deploy from a branch** → Branch: `main`,
-     folder: **/docs** → Save.
-   - After a minute, open https://vinay123745.github.io/fitpilot/privacy.html and https://vinay123745.github.io/fitpilot/delete-account.html.
+1. **Public pages** (privacy policy, terms, delete account; Play checks these links) are already live on Render
+   (static site `calros-legal`, free). Open https://calros-legal.onrender.com/privacy.html and
+   https://calros-legal.onrender.com/delete-account.html once to check. To change them, edit `site/`, run
+   `python3 tools/build_legal_site.py` and push: Render republishes automatically.
 2. **Server:** add at least one AI key in Supabase (Edge Functions → Secrets), and turn on anonymous sign-ins
    (`DEPLOY.md`, sections 2 and 3).
-3. **Test the APK:** install `1-app/Calros-1.0.37.apk` on an Android phone and go through the checklist in
+3. **Test the APK:** install `1-app/Calros-1.0.38.apk` on an Android phone and go through the checklist in
    `tests/coach/README.md`.
 
 ## Step 1. Create the app
@@ -45,7 +44,7 @@ and come back.) Add your Gmail under Settings → **License testing** to buy tes
 ## Step 5. Upload the app (Test and release → Testing → Internal testing)
 1. **Create new release**. If asked about **Play App Signing**, choose **Use Google-generated key** (recommended). Your
    upload key stays `fitpilot-upload.keystore`.
-2. Upload `1-app/Calros-1.0.37.aab`. Release name: `1.0.37`.
+2. Upload `1-app/Calros-1.0.38.aab`. Release name: `1.0.38`.
 3. Release notes: paste from `3-text/release-notes.txt`.
 4. Save → Review release → **Start rollout to Internal testing**. Add yourself as a tester (Testers tab) and install
    from the opt-in link.

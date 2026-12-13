@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Builds Calros.ai's public pages (home, privacy policy, terms, delete account) into docs/ for GitHub Pages.
+"""Builds Calros.ai's public pages (home, privacy policy, terms, delete account) into docs/, served by the Render static site "calros-legal" (calros-legal.onrender.com).
 
     python3 tools/build_legal_site.py            # writes docs/
     python3 tools/build_legal_site.py --out DIR  # writes somewhere else (for a preview)
 
 Text lives in site/pages/*.html (only the part inside <main>); the owner's name, contact email and the "last updated"
-date come from site/legal.json. Change the text there, rebuild, commit and push: GitHub Pages serves docs/ from main.
+date come from site/legal.json. Change the text there, rebuild, commit and push: Render publishes docs/ from main automatically.
 """
 import argparse, html, json, pathlib, sys
 

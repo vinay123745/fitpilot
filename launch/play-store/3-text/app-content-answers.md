@@ -1,11 +1,11 @@
 # App content answers (Play Console → Policy and programs → App content)
 
-Fill in every section. These answers match what Calros.ai 1.0.37 does.
+Fill in every section. These answers match what Calros.ai 1.0.38 does.
 
 ## Privacy policy
-`https://vinay123745.github.io/fitpilot/privacy.html`
-These pages are built from `site/` and hosted free on GitHub Pages. **Switch Pages on before you submit** (see
-`README.md`, "Before you start"), and open the address to check it loads.
+`https://calros-legal.onrender.com/privacy.html`
+These pages are built from `site/` (`tools/build_legal_site.py`) and served free by the Render static site
+`calros-legal`, which republishes them on every push. Open the address once before you submit to check it loads.
 
 ## App access
 **All functionality is available without any special access.** Accounts are optional. New installs start with a free
@@ -47,7 +47,7 @@ Does your app use an advertising ID? **Yes.** Purposes: **Advertising or marketi
 
 ## Account deletion
 - Can users create an account? **Yes.**
-- Delete-account link: `https://vinay123745.github.io/fitpilot/delete-account.html`
+- Delete-account link: `https://calros-legal.onrender.com/delete-account.html`
 - In the app: Settings → Account → Delete account. It deletes everything on the server at once.
 - Do you delete some data without deleting the account? **Yes**: chats (one chat, or Settings → Delete all my chats).
 

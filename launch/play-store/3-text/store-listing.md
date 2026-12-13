@@ -68,8 +68,8 @@ Calros.ai gives general fitness and nutrition guidance. It isn't medical advice 
 - **Category:** Health & Fitness
 - **Tags** (pick up to 5 that Play offers): Fitness, Nutrition, Diet, Workout, Calorie counter
 - **Email:** the same contact email as on your website's Contact and Privacy pages (your own account email)
-- **Website:** https://vinay123745.github.io/fitpilot/
-- **Privacy policy URL:** https://vinay123745.github.io/fitpilot/privacy.html
+- **Website:** https://calros-legal.onrender.com/
+- **Privacy policy URL:** https://calros-legal.onrender.com/privacy.html
 
 ## Graphics (folder `2-graphics`)
 | Play Console box | File | Size |

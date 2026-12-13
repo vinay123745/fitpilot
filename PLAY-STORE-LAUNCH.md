@@ -65,7 +65,7 @@ Do this **after step 6**. Play Console lets you create subscriptions only once t
 ## 3. Before you start
 
 - [ ] The server (Supabase) is set up: AI keys and settings in `DEPLOY.md`, sections 2 and 3.
-- [ ] The public pages are on GitHub Pages and open: `https://vinay123745.github.io/fitpilot/privacy.html` and `https://vinay123745.github.io/fitpilot/delete-account.html`
+- [ ] The public pages (Render static site `calros-legal`) open: `https://calros-legal.onrender.com/privacy.html` and `https://calros-legal.onrender.com/delete-account.html`
       (`launch/play-store/README.md`, "Before you start").
 - [ ] You have a Google Play developer account (25 USD, one time). Personal accounts need an ID check.
 
@@ -140,13 +140,13 @@ FitPilot gives general fitness and nutrition information. It isn't medical advic
 **Category and contact:**
 - Category: **Health & Fitness**
 - Email: your business email
-- Website: `https://vinay123745.github.io/fitpilot/`
+- Website: `https://calros-legal.onrender.com/`
 
 ## 7. Play Console: App content
 
 Go to **Policy → App content** and fill in each section:
 
-- **Privacy policy:** `https://vinay123745.github.io/fitpilot/privacy.html` (built from `site/` with `tools/build_legal_site.py`, served by GitHub Pages)
+- **Privacy policy:** `https://calros-legal.onrender.com/privacy.html` (built from `site/` with `tools/build_legal_site.py`, served by the Render static site `calros-legal`)
 - **Ads:** **Yes, my app contains ads.** The free version shows ads.
 - **App access:** "All functionality is available without special access". Accounts are optional, and Pro features show a lock page.
 - **Content rating:** start the questionnaire, with category Health & Fitness.
@@ -158,7 +158,7 @@ Go to **Policy → App content** and fill in each section:
 - **Government app / Financial features:** No.
 - **Account deletion:**
   - Users can create an account: **Yes**.
-  - Delete-account URL: `https://vinay123745.github.io/fitpilot/delete-account.html`.
+  - Delete-account URL: `https://calros-legal.onrender.com/delete-account.html`.
   - In the app, it's under Settings → Account → Delete account.
 - **Data safety:** the answers below match what the app does today.
 
@@ -166,7 +166,7 @@ Go to **Policy → App content** and fill in each section:
 - Does your app collect or share any of the required user data types? **Yes.**
 - Is all user data encrypted in transit? **Yes** (HTTPS everywhere).
 - Do you provide a way for users to request that their data is deleted? **Yes**: in the app (Settings → Account →
-  Delete account; chats under Settings → Delete all my chats) and at `https://vinay123745.github.io/fitpilot/delete-account.html`.
+  Delete account; chats under Settings → Delete all my chats) and at `https://calros-legal.onrender.com/delete-account.html`.
 
 "Shared" below means sent to another company for its own use as well as ours. The AI rows say **Yes** because some free
 AI services may use requests to improve their products (Google's free Gemini tier does). If you later use only paid AI
