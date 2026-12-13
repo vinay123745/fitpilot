@@ -1,0 +1,50 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Delete your account · Calros.ai</title><meta name="description" content="Calros.ai: calorie counter, workout planner and AI fitness coach."><style>:root{--bg:#F3F7F4;--ink:#14231C;--muted:#56636B;--line:#d9e3dd;--link:#0E7A55;--brand:#0F3B2C}
+@media (prefers-color-scheme:dark){:root{--bg:#0F1A15;--ink:#E7EFEA;--muted:#9CA8A1;--line:#2A3A32;--link:#7FD3B1}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:680px;margin:0 auto;padding:28px 20px 64px}h1{font-size:30px;line-height:1.2;margin:8px 0 18px}h2{font-size:19px;margin:28px 0 6px}
+a{color:var(--link)}nav{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin-bottom:20px}nav b a{color:var(--ink);text-decoration:none}
+.muted{color:var(--muted);font-size:14px}code{font-size:14px}table{border-collapse:collapse;width:100%;font-size:15px}
+td,th{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:top}
+input{background:#fff;color:#14231C;box-sizing:border-box;max-width:100%}footer{border-top:1px solid var(--line);margin-top:40px;padding-top:14px}</style></head><body><main><nav aria-label="Calros.ai"><b><a href="index.html">Calros.ai</a></b><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="delete-account.html">Delete account</a><a href="index.html#contact">Contact</a></nav>
+<h1>Delete your Calros.ai account</h1>
+<p>The quickest way is in the app: <b>Settings → Account → Delete account</b>. Or do it here with the email and password you use to sign in.</p>
+<h2>What gets deleted</h2>
+<p>Straight away, everything our server holds about you: your email, name and password, your coach chats, the daily totals used for the Monday email, your prompt counts and safety counters, your Google Play purchase records and the link between you and foods you taught the shared food list.</p>
+<p>Your food log, workouts, weigh-ins and notes are stored on your phone, not on our server. Delete them in the app (<b>Settings → Download or delete my data</b>) or by uninstalling the app.</p>
+<h2>What isn't deleted</h2>
+<p>Google keeps its own record of Google Play purchases. <b>Deleting your account doesn't cancel a subscription</b>: cancel it first in Google Play (Payments &amp; subscriptions → Subscriptions).</p>
+<h2>Delete it now</h2>
+<form id="f" style="display:grid;gap:10px;max-width:380px">
+<label>Email<br><input id="e" type="email" autocomplete="email" required style="width:100%;padding:10px;font:inherit;border:1px solid #c9d6ce;border-radius:10px"></label>
+<label>Password<br><input id="p" type="password" autocomplete="current-password" required style="width:100%;padding:10px;font:inherit;border:1px solid #c9d6ce;border-radius:10px"></label>
+<label style="font-size:14px"><input id="c" type="checkbox" required> I understand this can't be undone.</label>
+<button style="padding:12px;font:inherit;font-weight:700;color:#fff;background:#B3261E;border:0;border-radius:12px;cursor:pointer">Delete my account for good</button>
+<p id="m" role="status" aria-live="polite"></p></form>
+<p class="muted">Signed in with Google, Facebook or GitHub, forgot your password, or can't sign in? Delete the account in the app, or email <a href="mailto:vinayrawat00007@gmail.com">vinayrawat00007@gmail.com</a> from the address on the account and we'll delete it within 7 days.</p>
+<p class="muted">Calros.ai</p>
+<script>
+// The app's accounts live in Supabase: sign in with the email and password, then call delete_my_account (it deletes the
+// person and everything linked to them). The address and the publishable key are public by design; the database's
+// rules decide what they can do.
+var SB = "https://lymvxofheywgxrtdqmzu.supabase.co", KEY = "sb_publishable_5ktUsx3boYCf-3nNwBFvkw_D29_pXkY";
+document.getElementById("f").onsubmit = async function (ev) {
+  ev.preventDefault(); var m = document.getElementById("m"), b = this.querySelector("button"), form = this;
+  var email = document.getElementById("e").value.trim(), pw = document.getElementById("p").value;
+  var post = function (u, body, headers) { return fetch(u, { method: "POST", headers: Object.assign({ "Content-Type": "application/json" }, headers || {}), body: JSON.stringify(body) }); };
+  b.disabled = true; m.textContent = "Deleting…";
+  try {
+    // 1. an account from the Calros.ai app
+    var r = await post(SB + "/auth/v1/token?grant_type=password", { email: email, password: pw }, { apikey: KEY });
+    if (r.ok) {
+      var tok = (await r.json()).access_token;
+      var d = await post(SB + "/rest/v1/rpc/delete_my_account", {}, { apikey: KEY, Authorization: "Bearer " + tok });
+      if (!d.ok) throw { message: "The account couldn't be deleted just now. Try again in a minute." };
+      m.textContent = "Your account and everything linked to it are deleted."; form.reset(); b.disabled = false; return;
+    }
+    throw { message: "That email and password don't match an account. Check them, or email us (below)." };
+  } catch (e) { m.textContent = (e && e.message) || "That didn't work. Try again."; }
+  b.disabled = false;
+};
+</script>
+
+<footer class="muted">Last updated 13 December 2026 · Calros.ai · Vinay Rawat</footer></main></body></html>
