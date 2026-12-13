@@ -6591,7 +6591,7 @@ function coachContext() {
 function coachProfile() {
   const pr = (P && P.profile) || {}, t = (P && P.targets) || {};
   const kg = P.weights && P.weights.length ? P.weights[P.weights.length - 1].kg : pr.weight_kg;
-  return { name: pr.name || undefined, age: pr.age, sex: pr.sex, height_cm: pr.height_cm, weight_kg: kg, goal: pr.goal, activity: pr.activity, diet: pr.diet, kcal_target: t.kcal, protein_target: t.protein };
+  return { name: firstName() || undefined, age: pr.age, sex: pr.sex, height_cm: pr.height_cm, weight_kg: kg, goal: pr.goal, activity: pr.activity, diet: pr.diet, kcal_target: t.kcal, protein_target: t.protein };
 }
 // The person's logged history for the coach's lookups (the server's tools read it for this one answer and keep
 // nothing): daily totals for up to 120 days, food items for the last 21 logged days, workouts, each lift's history and
@@ -15637,9 +15637,19 @@ function quoteHtml() {
   return `<figure class="qotd" aria-label="Quote of the day"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M10 7H6a2 2 0 00-2 2v4h5v5H4M20 7h-4a2 2 0 00-2 2v4h5v5h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
     <div class="grow"><span class="caption">Quote of the day</span><blockquote>${esc(q)}</blockquote></div></figure>`;
 }
+// the person's first name for greetings: from their profile, otherwise from the account they signed in with
+// (an email address or a placeholder isn't a name)
+function firstName() {
+  let n = P && P.profile && P.profile.name ? String(P.profile.name) : "";
+  if (!n.trim()) { const a = acctNow(); n = (a && a.name) || ""; }
+  n = n.trim().split(/\s+/)[0] || "";
+  if (!n || /@|^(user|guest|anonymous|calros|fitpilot)$/i.test(n)) return "";
+  n = n.replace(/[^\p{L}\p{M}'-]/gu, "").slice(0, 20);
+  return n ? n.charAt(0).toUpperCase() + n.slice(1) : "";
+}
 function greetingHtml(s, t) {
   if (sel !== dayKey()) return "";
-  const h = new Date().getHours(), name = (P.profile && P.profile.name ? String(P.profile.name).split(" ")[0] : "");
+  const h = new Date().getHours(), name = firstName();
   const hello = h >= 5 && h < 12 ? "Good morning" : h >= 12 && h < 17 ? "Good afternoon" : h >= 17 && h < 22 ? "Good evening" : "Good night";
   const left = r0(t.kcal - s.kcal + s.ex), pLeft = Math.max(0, r0(t.protein - s.p));
   const line = !s.kcal ? "A fresh day. Log your first meal when you're ready."
