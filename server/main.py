@@ -1069,7 +1069,7 @@ class H(BaseHTTPRequestHandler):
                     addr = env("BUSINESS_ADDRESS")
                     for k, v in {"BUSINESS_NAME": env("BUSINESS_NAME", "FitPilot"), "BUSINESS_EMAIL": env("BUSINESS_EMAIL", "support@fitpilotcoach.com"),
                                  "BUSINESS_ADDRESS": addr or "India", "BUSINESS_ADDRESS_LINE": (", " + addr) if addr else "",
-                                 "UPDATED": env("LEGAL_UPDATED", "1 December 2026")}.items():
+                                 "UPDATED": env("LEGAL_UPDATED", "13 December 2026")}.items():
                         data = data.replace(("{{" + k + "}}").encode(), _h.escape(v).encode())
                 cache = "no-cache" if full.endswith((".html", "standalone.js", "config.js")) else "public, max-age=86400"
                 return self.send(200, data, ctype, {"Cache-Control": cache})

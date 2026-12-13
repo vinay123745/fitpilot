@@ -161,21 +161,39 @@ Go to **Policy → App content** and fill in each section:
   - In the app, it's under Settings → Account → Delete account.
 - **Data safety:** the answers below match what the app does today.
 
-**Data safety answers.** These apply across the whole form:
-- Is data encrypted in transit? **Yes** (HTTPS).
-- Can users request deletion? **Yes.**
+**Data safety answers** (updated 13 December 2026 for the coach chat, saved chats, voice and AdMob). Whole form:
+- Does your app collect or share any of the required user data types? **Yes.**
+- Is all user data encrypted in transit? **Yes** (HTTPS everywhere).
+- Do you provide a way for users to request that their data is deleted? **Yes**: in the app (Settings → Account →
+  Delete account; chats under Settings → Delete all my chats) and at `https://fitpilotcoach.com/delete-account.html`.
 
-| Data type | Collected? | Shared? | Optional? | Purpose |
-|---|---|---|---|---|
-| Personal info: email address | Yes | No | Yes (accounts are optional) | Account management |
-| Personal info: name | Yes | No | Yes | Account management |
-| Financial info: purchase history | Yes (Google Play or website purchases) | No | Yes (only if they buy Pro) | App functionality, account management |
-| Health and fitness: fitness info and health info | Yes, processed ephemerally (see note) | Yes, with AI service providers | Yes | App functionality |
-| Photos | Yes, processed ephemerally (only when they log food by photo) | Yes, with AI service providers | Yes | App functionality |
-| App info and performance: crash logs | No | — | — | — |
-| Device or other IDs | Yes (if Google AdSense is on) | Yes (advertising) | No | Advertising |
+"Shared" below means sent to another company for its own use as well as ours. The AI rows say **Yes** because some free
+AI services may use requests to improve their products (Google's free Gemini tier does). If you later use only paid AI
+tiers that don't, those rows can become **No** (service providers working for you don't count as sharing).
 
-Note: food logs, workouts, weight and notes are stored on the phone. What reaches the server is the text or photo of an AI request, which is answered and then discarded. That's why those rows say "processed ephemerally". If you later save logs on the server, update this form.
+| Data type (Play's name) | Collected | Shared | Kept or ephemeral | Optional | Purposes |
+|---|---|---|---|---|---|
+| Personal info → **Name** | Yes | No | Kept | Yes (accounts are optional) | Account management |
+| Personal info → **Email address** | Yes | No | Kept | Yes | Account management, Developer communications (Monday email) |
+| Personal info → **User IDs** | Yes (a random account ID) | No | Kept | No | App functionality, Fraud prevention, security and compliance |
+| Financial info → **Purchase history** | Yes | No | Kept | Yes (only if they buy) | App functionality, Account management |
+| Health and fitness → **Health info** (weight, sleep, food) | Yes | Yes (AI providers) | Kept (daily totals for the weekly email, chats) | Yes | App functionality, Personalization, Developer communications |
+| Health and fitness → **Fitness info** (workouts, lifts, steps) | Yes | Yes (AI providers) | Kept (daily totals, chats) | Yes | App functionality, Personalization |
+| Messages → **Other in-app messages** (coach chat) | Yes | Yes (AI providers) | Kept until deleted | Yes | App functionality |
+| Photos and videos → **Photos** | Yes | Yes (AI providers) | Ephemeral (not stored) | Yes | App functionality |
+| Audio → **Voice or sound recordings** | Yes | Yes (the phone's speech service, usually Google) | Ephemeral | Yes | App functionality |
+| Location → **Approximate location** | Yes (from the IP address for ads; the optional weather location, rounded to ~10 km) | Yes (Google AdMob; Open-Meteo for weather) | Ephemeral | No | Advertising or marketing, Fraud prevention, App functionality |
+| App activity → **App interactions** | Yes (ad views and taps) | Yes (Google AdMob) | Kept by Google | No | Advertising or marketing, Analytics, Fraud prevention |
+| App info and performance → **Crash logs**, **Diagnostics** | Yes (Google AdMob) | Yes (Google AdMob) | Kept by Google | No | Analytics, Fraud prevention |
+| Device or other IDs → **Device or other IDs** (advertising ID, app set ID) | Yes | Yes (Google AdMob) | Kept by Google | No | Advertising or marketing, Fraud prevention, Analytics |
+
+Not collected: precise location, contacts, calendar, files and docs, web browsing, installed apps, other financial
+info, race, religion, sexual orientation, political views.
+
+The rows for Google AdMob come from Google's own list for the Mobile Ads SDK
+(developers.google.com/admob/android/privacy/play-data-disclosure). Check it again when you update the ads plugin.
+Keep this table, the privacy policy (`server/public/privacy.html`) and the app in step: if the app starts keeping
+something new, update all three.
 
 ## 8. Testing, then production
 

@@ -119,7 +119,7 @@ export function chain(): P[] {
     provider("chutes", "https://llm.chutes.ai/v1/chat/completions", ["deepseek-ai/DeepSeek-V3.1", "zai-org/GLM-4.5-Air", "openai/gpt-oss-120b"]),
     // paid backups last, held to PAID_AI_DAILY_LIMIT answers a day together
     // DeepSeek first: new accounts get a free trial (about 10M tokens), so it's used before anything that costs money
-    provider("deepseek", "https://api.deepseek.com/chat/completions", ["deepseek-chat"], true),
+    provider("deepseek", "https://api.deepseek.com/chat/completions", ["deepseek-flash", "deepseek-chat"], true),
     provider("anthropic", "https://api.anthropic.com/v1/chat/completions", ["claude-haiku-5-5", "claude-sonnet-5-5"], true, "ANTHROPIC_API_KEY"),
     provider("openrouterpaid", "https://openrouter.ai/api/v1/chat/completions", ["openrouter/auto"], true, "OPENROUTER_API_KEY"),
     provider("openai", "https://api.openai.com/v1/chat/completions", ["gpt-5.4-mini", "gpt-5.4-nano"], true),

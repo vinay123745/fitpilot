@@ -17,7 +17,7 @@ Store setup (listing, Data safety, content rating, testers) is in `PLAY-STORE-LA
 | `ai` function | v11 | The app's other AI tasks (plans, meal estimates). The repo version uses the shared AI list in `_shared/providers.ts`; it works the same, and goes live the next time you run the deploy script |
 | `verify-purchase` function | v1 | Checks Google Play subscriptions; waits for `GOOGLE_PLAY_SERVICE_ACCOUNT` |
 | `weekly-summary` function | v1 | Monday email; started by a scheduled job |
-| Database | 7 migrations | All files in `supabase/migrations/` are applied |
+| Database | 7 of 8 migrations | All applied except `20261213c_data_retention.sql` (a nightly clean-up that enforces the privacy policy's 60-day and 30-day limits), which is waiting for your OK |
 | Scheduled jobs | 3 | `fitpilot-weekly-summary` (Mon 03:30 UTC), `fitpilot-ai-cleanup` (daily 21:15 UTC), `calros-brain-cleanup` (Sun 04:20 UTC) |
 | App | 1.0.35 (build 36) | Signed `.aab` and `.apk` built; not yet uploaded to Play |
 | Purchase checks | off | `fp_settings.purchases.verify = false`: the server trusts the plan the app reports, until the Play key is added (section 5) |
