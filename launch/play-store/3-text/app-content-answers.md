@@ -1,6 +1,6 @@
 # App content answers (Play Console → Policy and programs → App content)
 
-Fill in every section. These answers match what Calros.ai 1.0.36 does.
+Fill in every section. These answers match what Calros.ai 1.0.37 does.
 
 ## Privacy policy
 `https://vinay123745.github.io/fitpilot/privacy.html`
