@@ -2281,6 +2281,14 @@ details.form .avoid strong { color: var(--danger); }
 @keyframes micPulse { 50% { box-shadow: 0 0 0 8px color-mix(in srgb, var(--danger) 25%, transparent); } }
 @media (prefers-reduced-motion: reduce) { .compose-row .ib.mic-on { animation: none; } }
 .reply-tools .copybtn.on { color: var(--on-danger); background: var(--danger); border-color: var(--danger); }
+.seg-tabs { display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 6px; margin: 4px -2px 0; scrollbar-width: none; }
+.seg-tabs::-webkit-scrollbar { display: none; }
+.seg-tabs .chip { flex: none; display: inline-flex; align-items: center; gap: 6px; }
+.seg-tabs .chip .icon { width: 15px; height: 15px; }
+.suggest-list { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+.suggest-q { display: flex; align-items: center; gap: 10px; text-align: left; width: 100%; background: var(--raised); color: var(--ink); border: 1px solid var(--line); border-radius: var(--r-md); padding: 12px 14px; font: inherit; font-size: 15px; line-height: 20px; cursor: pointer; }
+.suggest-q span { flex: 1; } .suggest-q .icon { width: 16px; height: 16px; color: var(--muted); flex: none; }
+.suggest-q:hover, .suggest-q:focus-visible { border-color: var(--brand-ink); } .suggest-q:hover .icon { color: var(--brand-ink); }
 .coach-prev { display: flex; align-items: center; gap: 10px; padding: 8px 12px 0; }
 .coach-prev img { width: 52px; height: 52px; object-fit: cover; border-radius: 12px; border: 1px solid var(--line); flex: none; }
 .coach-prev .caption { flex: 1; margin: 0; }
@@ -6479,6 +6487,41 @@ async function renderQuiz() {
 
 // ---- AI coach ----
 let coach = null;
+// suggested questions on an empty chat: "For you" is built on the phone from today's numbers (no AI, nothing sent);
+// the other tabs are one-tap questions by topic. Tapping one asks it straight away.
+const COACH_TOPICS = [
+  { id: "you", label: "For you", icon: "spark" },
+  { id: "train", label: "Training", icon: "dumbbell", qs: ["How do I warm up properly for lifting?", "How many sets per muscle each week should I do?", "Give me a 30-minute workout I can do at home", "How do I break through a plateau?"] },
+  { id: "food", label: "Food", icon: "leaf", qs: ["High-protein vegetarian meals for a busy day", "What should I eat before and after a workout?", "How do I eat well at a wedding or party?", "Healthy snacks under 200 kcal"] },
+  { id: "rest", label: "Recovery", icon: "moon", qs: ["How can I fall asleep faster?", "What should I do on a rest day?", "How do I deal with sore muscles?", "When should I take a deload week?"] },
+  { id: "prog", label: "Progress", icon: "chart", qs: ["Am I on track for my goal?", "Why did my weight go up this week?", "How do I set a realistic goal for the next 8 weeks?", "Should I change my calorie target?"] },
+];
+function coachSuggestions(lv) {
+  const out = [], add = (q) => { if (q && !out.includes(q) && out.length < 4) out.push(q); };
+  try {
+    const t = P.targets || {}, d = days.get(dayKey()) || blankDay(dayKey()), s = sums(d), h = new Date().getHours();
+    const kcal = Math.round(s.kcal || 0), prot = Math.round(s.p || 0), logged = kcal > 0;
+    // today's workout (or a rest day)
+    const pd = P.plan && P.plan.days ? P.plan.days[todayPlanIndex()] : null;
+    const trainsToday = pd && WEEK.indexOf(pd.day) === weekdayIdx(dayKey());
+    if (trainsToday && h < 20) add(`Walk me through today's ${pd.title} workout`);
+    // food so far
+    if (!logged && h >= 6 && h < 11) add("What's a quick high-protein breakfast?");
+    else if (!logged && h >= 11) add(`Help me plan today's meals to hit ${fmt(t.kcal || 2000)} kcal`);
+    if (logged && t.protein && t.protein - prot >= 25 && h >= 12) add(`I'm ${fmt(t.protein - prot)} g short on protein today. What can I eat ${h >= 17 ? "tonight" : "this afternoon"}?`);
+    if (logged && t.kcal && kcal > t.kcal + 150) add("I went over my calories today. How do I get back on track?");
+    else if (logged && t.kcal && h >= 17 && t.kcal - kcal > 500) add(`I have ${fmt(t.kcal - kcal)} kcal left today. What's a good dinner?`);
+    if (!trainsToday && pd) add("It's a rest day. What should I do for recovery?");
+    // sleep, water, steps
+    const sl = [...days.values()].filter(x => x.sleep).slice(-7), avgSleep = sl.length >= 3 ? sl.reduce((a, x) => a + x.sleep, 0) / sl.length : null;
+    if (avgSleep && avgSleep < 6.5) add(`I'm averaging ${fmt(Math.round(avgSleep * 10) / 10)} h of sleep. How can I sleep better?`);
+    if (h >= 15 && (d.water || 0) < 4) add("How much water should I drink on training days?");
+    if (h >= 18 && d.steps && d.steps < 5000) add(`I've only done ${fmt(d.steps)} steps today. How can I move more?`);
+    if (P.weights && P.weights.length >= 3) add("Am I on track for my goal?");
+  } catch {}
+  (COACH_STARTERS[lv] || COACH_STARTERS.beginner).forEach(add);
+  return out;
+}
 const COACH_STARTERS = {
   beginner: ["How do I do a squat with good form?", "I'm sore after my first workouts. Is that normal?", "What should I eat before a morning workout?", "How do I know when to add weight?"],
   intermediate: ["My bench has stalled for 3 weeks. What should I change?", "How should I run my deload week?", "Should I do cardio on leg day?", "How do I hit my protein on a busy day?"],
@@ -6603,7 +6646,9 @@ async function renderCoach() {
       ${coach.title && coach.msgs.length ? `<p class="caption" style="text-align:center;margin:0">${esc(coach.title)}</p>` : ""}
       ${coach.msgs.length ? "" : `<div class="reply"><div class="who"><span class="mark logo">${logo()}</span>Calros coach</div>
         <p class="cmsg">Ask me anything about your training, food or sleep. I know your plan, today's log and your ${esc(LEVEL_INFO[lv].title.toLowerCase())} program.</p></div>
-        <div class="suggest">${COACH_STARTERS[lv].map(q => `<button class="chip" data-ask="${esc(q)}">${esc(q)}</button>`).join("")}</div>`}
+        ${(() => { const topic = COACH_TOPICS.find(x => x.id === ui.coachTopic) || COACH_TOPICS[0], qs = topic.id === "you" ? coachSuggestions(lv) : topic.qs;
+          return `<div class="seg-tabs" role="tablist" aria-label="Suggested questions">${COACH_TOPICS.map(x => `<button role="tab" class="chip" aria-selected="${x.id === topic.id}" aria-pressed="${x.id === topic.id}" data-topic="${x.id}">${ic(x.icon)}${esc(tr(x.label))}</button>`).join("")}</div>
+            <div class="suggest-list" role="tabpanel">${qs.map(q => `<button class="suggest-q" data-ask="${esc(q)}"><span>${esc(tr(q))}</span>${ic("send")}</button>`).join("")}</div>`; })()}`}
       ${coach.msgs.map(coachMsgHtml).join("")}
       ${ui.coachErr ? `<div>${statusHtml({ text: ui.coachErr, err: true })}</div>` : ""}
       ${sample ? "" : `<p class="caption">The AI coach needs an internet connection.</p>`}
@@ -6658,6 +6703,7 @@ async function renderCoach() {
   const stop = $("#coach-stop"); if (stop) stop.onclick = () => { if (ui.coachAbort) ui.coachAbort.abort(); };
   $$(".composer [data-go-upgrade]").forEach(b => b.onclick = () => openUpgrade());
   $$("[data-ask]").forEach(b => b.onclick = () => askCoach(tr(b.dataset.ask)));
+  $$("[data-topic]").forEach(b => b.onclick = () => { ui.coachTopic = b.dataset.topic; buzz(6); renderCoach(); const n = $(`[data-topic="${b.dataset.topic}"]`); if (n) n.focus(); });
   $$("[data-copy]").forEach(b => b.onclick = async () => { const m = coach.msgs[Number(b.dataset.copy)]; if (!m) return;
     const ok = await copyText(m.content); buzz(15); const sp = b.querySelector("span"); if (sp) { sp.textContent = ok ? "Copied" : "Couldn't copy"; setTimeout(() => { if (sp.isConnected) sp.textContent = "Copy"; }, 1600); } });
   const down = $("#coach-down"); down.onclick = () => chatToBottom(true);
