@@ -1,0 +1,6 @@
+<en-US>
+First release of Calros.ai: log meals in plain words or with a photo, follow a workout plan built for your goal, and ask your AI coach about training, food and sleep. The coach can look at your own logs to answer with your real numbers.
+</en-US>
+<en-IN>
+First release of Calros.ai: log meals in plain words or with a photo, follow a workout plan built for your goal, and ask your AI coach about training, food and sleep. The coach can look at your own logs to answer with your real numbers.
+</en-IN>
