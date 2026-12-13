@@ -28,7 +28,10 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
-        with: { node-version: "22" }
+        with: { node-version: "22", cache: npm, cache-dependency-path: mobile/package-lock.json }
+      # the app is built the way the phone carries it, which copies fonts and engines from mobile/node_modules
+      - run: npm ci --no-audit --no-fund
+        working-directory: mobile
       - run: npm i --no-save --no-audit --no-fund playwright@1.63.0 && npx playwright install --with-deps chromium
       - run: node screen.test.mjs
       - if: always()

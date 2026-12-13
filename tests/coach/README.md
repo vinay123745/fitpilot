@@ -14,7 +14,7 @@ You need Node.js 22.
 cd tests/coach
 npm ci          # first time only
 npm test        # server, database and moderation tests (about 30 seconds)
-npm run test:screen   # the chat screen in a real browser (about 1 minute; downloads Chromium the first time)
+npm run test:screen   # the chat screen (run "npm ci" in mobile/ once first) in a real browser (about 1 minute; downloads Chromium the first time)
 ```
 
 `npm test -- tools` runs only the files whose name contains "tools". Screenshots from the screen test go to `out/`.

@@ -9,7 +9,7 @@ const { chromium, devices } = createRequire(import.meta.url)("playwright");
 fs.mkdirSync(OUT, { recursive: true });
 
 // 1. the app as the phone carries it (mobile/www), served on a local port
-execFileSync(process.execPath, [path.join(ROOT, "mobile", "build-www.js")], { stdio: "ignore" });
+execFileSync(process.execPath, [path.join(ROOT, "mobile", "build-www.js")], { stdio: ["ignore", "ignore", "inherit"] });   // needs mobile/node_modules (cd mobile && npm ci)
 const WWW = path.join(ROOT, "mobile", "www");
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".svg": "image/svg+xml", ".wasm": "application/wasm" };
 const web = http.createServer((req, res) => {
