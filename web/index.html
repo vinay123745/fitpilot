@@ -12311,24 +12311,69 @@ async function fcVideoEl(url) {
 }
 async function fcSeek(v, t) { if (Math.abs(v.currentTime - t) < 1e-4 && v.readyState >= 2) return; v.currentTime = t; await fcWait(v, "seeked"); }
 
-// ---- step 1: track the body in every frame ----
-async function fcTrack(url, onProg, onFrame) {
-  const pose = await fcPose(), v = await fcVideoEl(url);
-  const dur = Math.min(v.duration || 0, 30), fps = dur > 12 ? 15 : 20, n = Math.max(2, Math.floor(dur * fps));
-  const W = v.videoWidth, H = v.videoHeight, k = Math.min(1, 720 / Math.max(W, H));
-  const cv = document.createElement("canvas"); cv.width = Math.round(W * k); cv.height = Math.round(H * k); const cx = cv.getContext("2d");
-  let last = null; const frames = [];
-  pose.onResults((r) => { last = r.poseLandmarks || null; });
-  pose.reset && pose.reset();
-  for (let i = 0; i < n; i++) {
-    const t = i / fps; await fcSeek(v, t); cx.drawImage(v, 0, 0, cv.width, cv.height);
-    last = null; await pose.send({ image: cv });
-    frames.push({ t, lm: last ? last.map((p) => [p.x * W, p.y * H, p.visibility == null ? 1 : p.visibility]) : null });
-    if (onFrame && i % 2 === 0) try { onFrame(cv, frames[i].lm, W); } catch {}
-    if (FC.stop) throw new Error("__stop");
-    if (onProg && (i % 4 === 0 || i === n - 1)) onProg(i + 1, n);
+// ---- running only while the app is open ----
+// When the app goes to the background the phone stops decoding the video and drawing, so a frame that was being read
+// never finishes. Form Check pauses there, carries on when the app is open again (redoing the frame it was on), and
+// Cancel stops it at once instead of waiting for that frame.
+const FCX = { hides: 0, away: false, cancel: null, cancelP: null, pending: null };
+const fcSleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const fcAway = () => document.hidden || FCX.away;
+const fcAwayOn = () => { FCX.away = true; FCX.hides++; }, fcAwayOff = () => { FCX.away = false; };
+document.addEventListener("visibilitychange", () => document.hidden ? FCX.hides++ : null);
+document.addEventListener("pause", fcAwayOn); document.addEventListener("resume", fcAwayOff);   // the Android app's own events
+function fcRunStart() { FC.stop = false; FCX.cancelP = new Promise((_, no) => { FCX.cancel = () => no(new Error("__stop")); }); FCX.cancelP.catch(() => {}); }
+function fcCancelNow() { FC.stop = true; if (FCX.cancel) FCX.cancel(); }
+const fcGuard = (p) => FCX.cancelP ? Promise.race([p, FCX.cancelP]) : p;
+const fcBack = () => new Promise((ok) => { if (!fcAway()) return ok();
+  const f = () => { if (fcAway()) return; document.removeEventListener("visibilitychange", f); document.removeEventListener("resume", g); ok(); };
+  const g = () => setTimeout(f, 0); document.addEventListener("visibilitychange", f); document.addEventListener("resume", g); });
+// one step that can stall in the background (seeking the video, the tracker reading a frame): waits for it, and when
+// the app was in the background meanwhile, waits for it to be open again and does the step again
+async function fcStep(go) {
+  for (let n = 0; ; n++) {
+    const h = FCX.hides, p = go(n); p.catch(() => {});
+    for (;;) {
+      const r = await fcGuard(Promise.race([p.then((x) => ({ x })), fcSleep(1500).then(() => null)]));
+      if (r) return r.x;
+      if (FCX.hides !== h || fcAway()) break;
+    }
+    await fcGuard(fcBack());
+    if (n >= 4) throw new Error("The phone stopped reading the video. Tap Grade again.");
   }
-  return { frames, W, H, dur, fps, video: v };
+}
+// a fresh tracker, for when the old one was stopped in the background or is still busy with a cancelled frame
+async function fcFreshPose(old) { try { const c = old && old.close && old.close(); if (c && c.catch) c.catch(() => {}); } catch {} fcPoseP = null; return fcPose(); }
+
+// ---- step 1: track the body in every frame ----
+async function fcTrack(url, onProg, onFrame, onPause) {
+  // a cancelled run can leave the tracker busy with its last frame: give it a moment, else start a fresh one
+  let pose = await fcGuard(fcPose());
+  if (FCX.pending) { const done = await fcGuard(Promise.race([FCX.pending.then(() => true, () => true), fcSleep(3000).then(() => false)])); FCX.pending = null; if (!done) pose = await fcGuard(fcFreshPose(pose)); }
+  let v = null;
+  try {
+    v = await fcGuard(fcStep(() => fcVideoEl(url)));
+    const dur = Math.min(v.duration || 0, 30), fps = dur > 12 ? 15 : 20, n = Math.max(2, Math.floor(dur * fps));
+    const W = v.videoWidth, H = v.videoHeight, k = Math.min(1, 720 / Math.max(W, H));
+    const cv = document.createElement("canvas"); cv.width = Math.round(W * k); cv.height = Math.round(H * k); const cx = cv.getContext("2d");
+    let last = null; const frames = [];
+    const listen = (p) => { p.onResults((r) => { last = r.poseLandmarks || null; }); if (p.reset) p.reset(); };
+    listen(pose);
+    for (let i = 0; i < n; i++) {
+      if (fcAway()) { if (onPause) onPause(i, n); await fcGuard(fcBack()); }
+      const t = i / fps;
+      await fcStep(() => fcSeek(v, t));
+      cx.drawImage(v, 0, 0, cv.width, cv.height);
+      await fcStep(async (again) => { if (again) { pose = await fcFreshPose(pose); listen(pose); } last = null; const s = pose.send({ image: cv }); FCX.pending = s; await s; FCX.pending = null; });
+      frames.push({ t, lm: last ? last.map((p) => [p.x * W, p.y * H, p.visibility == null ? 1 : p.visibility]) : null });
+      if (onFrame && i % 2 === 0) try { onFrame(cv, frames[i].lm, W, v); } catch {}
+      if (FC.stop) throw new Error("__stop");
+      if (onProg && (i % 4 === 0 || i === n - 1)) onProg(i + 1, n);
+    }
+    return { frames, W, H, dur, fps, video: v };
+  } catch (e) {
+    if (v) { try { v.pause(); v.removeAttribute("src"); v.load(); } catch {} }   // let go of the video when stopped
+    throw e;
+  }
 }
 
 // ---- step 2: the numbers ----
@@ -12624,34 +12669,42 @@ function fcFrame(cx, res, vid, t, opts = {}) {
 function fcRecType() { for (const t of ["video/mp4;codecs=avc1.42E01E", "video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"]) if (window.MediaRecorder && MediaRecorder.isTypeSupported(t)) return t; return null; }
 async function fcRender(res, url, opts, onProg) {
   const type = fcRecType(); if (!type) throw new Error("This phone can't record video from the app.");
-  const v = await fcVideoEl(url), cv = document.createElement("canvas"); cv.width = 1080; cv.height = 1350; const cx = cv.getContext("2d");
+  const v = await fcGuard(fcStep(() => fcVideoEl(url))), cv = document.createElement("canvas"); cv.width = 1080; cv.height = 1350; const cx = cv.getContext("2d");
   const dur = Math.min(v.duration, res.dur + 0.05), st = cv.captureStream(30), mr = new MediaRecorder(st, { mimeType: type, videoBitsPerSecond: 8e6 }), ch = [];
   mr.ondataavailable = (e) => e.data && e.data.size && ch.push(e.data);
-  await fcSeek(v, 0); fcFrame(cx, res, v, 0, opts); mr.start(250);
-  v.playbackRate = 1; await v.play();
-  // draw about 30 times a second while the clip plays; stop if it stalls
-  await new Promise((ok, no) => { let lastT = -1, still = 0; const tick = () => { const t = v.currentTime; fcFrame(cx, res, v, t, opts); onProg && onProg(Math.min(1, t / dur));
-      if (FC.stop) { v.pause(); return no(new Error("__stop")); }
-      if (v.ended || t >= dur) { v.pause(); return ok(); } if (t === lastT) { if (++still > 150) { v.pause(); return no(new Error("The video stopped playing while it was being drawn.")); } } else { still = 0; lastT = t; }
-      setTimeout(tick, 30); }; tick(); });
-  fcFrame(cx, res, v, dur, opts); await new Promise((r) => setTimeout(r, 300)); mr.stop(); await new Promise((r) => { mr.onstop = r; });
+  const drop = () => { try { v.pause(); if (mr.state !== "inactive") mr.stop(); v.removeAttribute("src"); v.load(); } catch {} };
+  try {
+    await fcStep(() => fcSeek(v, 0)); fcFrame(cx, res, v, 0, opts); mr.start(250);
+    v.playbackRate = 1; await fcGuard(v.play());
+    // draw about 30 times a second while the clip plays; stop if it stalls. In the background the clip and the
+    // recording pause together and carry on when the app is open again, so the video has no gap or frozen part.
+    await fcGuard(new Promise((ok, no) => { let lastT = -1, still = 0, held = false; const tick = () => {
+        if (FC.stop) { v.pause(); return no(new Error("__stop")); }
+        if (fcAway()) { if (!held) { held = true; v.pause(); if (mr.state === "recording") mr.pause(); onProg && onProg(Math.min(1, v.currentTime / dur), true); } return setTimeout(tick, 200); }
+        if (held) { held = false; still = 0; lastT = -1; fcFrame(cx, res, v, v.currentTime, opts); if (mr.state === "paused") mr.resume(); v.play().catch(() => {}); }
+        const t = v.currentTime; fcFrame(cx, res, v, t, opts); onProg && onProg(Math.min(1, t / dur));
+        if (v.ended || t >= dur) { v.pause(); return ok(); } if (t === lastT) { if (++still > 150) { v.pause(); return no(new Error("The video stopped playing while it was being drawn.")); } } else { still = 0; lastT = t; }
+        setTimeout(tick, 30); }; tick(); }));
+    fcFrame(cx, res, v, dur, opts); await fcGuard(fcSleep(300)); const done = new Promise((r) => { mr.onstop = r; }); mr.stop(); await fcGuard(done);
+  } catch (e) { drop(); throw e; }
   return { blob: new Blob(ch, { type: type.split(";")[0] }), ext: type.includes("mp4") ? "mp4" : "webm" };
 }
 
 // ---- step 1 check: three still frames with the points drawn ----
 async function fcStills(res, url, idx, opts = {}) {
   const v = await fcVideoEl(url), out = [];
-  for (const i of idx) { await fcSeek(v, i / res.fps); const k = Math.min(1, (opts.max || 540) / Math.max(res.W, res.H)), cv = document.createElement("canvas"); cv.width = Math.round(res.W * k); cv.height = Math.round(res.H * k);
-    const cx = cv.getContext("2d"); cx.drawImage(v, 0, 0, cv.width, cv.height); const P = {}; for (const kk of ["an", "kn", "hip", "sh", "el", "wr", "ear"]) P[kk] = res.J[kk][i];
+  for (const i of idx) { await fcSeek(v, i / res.fps); const k = Math.min(1, (opts.max || 960) / Math.max(res.W, res.H)), cv = document.createElement("canvas"); cv.width = Math.round(res.W * k); cv.height = Math.round(res.H * k);
+    const cx = cv.getContext("2d"); cx.imageSmoothingEnabled = true; cx.imageSmoothingQuality = "high"; cx.drawImage(v, 0, 0, cv.width, cv.height); const P = {}; for (const kk of ["an", "kn", "hip", "sh", "el", "wr", "ear"]) P[kk] = res.J[kk][i];
     const r = fcRepAt(res, i), colors = { def: "#3DDC84" }; if (opts.graded && r) fcDef(res).checks.forEach((c, j) => { if (r.checks[j].s != null && !r.checks[j].pass) c.seg.forEach((sg) => { colors[sg] = "#FF4B3E"; }); });
     for (const kk of Object.keys(FC_SEG)) colors[kk] = colors[kk] || "#3DDC84";
     fcDrawPose(cx, P, (p) => ({ x: p.x * k, y: p.y * k }), colors, 1, 5, true, null); out.push(cv); }
   return out;
 }
 
-// ---- step 6: the complete coach report (a 7-page PDF) ----
+// ---- step 6: the complete coach report (an 8-page PDF, more with many reps or earlier checks) ----
 // Light "paper" pages that print well: 1 summary, 2 every rep with charts, 3 the set over time, 4 the eight checks rep by rep,
-// 5 frames of the best rep and the rep to fix, 6 a 4-week plan with drills, 7 how it was measured, glossary and sources.
+// 5 frames of the best rep and the rep to fix, 6 every rep in photos, 7 a 4-week plan with drills, 8 how it was measured,
+// glossary and sources, 9 progress on this lift.
 async function fcReport(res, url, meta, onPage) {
   try { await document.fonts.ready; } catch {}
   const W = 1654, H = 2339, m = 110, CW = W - 2 * m;
@@ -12674,11 +12727,11 @@ async function fcReport(res, url, meta, onPage) {
     text(cx, `${n}`, m, 236, F(800, 40), C.gold); text(cx, title, m + 70, 236, F(800, 58), C.ink);
     return sub ? wrap(cx, sub, m, 296, CW, 40, F(500, 28), C.mute) + 10 : 290; };
   const frameImg = (cx, c, x, y, w, h, label, sub) => { const k = Math.min(w / c.width, h / c.height), dw = c.width * k, dh = c.height * k, dx = x + (w - dw) / 2, dy = y;
-    box(cx, x, y, w, dh, 20, C.dark); cx.save(); fcRound(cx, dx, dy, dw, dh, 20); cx.clip(); cx.drawImage(c, dx, dy, dw, dh); cx.restore();
+    box(cx, x, y, w, dh, 20, C.dark); cx.save(); fcRound(cx, dx, dy, dw, dh, 20); cx.clip(); cx.imageSmoothingEnabled = true; cx.imageSmoothingQuality = "high"; cx.drawImage(c, dx, dy, dw, dh); cx.restore();
     if (label) { cx.font = F(800, 24); const tw = cx.measureText(label).width; box(cx, dx + 14, dy + 14, tw + 32, 46, 23, "rgba(16,32,26,.82)"); text(cx, label, dx + 30, dy + 46, F(800, 24), "#FFFFFF"); }
     if (sub) text(cx, sub, x + w / 2, dy + dh + 40, F(600, 24), C.mute, "center");
     return dh; };
-  const stillsFor = async (r) => fcStills(res, url, [r.s, r.b === r.s ? Math.round((r.s + r.k) / 2) : r.b, r.k], { graded: true, max: 900 });
+  const stillMemo = new Map(), stillsFor = async (r) => { if (!stillMemo.has(r.n)) stillMemo.set(r.n, await fcStills(res, url, [r.s, r.b === r.s ? Math.round((r.s + r.k) / 2) : r.b, r.k], { graded: true, max: 1400 })); return stillMemo.get(r.n); };
   const midLabel = res.ex === "deadlift" || res.ex === "press" || res.ex === "pushpress" ? "Mid-lift" : "Bottom";
   const bars = (cx, x, y, w, h, title, unit, vals, fmt, colorOf, note) => {   // a small bar chart in a card
     box(cx, x, y, w, h, 24, "#FFFFFF", C.line); text(cx, title, x + 30, y + 54, F(800, 30), C.ink); if (note) text(cx, note, x + w - 30, y + 54, F(600, 22), C.soft, "right");
@@ -12724,11 +12777,12 @@ async function fcReport(res, url, meta, onPage) {
   { const y0 = gy, t = fcFixText(res), cue = res.fix ? res.fix.c.cue : null; let end = wrap(cx, t, m + 34, y0 + 110, colW - 68, 38, F(600, 28), C.ink); if (cue) end += 52;
     box(cx, m, y0, colW, end - y0 + 10, 22, C.goldS); text(cx, "THE ONE FIX THAT WILL HELP MOST", m + 34, y0 + 56, F(800, 22), C.gold); wrap(cx, t, m + 34, y0 + 110, colW - 68, 38, F(600, 28), C.ink);
     if (cue) text(cx, `Cue: “${cue}”`, m + 34, end - 16, F(800, 28), C.ink); gy = end + 30; }
-  const bst = await stillsFor(best);
-  frameImg(cx, bst[1], hx, 920 + 2 * (th + 26) + 100, hw, Math.min(1000, H - (920 + 2 * (th + 26) + 100) - 260), `Rep ${best.n} · ${midLabel.toLowerCase()}`, "Green lines: good form · red: the part to fix");
-  // contents
-  const toc = ["Every rep, measured", "The set over time", "The eight checks", "Frames: best rep and the rep to fix", "Your 4-week plan", "How this was measured", ...(prev ? ["Your progress"] : [])];
-  let ty = Math.max(gy + 20, H - 420); rule(cx, ty - 30); text(cx, "In this report", m, ty + 20, F(800, 28), C.ink);
+  // contents (placed first, so the photo above it stops short of it)
+  const toc = ["Every rep, measured", "The set over time", "The eight checks", "Frames: best rep and the rep to fix", "Every rep in photos", "Your 4-week plan", "How this was measured", ...(prev ? ["Your progress"] : [])];
+  let ty = Math.max(gy + 20, H - 200 - 74 - Math.ceil(toc.length / 2) * 46);
+  const bst = await stillsFor(best), heroY = 920 + 2 * (th + 26) + 100;
+  frameImg(cx, bst[1], hx, heroY, hw, Math.min(1000, ty - 30 - 80 - heroY), `Rep ${best.n} · ${midLabel.toLowerCase()}`, "Green lines: good form · red: the part to fix");
+  rule(cx, ty - 30); text(cx, "In this report", m, ty + 20, F(800, 28), C.ink);
   toc.forEach((t, j) => text(cx, `${j + 2}  ${t}`, m + (j % 2) * (CW / 2), ty + 74 + Math.floor(j / 2) * 46, F(600, 26), C.mute));
 
   // ================= page 2: every rep =================
@@ -12804,9 +12858,34 @@ async function fcReport(res, url, meta, onPage) {
   text(cx, "The ghost", m, y + 10, F(800, 34), C.ink); y += 30;
   fcGhostLines(res).forEach((l) => { y = wrap(cx, "•  " + l, m, y + 34, CW, 36, F(500, 26), C.mute) - 10; });
 
-  // ================= page 6: plan =================
-  cx = page(); onPage && onPage(6);
-  y = head(cx, 6, "Your 4-week plan", "Built around the one fix that will help most. Do the drills twice a week before your working sets, then film the lift again in week 4 to see the change.");
+
+  // ================= page 6 (and on): every rep in photos =================
+  // Start, deepest point and top of every rep, joints drawn, red where a check failed, with what slipped written beside it.
+  { const maxReps = 12, list = reps.slice(0, maxReps), lw = 330, fw = (CW - lw - 2 * 20) / 3, ph = Math.min(520, fw * res.H / res.W), rowH = ph + 40;
+    let j = 0, part = 0;
+    while (j < list.length) {
+      cx = page(); onPage && onPage(6); part++;
+      y = head(cx, 6, part === 1 ? "Every rep in photos" : "Every rep in photos (continued)", part === 1 ? `Three moments of each rep: the start, the ${midLabel.toLowerCase()} and the top. Green lines are good form; red lines show the body part a failed check is about.` : null) + 20;
+      while (j < list.length && y + rowH <= H - 170) {
+        const r = list[j], st = await stillsFor(r), failed = def.checks.map((c, q) => ({ c, s: r.checks[q] })).filter((x) => x.s.s != null && !x.s.pass);
+        box(cx, m, y, CW, rowH - 10, 24, "#FFFFFF", C.line);
+        text(cx, `Rep ${r.n}`, m + 28, y + 62, F(800, 40), C.ink);
+        box(cx, m + 28, y + 86, 150, 54, 27, toneS(r.score)); text(cx, `${r.score} pts`, m + 103, y + 123, F(800, 26), tone(r.score), "center");
+        let ty2 = y + 190;
+        text(cx, `${fcR0(r.romCm)} cm · ${r.time.toFixed(1)} s`, m + 28, ty2, F(600, 22), C.mute); ty2 += 44;
+        if (!failed.length) { text(cx, "All checks passed", m + 28, ty2, F(800, 24), C.green); }
+        else { text(cx, "What slipped", m + 28, ty2, F(800, 24), C.red); ty2 += 10;
+          failed.slice(0, 4).forEach(({ c }) => { if (ty2 + 40 > y + rowH - 30) return; ty2 = wrap(cx, "•  " + c.n, m + 28, ty2 + 34, lw - 56, 30, F(600, 22), C.ink) - 30; });
+          if (failed.length > 4 && ty2 + 40 <= y + rowH - 30) text(cx, `+${failed.length - 4} more`, m + 28, ty2 + 34, F(600, 20), C.soft); }
+        st.forEach((c, q) => frameImg(cx, c, m + lw + q * (fw + 20), y + 15, fw, ph, ["Start", midLabel, "Top"][q]));
+        y += rowH + 20; j++;
+      }
+      if (j >= list.length && reps.length > maxReps) text(cx, `Showing the first ${maxReps} of ${nR} reps. Every rep is in the tables and charts on pages 2 to 4.`, m, Math.min(y + 20, H - 140), F(500, 24), C.soft);
+    } }
+
+  // ================= page 7: plan =================
+  cx = page(); onPage && onPage(7);
+  y = head(cx, 7, "Your 4-week plan", "Built around the one fix that will help most. Do the drills twice a week before your working sets, then film the lift again in week 4 to see the change.");
   { const t = fcFixText(res), cue = res.fix ? res.fix.c.cue : "Keep doing what you're doing"; let end = wrap(cx, t, m + 40, y + 150, CW - 80, 42, F(600, 32), C.ink);
     box(cx, m, y + 20, CW, end - y + 64, 28, C.dark); text(cx, "THE FIX", m + 40, y + 84, F(800, 24), C.gold); wrap(cx, t, m + 40, y + 150, CW - 80, 42, F(600, 32), "#F4F1E8");
     text(cx, `Say to yourself: “${cue}”`, m + 40, end + 34, F(800, 32), "#E9B949"); y = end + 170; }
@@ -12826,9 +12905,9 @@ async function fcReport(res, url, meta, onPage) {
   weeks.forEach(([a, b, c], j) => { const yy = y + j * 170; box(cx, m, yy, CW, 150, 24, j === 3 ? C.greenS : "#FFFFFF", C.line);
     text(cx, a, m + 34, yy + 60, F(800, 30), j === 3 ? C.green : C.gold); text(cx, b, m + 34, yy + 104, F(700, 26), C.ink); wrap(cx, c, m + 260, yy + 58, CW - 300, 36, F(500, 26), C.mute); });
 
-  // ================= page 7: method =================
-  cx = page(); onPage && onPage(7);
-  y = head(cx, 7, "How this was measured", null);
+  // ================= page 8: method =================
+  cx = page(); onPage && onPage(8);
+  y = head(cx, 8, "How this was measured", null);
   const meth = [`The video was read on the phone at ${res.fps} frames a second. A body-tracking model found ${res.tracked} of ${res.n} frames and placed points on your ankle, knee, hip, shoulder, elbow, wrist and ear on the side facing the camera.`,
     `Pixels were turned into centimetres from your height (${res.height} cm), using your leg length in the frame. Speeds come from how far the bar point moved between frames. Expect a few centimetres and a few hundredths of a m/s of error.`,
     "Reps were found where the bar point travelled from one end of its range to the other. Each rep was scored on eight checks; the score is the weighted average of the checks, and the set score the average of the reps.",
@@ -12845,10 +12924,10 @@ async function fcReport(res, url, meta, onPage) {
   y = Math.max(y + 70, H - 420); box(cx, m, y, CW, 190, 24, C.card);
   wrap(cx, "General coaching feedback on technique, not medical advice. If something hurts, stop and see a doctor or physiotherapist. Measurements come from a phone video and are estimates.", m + 34, y + 64, CW - 68, 38, F(500, 27), C.mute);
 
-  // ================= page 8: your progress on this lift (when there are earlier checks) =================
+  // ================= page 9: your progress on this lift (when there are earlier checks) =================
   if (prev) {
-    cx = page(); onPage && onPage(8);
-    y = head(cx, 8, "Your progress", `Every ${res.exName.toLowerCase()} check saved in your Form Check history, oldest first, with today's on the right.`);
+    cx = page(); onPage && onPage(9);
+    y = head(cx, 9, "Your progress", `Every ${res.exName.toLowerCase()} check saved in your Form Check history, oldest first, with today's on the right.`);
     const pts = [...hist.map((h) => ({ at: h.at, score: h.score, reps: h.reps, loss: h.velLoss, fix: h.fix })), { at: Date.now(), score: res.score, reps: nR, loss: res.velLoss, fix: fcFixText(res), now: true }];
     const first = pts[0], chg = res.score - first.score;
     const sumT = [["Checks", String(pts.length), "of this lift"], ["First score", String(first.score), fcDay(first.at)], ["Today", String(res.score), chg === 0 ? "same as your first" : `${chg > 0 ? "+" : ""}${chg} since your first`]];
@@ -13049,12 +13128,17 @@ function fcHistHtml() {
 function fcBusy(msg) { FC.busy = msg; const el = document.getElementById("fcBusy"); if (!(el && msg)) return render(); el.textContent = msg;
   const p = Math.round((FC.prog || 0) * 100), b = document.getElementById("fcBar"), pc = document.getElementById("fcPct"); if (b) b.style.width = p + "%"; if (pc) pc.textContent = p + "%"; }
 // while tracking: the frame being read, with the points the tracker found, over the video
-function fcLiveDraw(cv, lm, W) { const c = document.getElementById("fcLive"); if (!c) return; if (c.width !== cv.width) { c.width = cv.width; c.height = cv.height; } const x = c.getContext("2d"); x.drawImage(cv, 0, 0);
-  if (!lm) return; const k = cv.width / W, P = (i) => ({ x: lm[i][0] * k, y: lm[i][1] * k, v: lm[i][2] });
-  x.lineCap = "round"; x.lineWidth = Math.max(3, cv.width / 140);
+function fcLiveDraw(cv, lm, W, v) { const c = document.getElementById("fcLive"); if (!c) return;
+  // drawn from the original video at the screen's own sharpness (the tracker reads a smaller copy, which looks soft)
+  const H0 = v ? v.videoHeight : cv.height * W / cv.width, want = Math.round(Math.max(360, (c.clientWidth || 360) * Math.min(3, window.devicePixelRatio || 1))),
+    s = v && v.videoWidth ? Math.min(1, want / W) : cv.width / W, cw = Math.round(W * s), ch = Math.round(H0 * s);
+  if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; }
+  const x = c.getContext("2d"); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high"; x.drawImage(v && v.videoWidth ? v : cv, 0, 0, cw, ch);
+  if (!lm) return; const k = cw / W, P = (i) => ({ x: lm[i][0] * k, y: lm[i][1] * k, v: lm[i][2] });
+  x.lineCap = "round"; x.lineWidth = Math.max(3, cw / 140);
   for (const [a, b] of [[11, 13], [13, 15], [12, 14], [14, 16], [11, 12], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28], [27, 31], [28, 32]]) { const A = P(a), B = P(b); if (A.v < 0.3 || B.v < 0.3) continue;
     x.strokeStyle = "rgba(61,220,132,.95)"; x.beginPath(); x.moveTo(A.x, A.y); x.lineTo(B.x, B.y); x.stroke(); }
-  for (const i of [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28]) { const A = P(i); if (A.v < 0.3) continue; x.fillStyle = "#fff"; x.beginPath(); x.arc(A.x, A.y, Math.max(4, cv.width / 110), 0, 7); x.fill(); x.fillStyle = "#E9B949"; x.beginPath(); x.arc(A.x, A.y, Math.max(2, cv.width / 220), 0, 7); x.fill(); } }
+  for (const i of [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28]) { const A = P(i); if (A.v < 0.3) continue; x.fillStyle = "#fff"; x.beginPath(); x.arc(A.x, A.y, Math.max(4, cw / 110), 0, 7); x.fill(); x.fillStyle = "#E9B949"; x.beginPath(); x.arc(A.x, A.y, Math.max(2, cw / 220), 0, 7); x.fill(); } }
 function bindForm() {
   $("#back").onclick = () => { screen = navParent ? "hub:" + navParent : null; navParent = null; render(); };
   $$("[data-fctab]").forEach((b) => b.onclick = () => { FC.tab = b.dataset.fctab; FC.histOpen = null; FC.histDel = null; render(); window.scrollTo(0, 0); });
@@ -13079,7 +13163,7 @@ function bindForm() {
     FC.file = null; FC.url = null; FC.dur = null; FC.res = null; FC.vids = {}; FC.report = null; FC.err = null; render(); };
   if (FC.scrollTo) { const el = $(FC.scrollTo); FC.scrollTo = null; if (el) setTimeout(() => el.scrollIntoView({ behavior: "smooth", block: "start" }), 60); }
   if (FC.phase === "track") { const st = $(".fc-stage"); if (st && st.getBoundingClientRect().top > innerHeight * 0.5) st.scrollIntoView({ block: "start" }); }
-  const cn = $("#fcCancel"); if (cn) cn.onclick = () => { FC.stop = true; cn.disabled = true; cn.textContent = "Stopping…"; };
+  const cn = $("#fcCancel"); if (cn) cn.onclick = () => { cn.disabled = true; fcCancelNow(); };
   const take = (inp) => { const f = inp.files && inp.files[0]; if (!f) return; keep(); if (FC.url) URL.revokeObjectURL(FC.url); FC.file = f; FC.url = URL.createObjectURL(f); FC.dur = null; FC.scrollTo = ".fc-stage"; FC.res = null; FC.vids = {}; FC.report = null; FC.err = null; render(); };
   const rec = $("#fcFileRec"), pk = $("#fcFile"); if (rec) rec.onchange = () => take(rec); if (pk) pk.onchange = () => take(pk);
   const rb = $("#fcRec"), pb = $("#fcPick"); if (rb) rb.onclick = () => rec.click(); if (pb) pb.onclick = () => pk.click();
@@ -13087,8 +13171,9 @@ function bindForm() {
   const go = $("#fcGo"); if (go) go.onclick = async () => { keep(); const h = Number(FC.height);
     if (fcLeft() <= 0) { FC.err = `You've used your ${FC_MONTH} form checks this month. They come back on the 1st, or go unlimited.`; render(); if (canBuy() && tierOnSale("formu")) openUpgrade("formu"); return; }
     if (!(h >= 120 && h <= 230)) { FC.err = "Enter your height in centimetres (between 120 and 230) so I can turn pixels into real distances."; return render(); }
-    FC.err = null; FC.res = null; FC.vids = {}; FC.report = null; FC.stop = false; FC.phase = "track"; FC.prog = 0; fcBusy("Loading the body tracker…");
-    try { const trk = await fcTrack(FC.url, (i, n) => { FC.prog = i / n; fcBusy(`Tracking your body: frame ${i} of ${n}`); }, fcLiveDraw); fcBusy("Measuring every rep…");
+    FC.err = null; FC.res = null; FC.vids = {}; FC.report = null; fcRunStart(); FC.phase = "track"; FC.prog = 0; fcBusy("Loading the body tracker…");
+    try { const trk = await fcTrack(FC.url, (i, n) => { FC.prog = i / n; fcBusy(`Tracking your body: frame ${i} of ${n}`); }, fcLiveDraw,
+        (i, n) => fcBusy(`Paused at frame ${i} of ${n} while the app was closed. Carrying on…`)); fcBusy("Measuring every rep…");
       // a typed name that is one of the five graded lifts gets that lift's own checks
       const exId = FC.ex === "any" && fcExFor(FC.name) && fcExFor(FC.name) !== "any" ? fcExFor(FC.name) : FC.ex; trk.name = FC.name || "Exercise";
       FC.res = fcAnalyze(trk, exId, h); fcCount(); } catch (e) { FC.err = e && e.message === "__stop" ? null : (e && e.message) || "Something went wrong reading the video."; if (e && e.message === "__stop") toast("Stopped. Your video is still here."); }
@@ -13103,9 +13188,9 @@ function bindForm() {
     FC.busy = null; if (FC.res) FC.scrollTo = ".fc-score-hero"; render(); };
   if (FC.res && $("#fcStills")) { const res = FC.res, r1 = res.reps[0], idx = [r1.s, r1.b === r1.s ? Math.round((r1.s + r1.k) / 2) : r1.b, r1.k];
     fcStills(res, FC.url, idx).then((cs) => { const box = $("#fcStills"); if (!box) return; box.innerHTML = ""; cs.forEach((c) => { c.className = "fc-still"; box.appendChild(c); }); }).catch(() => { const box = $("#fcStills"); if (box) box.textContent = "Couldn't draw the frames."; }); }
-  const make = async (kind) => { FC.stop = false; fcBusy(kind === "ghost" ? "Drawing the ghost on your video…" : "Drawing the coach video…");
-    try { const out = await fcRender(FC.res, FC.url, { ghost: kind === "ghost", brand: FC.brand || "Calros.ai" }, (q) => fcBusy(`Recording the ${kind === "ghost" ? "ghost" : "coach"} video: ${Math.round(q * 100)}%`));
-      FC.vids[kind] = { ...out, url: URL.createObjectURL(out.blob) }; } catch (e) { FC.err = e && e.message === "__stop" ? null : (e && e.message) || "Couldn't make the video."; }
+  const make = async (kind) => { fcRunStart(); fcBusy(kind === "ghost" ? "Drawing the ghost on your video…" : "Drawing the coach video…");
+    try { const out = await fcRender(FC.res, FC.url, { ghost: kind === "ghost", brand: FC.brand || "Calros.ai" }, (q, held) => fcBusy(held ? `Paused at ${Math.round(q * 100)}% while the app was closed. Carrying on…` : `Recording the ${kind === "ghost" ? "ghost" : "coach"} video: ${Math.round(q * 100)}%`));
+      FC.vids[kind] = { ...out, url: URL.createObjectURL(out.blob) }; } catch (e) { FC.err = e && e.message === "__stop" ? null : (e && e.message) || "Couldn't make the video."; if (e && e.message === "__stop") toast("Stopped."); }
     FC.stop = false;
     FC.busy = null; render(); };
   const mc = $("#fcMakeCoach"), mg = $("#fcMakeGhost"), mr = $("#fcMakeReport");
