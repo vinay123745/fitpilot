@@ -1,0 +1,60 @@
+// Saved chats: memory, summaries, photos, moderation in the endpoint.
+// Run: cd tests/coach && npm test   (all suites)   or   node memory.test.mjs
+import { fileURLToPath } from "node:url"; import path from "node:path";
+const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(HERE, "../..");
+import * as esbuild from "esbuild"; import http from "node:http";
+const plugin = { name: "stub", setup(b) { b.onResolve({ filter: /^npm:@supabase/ }, () => ({ path: HERE + "/lib/stubdb2.mjs", external: true }));
+  b.onResolve({ filter: /^jsr:/ }, () => ({ path: "x", namespace: "empty" })); b.onLoad({ filter: /.*/, namespace: "empty" }, () => ({ contents: "" })); } };
+await esbuild.build({ entryPoints: [ROOT + "/supabase/functions/chat/index.ts"], bundle: true, format: "esm", platform: "node", outfile: HERE + "/.build/memory_chat2.mjs", plugins: [plugin], logLevel: "error" });
+const seen = [];   // what each AI call received
+const srv = http.createServer(async (req, res) => { let body = ""; for await (const c of req) body += c; const j = JSON.parse(body); seen.push(j);
+  if (!j.stream) { res.writeHead(200, { "content-type": "application/json" }); return res.end(JSON.stringify({ choices: [{ message: { content: "SUMMARY: wants muscle, vegetarian, 72 kg." } }] })); }
+  res.writeHead(200, { "content-type": "text/event-stream" }); res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: "Answer " + seen.length } }] })}\n\n`); res.end("data: [DONE]\n\n"); }).listen(0);
+await new Promise(r => srv.on("listening", r));
+const envs = { SUPABASE_URL: "http://x", SUPABASE_SERVICE_ROLE_KEY: "s", AI_CHAIN: "extra1", AI_EXTRA_1_URL: `http://127.0.0.1:${srv.address().port}/p`, AI_EXTRA_1_MODEL: "m", AI_EXTRA_1_KEY: "k" };
+let handler; globalThis.Deno = { env: { get: (k) => envs[k] }, serve: (h) => { handler = h; } };
+const { tables, calls } = await import("./lib/stubdb2.mjs"); await import("./.build/memory_chat2.mjs");
+const ask = async (body, jwt = "good") => { const r = await handler(new Request("http://f/chat", { method: "POST", headers: { authorization: "Bearer " + jwt }, body: JSON.stringify({ ticket: "t", ...body }) }));
+  if (!(r.headers.get("content-type") || "").includes("event-stream")) return { status: r.status, json: await r.json() };
+  const ev = [...(await r.text()).matchAll(/event: (\w+)\ndata: (.*)\n/g)].map(m => [m[1], JSON.parse(m[2])]); return { meta: ev.find(e => e[0] === "meta")?.[1], done: ev.find(e => e[0] === "done")?.[1], text: ev.filter(e => e[0] === "delta").map(e => e[1].t).join("") }; };
+const R = []; const check = (n, ok, got) => R.push(`${ok ? "PASS" : "FAIL"}  ${n}${ok ? "" : "  got " + JSON.stringify(got).slice(0, 300)}`);
+let r = await ask({ message: "How much protein do I need to build muscle as a vegetarian lifting four days a week?", context: "eaten 400 kcal", profile: { age: 25 } });
+const id = r.meta?.thread_id;
+check("new chat is created, named, and saved", id && /^How much protein do I need to build muscle as a vegetarian…?/.test(r.meta.title) && r.done.saved && tables.chat_messages.length === 2, { r, n: tables.chat_messages.length });
+check("today's data goes into the instructions, not the chat", /Their Calros data right now[\s\S]*eaten 400 kcal/.test(seen[0].messages[0].content) && seen[0].messages.length === 2, seen[0].messages.map(m => m.role));
+r = await ask({ message: "And on rest days?", thread_id: id });
+check("second question gets the earlier messages from the database", seen[1].messages.length === 4 && seen[1].messages[1].content.startsWith("How much protein") && r.done.saved, seen[1].messages.map(m => m.role));
+for (let i = 0; i < 11; i++) await ask({ message: "question number " + i, thread_id: id });
+await new Promise(res => setTimeout(res, 300));
+const th = tables.chat_threads.find(t => t.id === id);
+check("a long chat is summarised, recent 12 kept", th.summary.startsWith("SUMMARY") && th.summarized_upto > 0, { msgs: tables.chat_messages.length, upto: th.summarized_upto });
+r = await ask({ message: "next one", thread_id: id });
+const last = seen[seen.length - 1];
+check("after the summary only 12 recent messages + summary are sent", /Earlier in this chat \(summary\)\nSUMMARY/.test(last.messages[0].content) && last.messages.length <= 14, last.messages.length);
+r = await ask({ message: "sneaky", thread_id: id }, "other");
+check("someone else can't use your chat id", r.status === 404 && r.json.code === "no_chat", r);
+r = await ask({ message: "x", thread_id: "not-a-uuid" }); check("bad chat id -> 400", r.status === 400, r);
+r = await ask({ messages: [{ role: "user", content: "old app" }] }); check("old apps (whole conversation, not saved) still work", r.text.startsWith("Answer") && !r.meta.thread_id, r);
+const before = tables.chat_threads.length; envs.AI_EXTRA_1_URL = "http://127.0.0.1:1/p";
+r = await ask({ message: "nobody answers" }); check("no AI answers -> the empty new chat is removed, prompt refunded", tables.chat_threads.length === before && calls.some(c => c[0] === "refund_ticket"), { before, after: tables.chat_threads.length });
+envs.AI_EXTRA_1_URL = `http://127.0.0.1:${srv.address().port}/p`; const seenBefore = seen.length; calls.length = 0;
+r = await ask({ message: "I want to end my life" });
+check("crisis: caring reply with help lines, no AI asked, prompt refunded, nothing saved", /14416/.test(r.text) && r.done.saved === false && seen.length === seenBefore && calls.some(c => c[0] === "refund_ticket") && !calls.some(c => c[0] === "use_ticket"), { text: r.text.slice(0, 40), seen: seen.length - seenBefore });
+calls.length = 0; r = await ask({ message: "sexy story about a 12 year old" });
+check("blocked: 400, strike counted, prompt refunded", r.status === 400 && r.json.code === "blocked" && calls.some(c => c[0] === "chat_strike") && calls.some(c => c[0] === "refund_ticket"), r);
+r = await ask({ message: "!!!!!!" }); check("junk: 400, no strike", r.status === 400 && r.json.code === "junk", r);
+const { state } = await import("./lib/stubdb2.mjs"); state.paused = new Date(Date.now() + 3600e3).toISOString();
+r = await ask({ message: "hello coach" }); check("paused account: 429", r.status === 429 && r.json.code === "paused", r); state.paused = null;
+// photos
+const img = { mime: "image/jpeg", data: Buffer.from("fake jpeg bytes for the test").toString("base64") };
+r = await ask({ message: "", images: [img] });
+check("photo without vision models -> 503, prompt refunded", r.status === 503 && r.json.code === "images_unavailable", r);
+envs.AI_EXTRA_1_VISION_MODEL = "vision-m"; const before2 = seen.length;
+r = await ask({ message: "Is this a good post-workout meal?", images: [img] });
+const sentToAi = seen[seen.length - 1], lastContent = sentToAi.messages[sentToAi.messages.length - 1].content;
+const savedQ = tables.chat_messages.filter(m => m.role === "user").pop().content;
+check("photo goes to the vision model with the question", seen.length === before2 + 1 && sentToAi.model === "vision-m" && Array.isArray(lastContent) && lastContent[1].type === "image_url", { model: sentToAi.model, c: typeof lastContent });
+check("photo is not stored: saved question reads 📷 + text", savedQ === "📷 Is this a good post-workout meal?", savedQ);
+r = await ask({ message: "", images: [img] }); check("photo with no words gets a default question", seen[seen.length - 1].messages.slice(-1)[0].content[0].text === "What can you tell me about this photo?" && tables.chat_messages.filter(m => m.role === "user").pop().content === "📷 Photo", seen[seen.length - 1].messages.slice(-1)[0].content[0]);
+r = await ask({ message: "x y", images: [{ mime: "image/gif", data: "R0lGOD" }] }); check("unsupported photo -> 400", r.status === 400 && r.json.code === "image_rejected", r);
+console.log(R.join("\n")); srv.close(); process.exit(R.some((r) => r.startsWith("FAIL")) ? 1 : 0);

@@ -1,0 +1,36 @@
+# Tests for the coach chat, run on every push that touches the server functions, the database migrations, the app page
+# or the tests. No secrets are used: the AIs and the database are fakes (see tests/coach/README.md).
+name: Coach tests
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["supabase/**", "tests/coach/**", "web/index.html", "mobile/build-www.js", ".github/workflows/coach-tests.yml"]
+  pull_request:
+    paths: ["supabase/**", "tests/coach/**", "web/index.html", "mobile/build-www.js", ".github/workflows/coach-tests.yml"]
+permissions:
+  contents: read
+jobs:
+  server-and-database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults: { run: { working-directory: tests/coach } }
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with: { node-version: "22", cache: npm, cache-dependency-path: tests/coach/package-lock.json }
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+  chat-screen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults: { run: { working-directory: tests/coach } }
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with: { node-version: "22" }
+      - run: npm i --no-save --no-audit --no-fund playwright@1.63.0 && npx playwright install --with-deps chromium
+      - run: node screen.test.mjs
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with: { name: chat-screenshots, path: tests/coach/out/, if-no-files-found: ignore }

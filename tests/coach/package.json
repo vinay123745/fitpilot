@@ -1,0 +1,14 @@
+{
+  "name": "calros-coach-tests",
+  "private": true,
+  "type": "module",
+  "description": "Tests for the coach chat: the Supabase edge functions (bundled with esbuild and run on Node against a fake database and fake AIs), the SQL migrations (on PGlite) and the chat screen (Playwright).",
+  "scripts": {
+    "test": "node run-all.mjs",
+    "test:screen": "npm i --no-save --no-audit --no-fund playwright@1.63.0 && npx playwright install chromium && node screen.test.mjs"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.2.17",
+    "esbuild": "0.24.0"
+  }
+}
