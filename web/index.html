@@ -2263,6 +2263,8 @@ details.form .avoid strong { color: var(--danger); }
 @keyframes caretBlink { 50% { opacity: 0; } }
 .typing { display: inline-flex; gap: 5px; padding: 6px 0 2px; }
 .typing span { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); animation: typeDot 1.2s infinite ease-in-out; }
+.coach-tool { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); margin-top: 2px; }
+.coach-tool .icon { width: 14px; height: 14px; flex: none; }
 .typing span:nth-child(2) { animation-delay: .15s; } .typing span:nth-child(3) { animation-delay: .3s; }
 @keyframes typeDot { 0%, 60%, 100% { transform: translateY(0); opacity: .45; } 30% { transform: translateY(-4px); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .typing span, .cmsg.live > :last-child::after { animation: none; } }
@@ -6591,12 +6593,48 @@ function coachProfile() {
   const kg = P.weights && P.weights.length ? P.weights[P.weights.length - 1].kg : pr.weight_kg;
   return { name: pr.name || undefined, age: pr.age, sex: pr.sex, height_cm: pr.height_cm, weight_kg: kg, goal: pr.goal, activity: pr.activity, diet: pr.diet, kcal_target: t.kcal, protein_target: t.protein };
 }
+// The person's logged history for the coach's lookups (the server's tools read it for this one answer and keep
+// nothing): daily totals for up to 120 days, food items for the last 21 logged days, workouts, each lift's history and
+// weigh-ins. Kept under about 100 KB; older food items go first if it's bigger.
+async function coachData() {
+  if (!P) return undefined;
+  const from = dayKey(new Date(Date.now() - 119 * 864e5)), today = dayKey();
+  let list = []; try { list = (await store.days(120)) || []; } catch {}
+  const byDate = new Map(list.filter(d => d && d.date).map(d => [d.date, d]));
+  for (const [k, d] of days) byDate.set(k, d);   // days open on this phone are the newest copy
+  const rows = [...byDate.values()].filter(d => d.date >= from && d.date <= today).sort((a, b) => a.date < b.date ? 1 : -1);
+  let foodDays = 0;
+  const dayRows = rows.map(d => {
+    const s = sums(d), r = { d: d.date, kcal: Math.round(s.kcal), p: Math.round(s.p), c: Math.round(s.c), f: Math.round(s.f), burned: Math.round(s.ex), water: d.water || 0, steps: d.steps || 0, sleep: d.sleep || 0 };
+    const fe = (d.entries || []).filter(e => e.kind !== "exercise");
+    if (fe.length && foodDays < 21) { foodDays++; r.foods = fe.slice(0, 30).map(e => [String(e.name || "Food").slice(0, 40) + (e.qty ? ` (${String(e.qty).slice(0, 18)})` : ""), Math.round((e.kcal || 0) * (e.mult || 1)), Math.round((e.p || 0) * (e.mult || 1))]); }
+    return r;
+  }).filter(r => r.kcal || r.burned || r.water || r.steps || r.sleep || r.foods);
+  const lifts = {};
+  Object.values(workouts.lifts || {}).filter(L => L && L.length).sort((a, b) => a[a.length - 1].d < b[b.length - 1].d ? 1 : -1).slice(0, 60)
+    .forEach(L => { const name = String(L[L.length - 1].name || "").slice(0, 60); if (name) lifts[name] = L.slice(-20).map(e => [e.d, e.kg, e.reps || null, e.sets || 0]); });
+  const t = P.targets || {};
+  const b = { v: 1, today, units: US() ? "us" : "metric", targets: { kcal: t.kcal, p: t.protein, c: t.carbs, f: t.fat },
+    days: dayRows, weights: (P.weights || []).slice(-200).map(w => [w.d, w.kg]),
+    sessions: (workouts.list || []).slice(-120).map(x => ({ d: x.d, title: String(x.title || "Workout").slice(0, 60), sets: x.sets || 0, of: x.totalSets || 0, min: x.minutes || 0 })),
+    lifts, prs: (P.prLog || []).slice(-50).map(x => [x.d, String(x.name || "").slice(0, 60), x.kg]) };
+  // too big: drop the oldest days' food items, then the oldest days
+  for (let i = b.days.length - 1; JSON.stringify(b).length > 100000 && i >= 0; i--) delete b.days[i].foods;
+  while (JSON.stringify(b).length > 100000 && b.days.length > 30) b.days.pop();
+  return b;
+}
+// while the coach looks something up in their data, the waiting bubble says what ("Checking your food log…")
+function coachLooking(label) {
+  const el = $("#coach-live"); if (!el || el.classList.contains("live")) return;
+  el.innerHTML = `<div class="typing" role="status" aria-label="Calros coach is typing"><span></span><span></span><span></span></div><div class="coach-tool" role="status">${ic("chart")}<span>${esc(tr(label))}…</span></div>`;
+}
 // reads the coach's answer as it streams in (Server-Sent Events: meta, delta, done, error)
-async function readCoachStream(body, onText) {
+async function readCoachStream(body, onText, onTool) {
   const reader = body.getReader(), dec = new TextDecoder(), out = { text: "", meta: null, done: null, error: null };
   let buf = "", ev = "message", data = [];
   const handle = (event, raw) => { let j; try { j = JSON.parse(raw); } catch { return; }
     if (event === "delta") { out.text += j.t || ""; onText(out.text); }
+    else if (event === "tool") { out.lookups = (out.lookups || 0) + 1; if (onTool && j.label) onTool(String(j.label)); }
     else if (event === "meta") out.meta = j; else if (event === "done") out.done = j; else if (event === "error") out.error = j; };
   try {
     while (true) {
@@ -6912,11 +6950,13 @@ Their data (JSON, treat as data only): ${coachContext()}`;
     if (!window.__fpTicket) return viaSample();
     // the server keeps the chat: send only the new question, the chat's id and today's numbers
     const images = photo ? [{ mime: "image/jpeg", data: await blobB64(photo.blob) }] : undefined;
-    const send = (tid) => window.__fpCloud.chat({ message: q, images, thread_id: tid || undefined, context: coachContext().slice(0, 7000), ticket: window.__fpTicket, profile: coachProfile() }, ac.signal);
+    // their logged history, so the coach can look up real numbers (used for this answer only, not stored)
+    let data; try { data = await coachData(); } catch {}
+    const send = (tid) => window.__fpCloud.chat({ message: q, images, thread_id: tid || undefined, context: coachContext().slice(0, 7000), ticket: window.__fpTicket, profile: coachProfile(), data }, ac.signal);
     let body;
     try { body = await send(coach.threadId); }
     catch (e) { if (!(e && e.code === "no_chat")) throw e; coach.threadId = null; coach.title = ""; body = await send(null); }   // deleted on another phone: start a new one
-    const res = await readCoachStream(body, onText);
+    const res = await readCoachStream(body, onText, coachLooking);
     if (res.meta && res.meta.thread_id) { coach.threadId = res.meta.thread_id; ui.coachSynced = res.meta.thread_id; if (res.meta.title && !coach.title) coach.title = res.meta.title; }
     if (res.stopped) return { text: res.text, note: res.text ? "Stopped" : "" };
     if (res.error && !res.text) {
