@@ -1,11 +1,14 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Delete your account · FitPilot</title>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Delete your account · Calros.ai</title>
 <link rel="icon" href="/icons/icon.svg" type="image/svg+xml"><style>body{margin:0;background:#F3F7F4;color:#14231C;font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}main{max-width:680px;margin:0 auto;padding:32px 20px 64px}
 h1{font-size:30px;line-height:1.2;margin:8px 0 18px}h2{font-size:19px;margin:28px 0 6px}a{color:#0E7A55}nav{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin-bottom:20px}.muted{color:#56636B;font-size:14px}
-table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #d9e3dd;padding:8px 6px;text-align:left}</style></head><body><main><nav><a href="/">FitPilot</a><a href="/pricing.html">Pricing</a><a href="/about.html">About</a><a href="/contact.html">Contact</a><a href="/terms.html">Terms</a><a href="/privacy.html">Privacy</a><a href="/refunds.html">Refunds</a></nav>
-<h1>Delete your FitPilot account</h1>
-<p>You can delete your account from inside the app: <b>Settings → Account → Delete account</b>, then enter your password. Or do it here.</p>
-<h2>What gets deleted</h2><p>Your email, name, password and the Pro licence linked to the account are deleted from our server straight away, together with your sign-in history. Your food logs, workouts and notes live on your phone, not on our server; clear them in the app under <b>Settings → Download or delete my data</b>, or by uninstalling the app.</p>
-<h2>What we keep</h2><p>Records of payments (amount, date and the payment service's reference) are kept for up to 8 years because tax law requires it. They are no longer linked to your email or account.</p>
+table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #d9e3dd;padding:8px 6px;text-align:left}</style></head><body><main><nav><a href="/">Calros.ai</a><a href="/pricing.html">Pricing</a><a href="/about.html">About</a><a href="/contact.html">Contact</a><a href="/terms.html">Terms</a><a href="/privacy.html">Privacy</a><a href="/refunds.html">Refunds</a></nav>
+<h1>Delete your Calros.ai account</h1>
+<p>The quickest way is in the app: <b>Settings → Account → Delete account</b>. Or do it here with the email and password you use to sign in.</p>
+<h2>What gets deleted</h2>
+<p>Straight away, everything our server holds about you: your email, name and password, your coach chats, the daily totals used for the Monday email, your prompt counts and safety counters, your Google Play purchase records and the link between you and foods you taught the shared food list.</p>
+<p>Your food log, workouts, weigh-ins and notes are stored on your phone, not on our server. Delete them in the app (<b>Settings → Download or delete my data</b>) or by uninstalling the app.</p>
+<h2>What isn't deleted</h2>
+<p>Google keeps its own record of Google Play purchases. <b>Deleting your account doesn't cancel a subscription</b>: cancel it first in Google Play (Payments &amp; subscriptions → Subscriptions). If you paid on the website, records of that payment (amount, date and the payment service's reference) are kept for up to 8 years because tax law requires it, no longer linked to your account.</p>
 <h2>Delete it now</h2>
 <form id="f" style="display:grid;gap:10px;max-width:380px">
 <label>Email<br><input id="e" type="email" autocomplete="email" required style="width:100%;padding:10px;font:inherit;border:1px solid #c9d6ce;border-radius:10px"></label>
@@ -13,14 +16,36 @@ table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #d9e3dd;
 <label style="font-size:14px"><input id="c" type="checkbox" required> I understand this can't be undone.</label>
 <button style="padding:12px;font:inherit;font-weight:700;color:#fff;background:#B3261E;border:0;border-radius:12px;cursor:pointer">Delete my account for good</button>
 <p id="m" role="status" aria-live="polite"></p></form>
-<p class="muted">Forgot your password, or can't sign in? Email <a href="mailto:{{BUSINESS_EMAIL}}">{{BUSINESS_EMAIL}}</a> from the address on the account and we'll delete it within 7 days.</p>
+<p class="muted">Signed in with Google, Facebook or GitHub, forgot your password, or can't sign in? Delete the account in the app, or email <a href="mailto:{{BUSINESS_EMAIL}}">{{BUSINESS_EMAIL}}</a> from the address on the account and we'll delete it within 7 days.</p>
 <p class="muted">{{BUSINESS_NAME}}</p>
 <script>
-document.getElementById("f").onsubmit = async function (ev) { ev.preventDefault(); var m = document.getElementById("m"), b = this.querySelector("button");
-  var post = function (u, body) { return fetch(u, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw j; return j; }); }); };
+// The app's accounts live in Supabase: sign in with the email and password, then call delete_my_account (it deletes the
+// person and everything linked to them). The address and the publishable key are public by design; the database's
+// rules decide what they can do. Accounts made on the older website are deleted by this server's own endpoint.
+var SB = "https://lymvxofheywgxrtdqmzu.supabase.co", KEY = "sb_publishable_5ktUsx3boYCf-3nNwBFvkw_D29_pXkY";
+document.getElementById("f").onsubmit = async function (ev) {
+  ev.preventDefault(); var m = document.getElementById("m"), b = this.querySelector("button"), form = this;
+  var email = document.getElementById("e").value.trim(), pw = document.getElementById("p").value;
+  var post = function (u, body, headers) { return fetch(u, { method: "POST", headers: Object.assign({ "Content-Type": "application/json" }, headers || {}), body: JSON.stringify(body) }); };
   b.disabled = true; m.textContent = "Deleting…";
-  try { var pw = document.getElementById("p").value, s = await post("/api/account/login", { email: document.getElementById("e").value, password: pw });
-    await post("/api/account/delete", { token: s.token, password: pw }); m.textContent = "Your account is deleted."; this.reset(); }
-  catch (e) { m.textContent = (e && e.message) || "That didn't work. Try again."; }
-  b.disabled = false; };
+  try {
+    // 1. an account from the Calros.ai app
+    var r = await post(SB + "/auth/v1/token?grant_type=password", { email: email, password: pw }, { apikey: KEY });
+    if (r.ok) {
+      var tok = (await r.json()).access_token;
+      var d = await post(SB + "/rest/v1/rpc/delete_my_account", {}, { apikey: KEY, Authorization: "Bearer " + tok });
+      if (!d.ok) throw { message: "The account couldn't be deleted just now. Try again in a minute." };
+      m.textContent = "Your account and everything linked to it are deleted."; form.reset(); b.disabled = false; return;
+    }
+    // 2. an older website account
+    var w = await post("/api/account/login", { email: email, password: pw });
+    if (w.ok) {
+      var s = await w.json(), x = await post("/api/account/delete", { token: s.token, password: pw });
+      if (!x.ok) throw await x.json().catch(function () { return {}; });
+      m.textContent = "Your account is deleted."; form.reset(); b.disabled = false; return;
+    }
+    throw { message: "That email and password don't match an account. Check them, or email us (below)." };
+  } catch (e) { m.textContent = (e && e.message) || "That didn't work. Try again."; }
+  b.disabled = false;
+};
 </script></main></body></html>

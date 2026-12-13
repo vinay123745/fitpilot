@@ -15647,6 +15647,20 @@ function firstName() {
   n = n.replace(/[^\p{L}\p{M}'-]/gu, "").slice(0, 20);
   return n ? n.charAt(0).toUpperCase() + n.slice(1) : "";
 }
+// Legal pages. The Android app carries only its own screens, so its links to the privacy policy, terms, about and contact
+// pages (and the sign-up note's fitpilotcoach.com links) open the hosted pages in the phone's browser instead.
+// The pages are built from site/ by tools/build_legal_site.py and served by GitHub Pages from docs/.
+const LEGAL_URL = "https://vinay123745.github.io/fitpilot";
+const LEGAL_MAP = { "about.html": "", "contact.html": "#contact", "pricing.html": "", "terms.html": "terms.html", "refunds.html": "terms.html#refunds",
+  "privacy.html": "privacy.html", "delete-account.html": "delete-account.html", "terms": "terms.html", "privacy": "privacy.html" };
+if (window.__FP_NATIVE) document.addEventListener("click", (ev) => {
+  const a = ev.target && ev.target.closest ? ev.target.closest("a[href]") : null; if (!a) return;
+  const k = String(a.getAttribute("href") || "").replace(/^https:\/\/(www\.)?fitpilotcoach\.com\//, "");
+  if (!Object.prototype.hasOwnProperty.call(LEGAL_MAP, k)) return;
+  ev.preventDefault();
+  const url = LEGAL_URL + "/" + LEGAL_MAP[k], B = plug("Browser");
+  if (B && B.open) B.open({ url }).catch(() => window.open(url, "_blank")); else window.open(url, "_blank");
+}, true);
 function greetingHtml(s, t) {
   if (sel !== dayKey()) return "";
   const h = new Date().getHours(), name = firstName();

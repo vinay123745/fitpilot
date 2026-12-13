@@ -64,8 +64,9 @@ Do this **after step 6**. Play Console lets you create subscriptions only once t
 
 ## 3. Before you start
 
-- [ ] The server is live on Render at your domain (`https://fitpilotcoach.com`), with HTTPS.
-- [ ] `https://fitpilotcoach.com/privacy.html` and `https://fitpilotcoach.com/delete-account.html` open.
+- [ ] The server (Supabase) is set up: AI keys and settings in `DEPLOY.md`, sections 2 and 3.
+- [ ] The public pages are on GitHub Pages and open: `https://vinay123745.github.io/fitpilot/privacy.html` and `https://vinay123745.github.io/fitpilot/delete-account.html`
+      (`launch/play-store/README.md`, "Before you start").
 - [ ] You have a Google Play developer account (25 USD, one time). Personal accounts need an ID check.
 
 ## 4. Build the Android app (phone-only, no website needed)
@@ -139,13 +140,13 @@ FitPilot gives general fitness and nutrition information. It isn't medical advic
 **Category and contact:**
 - Category: **Health & Fitness**
 - Email: your business email
-- Website: `https://fitpilotcoach.com`
+- Website: `https://vinay123745.github.io/fitpilot/`
 
 ## 7. Play Console: App content
 
 Go to **Policy → App content** and fill in each section:
 
-- **Privacy policy:** `https://fitpilotcoach.com/privacy.html`
+- **Privacy policy:** `https://vinay123745.github.io/fitpilot/privacy.html` (built from `site/` with `tools/build_legal_site.py`, served by GitHub Pages)
 - **Ads:** **Yes, my app contains ads.** The free version shows ads.
 - **App access:** "All functionality is available without special access". Accounts are optional, and Pro features show a lock page.
 - **Content rating:** start the questionnaire, with category Health & Fitness.
@@ -157,7 +158,7 @@ Go to **Policy → App content** and fill in each section:
 - **Government app / Financial features:** No.
 - **Account deletion:**
   - Users can create an account: **Yes**.
-  - Delete-account URL: `https://fitpilotcoach.com/delete-account.html`.
+  - Delete-account URL: `https://vinay123745.github.io/fitpilot/delete-account.html`.
   - In the app, it's under Settings → Account → Delete account.
 - **Data safety:** the answers below match what the app does today.
 
@@ -165,7 +166,7 @@ Go to **Policy → App content** and fill in each section:
 - Does your app collect or share any of the required user data types? **Yes.**
 - Is all user data encrypted in transit? **Yes** (HTTPS everywhere).
 - Do you provide a way for users to request that their data is deleted? **Yes**: in the app (Settings → Account →
-  Delete account; chats under Settings → Delete all my chats) and at `https://fitpilotcoach.com/delete-account.html`.
+  Delete account; chats under Settings → Delete all my chats) and at `https://vinay123745.github.io/fitpilot/delete-account.html`.
 
 "Shared" below means sent to another company for its own use as well as ours. The AI rows say **Yes** because some free
 AI services may use requests to improve their products (Google's free Gemini tier does). If you later use only paid AI
@@ -182,7 +183,7 @@ tiers that don't, those rows can become **No** (service providers working for yo
 | Messages → **Other in-app messages** (coach chat) | Yes | Yes (AI providers) | Kept until deleted | Yes | App functionality |
 | Photos and videos → **Photos** | Yes | Yes (AI providers) | Ephemeral (not stored) | Yes | App functionality |
 | Audio → **Voice or sound recordings** | Yes | Yes (the phone's speech service, usually Google) | Ephemeral | Yes | App functionality |
-| Location → **Approximate location** | Yes (from the IP address for ads; the optional weather location, rounded to ~10 km) | Yes (Google AdMob; Open-Meteo for weather) | Ephemeral | No | Advertising or marketing, Fraud prevention, App functionality |
+| Location → **Approximate location** | Yes (from the IP address for ads; the optional weather location, rounded to ~10 km) | Yes (Google AdMob; Open-Meteo for weather) | Kept by Google (ads); weather requests aren't kept | No | Advertising or marketing, Fraud prevention, App functionality |
 | App activity → **App interactions** | Yes (ad views and taps) | Yes (Google AdMob) | Kept by Google | No | Advertising or marketing, Analytics, Fraud prevention |
 | App info and performance → **Crash logs**, **Diagnostics** | Yes (Google AdMob) | Yes (Google AdMob) | Kept by Google | No | Analytics, Fraud prevention |
 | Device or other IDs → **Device or other IDs** (advertising ID, app set ID) | Yes | Yes (Google AdMob) | Kept by Google | No | Advertising or marketing, Fraud prevention, Analytics |

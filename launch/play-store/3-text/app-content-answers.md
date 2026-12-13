@@ -3,13 +3,13 @@
 Fill in every section. These answers match what Calros.ai 1.0.36 does.
 
 ## Privacy policy
-`https://fitpilotcoach.com/privacy.html`
-The new policy is in the repo (`server/public/privacy.html`). **Redeploy the website on Render before you submit**, so
-this address shows the 13 December 2026 version. A copy is in this folder: `privacy-policy-preview.html`.
+`https://vinay123745.github.io/fitpilot/privacy.html`
+These pages are built from `site/` and hosted free on GitHub Pages. **Switch Pages on before you submit** (see
+`README.md`, "Before you start"), and open the address to check it loads.
 
 ## App access
-**All functionality is available without any special access.** Accounts are optional; paid features are bought
-through Google Play.
+**All functionality is available without any special access.** Accounts are optional. New installs start with a free
+Pro trial, so reviewers can open the paid screens; after it, paid features are bought through Google Play.
 
 ## Ads
 **Yes, my app contains ads** (Google AdMob; paid plans have no ads).
@@ -47,7 +47,7 @@ Does your app use an advertising ID? **Yes.** Purposes: **Advertising or marketi
 
 ## Account deletion
 - Can users create an account? **Yes.**
-- Delete-account link: `https://fitpilotcoach.com/delete-account.html`
+- Delete-account link: `https://vinay123745.github.io/fitpilot/delete-account.html`
 - In the app: Settings → Account → Delete account. It deletes everything on the server at once.
 - Do you delete some data without deleting the account? **Yes**: chats (one chat, or Settings → Delete all my chats).
 
@@ -74,7 +74,7 @@ Copy the table below into the Data safety form.
 | Messages → Other in-app messages | Yes | Yes | No | Optional | App functionality |
 | Photos and videos → Photos | Yes | Yes | **Yes** | Optional | App functionality |
 | Audio → Voice or sound recordings | Yes | Yes | **Yes** | Optional | App functionality |
-| Location → Approximate location | Yes | Yes | **Yes** | Required | Advertising or marketing, Fraud prevention, App functionality |
+| Location → Approximate location | Yes | Yes | No | Required | Advertising or marketing, Fraud prevention, App functionality |
 | App activity → App interactions | Yes | Yes | No | Required | Advertising or marketing, Analytics, Fraud prevention |
 | App info and performance → Crash logs | Yes | Yes | No | Required | Analytics, Fraud prevention |
 | App info and performance → Diagnostics | Yes | Yes | No | Required | Analytics, Fraud prevention |

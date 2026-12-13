@@ -7,11 +7,14 @@ Text to paste is in `3-text/`; images are in `2-graphics/`; the app is in `1-app
 |---|---|
 | `1-app/` | `Calros-1.0.36.aab` (upload to Play), `Calros-1.0.36.apk` (install on a phone to test first) |
 | `2-graphics/` | App icon 512 × 512, feature graphic 1024 × 500, 8 phone screenshots 1080 × 1920 |
-| `3-text/` | Store listing text, App content answers (incl. Data safety), subscriptions, release notes, privacy policy preview |
+| `3-text/` | Store listing text, App content answers (incl. Data safety), subscriptions, release notes |
 
 ## Before you start (once)
-1. **Website:** redeploy the website on Render so `https://fitpilotcoach.com/privacy.html` shows the new policy (13
-   December 2026), and check `https://fitpilotcoach.com/delete-account.html` opens.
+1. **Public pages** (privacy policy, terms, delete account; Play checks these links):
+   - Put the contact email you want shown in `site/legal.json`, then run `python3 tools/build_legal_site.py` and push.
+   - GitHub → the `fitpilot` repository → **Settings → Pages** → Source: **Deploy from a branch** → Branch: `main`,
+     folder: **/docs** → Save.
+   - After a minute, open https://vinay123745.github.io/fitpilot/privacy.html and https://vinay123745.github.io/fitpilot/delete-account.html.
 2. **Server:** add at least one AI key in Supabase (Edge Functions → Secrets), and turn on anonymous sign-ins
    (`DEPLOY.md`, sections 2 and 3).
 3. **Test the APK:** install `1-app/Calros-1.0.36.apk` on an Android phone and go through the checklist in
