@@ -1210,6 +1210,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .fc-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .fc-row .btn { width: 100%; padding: 0 10px; gap: 6px; }
 .fc-prev, .fc-out { width: 100%; max-height: 420px; border-radius: 14px; background: #000; }
+.fc-keep { display: flex; align-items: center; gap: 8px; margin: 10px 0 12px; padding: 9px 12px; border-radius: 12px; background: rgba(233,185,73,.16); color: #F4D58A; font-weight: 700; font-size: 13.5px; line-height: 1.35; }
+.fc-keep svg { width: 18px; height: 18px; flex: none; }
+.fc-keep-l { background: #FFF6E0; color: #8A5A00; }
 .fc-busy { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 14px; }
 .fc-err { color: var(--bad, #c0392b); font-weight: 600; font-size: 14px; margin: 0; }
 .fc-stills { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
@@ -5632,6 +5635,7 @@ window.addEventListener("keydown", (e) => { if (e.key === "Escape" && ui.scannin
 // the Android app's back button: one step back, like Escape; on the home screen it leaves the app
 (() => { const C = window.Capacitor, A = C && C.Plugins && C.Plugins.App; if (!window.__FP_NATIVE || !A) return;
   A.addListener("backButton", () => {
+    if (screen === "form" && FC.busy) { toast("Form Check is still working. Wait until it's done, or tap Cancel."); return; }
     if (ui.sheet === "auth" && ui.auth && ui.auth.gate) { if (ui.auth.stage && ui.auth.stage !== "form") { ui.auth.stage = "form"; ui.auth.err = ""; renderLayer(); } else A.exitApp(); return; }
     const top = !screen && !ui.drawer && !ui.sheet && !ui.scanning && !ui.datePop && !document.getElementById("ws-close") && !document.querySelector(".fullscreen, .authscreen, #rv-zoom, .zoomer");
     if (top) A.exitApp(); else window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
@@ -13062,12 +13066,12 @@ function renderForm() {
         ${busyTrack ? "" : `<button class="fc-x" id="fcRemove" aria-label="Remove this video">${ic("close")}</button>`}
         <span class="fc-dur" id="fcDur">${FC.dur ? mm(FC.dur) + (FC.dur > 30.5 ? " · the first 30 s are graded" : "") : ""}</span>
         ${busyTrack ? `<div class="fc-over"><div class="fc-pct" id="fcPct">${Math.round((FC.prog || 0) * 100)}%</div><span id="fcBusy">${esc(FC.busy)}</span>
-          <div class="fc-bar"><i id="fcBar" style="width:${Math.round((FC.prog || 0) * 100)}%"></i></div><button class="btn ghost sm" id="fcCancel">${ic("close")}Cancel</button></div>` : ""}</div>
+          <div class="fc-bar"><i id="fcBar" style="width:${Math.round((FC.prog || 0) * 100)}%"></i></div><div class="fc-keep">${ic("info")}Keep Calros.ai open: don't go back or minimise until this is done.</div><button class="btn ghost sm" id="fcCancel">${ic("close")}Cancel</button></div>` : ""}</div>
       ${busyTrack ? "" : `<div class="fc-act"><button class="btn fc-go" id="fcGo" ${FC.busy ? "disabled" : ""}>${ic("spark")}Grade my ${esc(exName.toLowerCase())}</button>
         <div class="fc-row"><button class="btn ghost sm" id="fcRec">${ic("camera")}Record again</button><button class="btn ghost sm" id="fcPick">${ic("image")}Another video</button></div></div>`}`
     : `<div class="fc-drop"><div class="fc-drop-art">${fcFigure()}</div><span class="title">Add your video</span><span class="caption">10 to 30 seconds, one set, your whole body in the frame</span>
         <div class="fc-row"><button class="btn" id="fcRec">${ic("camera")}Record a set</button><button class="btn ghost" id="fcPick">${ic("image")}Choose a video</button></div></div>`}
-    ${FC.busy && !busyTrack ? `<div class="fc-busy"><span class="spin"></span><span id="fcBusy">${esc(FC.busy)}</span><button class="btn ghost sm" id="fcCancel">${ic("close")}Cancel</button></div>` : ""}
+    ${FC.busy && !busyTrack ? `<div class="fc-busy"><span class="spin"></span><span id="fcBusy">${esc(FC.busy)}</span><button class="btn ghost sm" id="fcCancel">${ic("close")}Cancel</button></div><div class="fc-keep fc-keep-l">${ic("info")}Keep Calros.ai open: don't go back or minimise until this is done.</div>` : ""}
     ${FC.err ? `<p class="fc-err">${esc(FC.err)}</p>` : ""}`;
   if (res) body += `<section class="fc-score-hero ${res.score >= 85 ? "hi" : res.score >= 65 ? "mid" : "lo"}"><div class="fc-ring" style="--p:${res.score}"><span>${res.score}</span></div>
       <div class="col" style="gap:4px"><span class="fc-kicker">Your ${esc(fcDef(res).name.toLowerCase())}</span><span class="title">${res.score >= 85 ? "Great form" : res.score >= 65 ? "Good, with one thing to fix" : "Let's fix a few things"}</span>
