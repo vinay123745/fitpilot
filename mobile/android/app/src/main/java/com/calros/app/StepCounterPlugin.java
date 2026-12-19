@@ -77,7 +77,7 @@ public class StepCounterPlugin extends Plugin {
 
     private void start(PluginCall call) {
         StepStore.setEnabled(ctx(), true);
-        StepWorker.schedule(ctx());
+        StepJob.schedule(ctx());
         readNow(call);
     }
 
@@ -90,7 +90,7 @@ public class StepCounterPlugin extends Plugin {
         new Thread(() -> {
             Context c = ctx();
             if (StepStore.enabled(c) && StepSensor.permitted(c)) {
-                StepWorker.schedule(c); // keeps the 15-minute readings going (does nothing if already set up)
+                StepJob.schedule(c); // keeps the 15-minute readings going (does nothing if already set up)
                 long total = StepSensor.read(c, 2500);
                 if (total >= 0) StepStore.record(c, total);
             }
@@ -108,7 +108,7 @@ public class StepCounterPlugin extends Plugin {
     @PluginMethod
     public void disable(PluginCall call) {
         StepStore.setEnabled(ctx(), false);
-        StepWorker.cancel(ctx());
+        StepJob.cancel(ctx());
         call.resolve(state());
     }
 }

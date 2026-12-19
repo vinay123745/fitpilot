@@ -22,7 +22,7 @@ import java.util.Locale;
  * The phone's step sensor gives one running number: steps since the phone was last switched on. Each reading is
  * compared with the one before and the difference is added to today's total. A restart sets the sensor back to 0,
  * so after one the whole new number counts. Readings come when the app opens and every 15 minutes in the background
- * (StepWorker), so steps land on the right day, give or take the last 15 minutes before midnight.
+ * (StepJob), so steps land on the right day, give or take the last 15 minutes before midnight.
  */
 final class StepStore {
     static final String PREFS = "calros_steps";
