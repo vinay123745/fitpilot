@@ -1,9 +1,10 @@
 // Runs every *.test.mjs here, one at a time, and exits 1 if any check failed.   cd tests/coach && npm ci && npm test
+// screen.test.mjs and steps.test.mjs run in a browser: npm run test:screen, then node steps.test.mjs
 import { spawnSync } from "node:child_process"; import fs from "node:fs"; import path from "node:path"; import { fileURLToPath } from "node:url";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 fs.mkdirSync(path.join(HERE, ".build"), { recursive: true });
 const only = process.argv[2];
-const files = fs.readdirSync(HERE).filter((f) => f.endsWith(".test.mjs") && f !== "screen.test.mjs" && (!only || f.includes(only))).sort();
+const files = fs.readdirSync(HERE).filter((f) => f.endsWith(".test.mjs") && !["screen.test.mjs", "steps.test.mjs"].includes(f) && (!only || f.includes(only))).sort();
 let passed = 0, failed = 0, broken = [];
 for (const f of files) {
   const t0 = Date.now();
