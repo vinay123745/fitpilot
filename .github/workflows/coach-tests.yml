@@ -34,6 +34,7 @@ jobs:
         working-directory: mobile
       - run: npm i --no-save --no-audit --no-fund playwright@1.63.0 && npx playwright install --with-deps chromium
       - run: node screen.test.mjs
+      - run: node steps.test.mjs
       - if: always()
         uses: actions/upload-artifact@v6
         with: { name: chat-screenshots, path: tests/coach/out/, if-no-files-found: ignore }

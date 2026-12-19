@@ -1213,6 +1213,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .fc-keep { display: flex; align-items: center; gap: 8px; margin: 10px 0 12px; padding: 9px 12px; border-radius: 12px; background: rgba(233,185,73,.16); color: #F4D58A; font-weight: 700; font-size: 13.5px; line-height: 1.35; }
 .fc-keep svg { width: 18px; height: 18px; flex: none; }
 .fc-keep-l { background: #FFF6E0; color: #8A5A00; }
+.stepcard { gap: 10px; } .stepcard.on { flex-direction: row; align-items: center; gap: 12px; padding: 12px 14px; text-align: left; }
+.stp-ic { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; flex: none; background: color-mix(in srgb, var(--steps) 16%, transparent); color: var(--steps); }
+.stp-ic svg { width: 24px; height: 24px; }
+.stp-n { font-size: 24px; font-weight: 800; letter-spacing: -.01em; }
 .fc-busy { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 14px; }
 .fc-err { color: var(--bad, #c0392b); font-weight: 600; font-size: 14px; margin: 0; }
 .fc-stills { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
@@ -4717,7 +4721,7 @@ function renderJournal() {
   if (weekdayIdx(sel) === 0 && sel <= tk && addDays(sel, -7) >= (P.createdAt ? dayKey(new Date(P.createdAt)) : sel)) {
     feed += coachCard(`Your report for last week is ready. Take a moment to review your progress.`, `<div class="row" style="gap:16px;border-top:1px solid var(--line);padding-top:10px;margin-top:6px"><button class="row label" data-go="summary">${ic("chart")}View</button></div>`);
   }
-  if (sel <= tk) feed = (sel === tk ? instCardToday() + firstWeekHtml() + quizCard() : "") + trackerCard(sel, d) + (sel === tk ? apTodayHtml() + brainToday() : "") + feed;
+  if (sel <= tk) feed = (sel === tk ? instCardToday() + firstWeekHtml() + quizCard() + stepsCardHtml(d) : "") + trackerCard(sel, d) + (sel === tk ? apTodayHtml() + brainToday() : "") + feed;
   feed += d.posts.map(post => postHtml(d, post)).join("");
   if (ui.busy && sel === ui.busyDay) feed += `<div class="reply"><div class="who"><span class="mark logo">${logo()}</span>Calros</div><div class="status"><span class="spin"></span>${esc(ui.busyText || "Working it out…")}</div></div>`;
   if (ui.status && ui.status.err) feed += `<div>${statusHtml(ui.status)}</div>`;
@@ -4836,6 +4840,7 @@ function bindJournal() {
   $$("[data-day]").forEach(b => b.onclick = () => selectDay(b.dataset.day));
   $$("[data-go]").forEach(b => b.onclick = () => go(b.dataset.go));
   const tc = $("#tracker-card"); if (tc) tc.onclick = () => go("tracker");
+  bindStepsCard();
   bindQuizCard();
   $$("[data-try]").forEach(b => b.onclick = () => { ui.draft = b.dataset.try; render(); const i = $("#compose-text"); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } });
   const wk = $("#week"); let sx = null;
@@ -5146,7 +5151,7 @@ async function logEntry(text, file) {
       const rest = text.replace(stepM ? stepM[0] : "", "").replace(sleepM ? sleepM[0] : "", "").replace(/\b(i|did|walked|and|today|last night|about|around|got)\b/gi, "").replace(/[^a-z]/gi, "");
       if (rest.length < 4) {
         const d = curDay(); const bits = [];
-        if (stepM) { let v = Number(stepM[1].replace(/,/g, "")); if (/k\s*steps?/i.test(stepM[0]) && v < 100) v *= 1000; d.steps = r0(v); bits.push(`${fmt(d.steps)} steps`); }
+        if (stepM) { let v = Number(stepM[1].replace(/,/g, "")); if (/k\s*steps?/i.test(stepM[0]) && v < 100) v *= 1000; d.steps = r0(v); d.stepsManual = true; bits.push(`${fmt(d.steps)} steps`); }
         if (sleepM) { d.sleep = Math.min(16, Number(sleepM[1])); bits.push(`${d.sleep} h of sleep`); }
         ui.draft = ""; addPost(text, [], `Added to your tracker: ${bits.join(" and ")}.`); render(); scrollEnd(); return;
       }
@@ -5198,7 +5203,7 @@ async function logEntry(text, file) {
       type: cleanType(x.type), confidence: ["high", "medium", "low"].includes(x.confidence) ? x.confidence : "medium", assumption: x.assumption ? String(x.assumption).slice(0, 140) : null, source: String(x.name || "").slice(0, 80) }));
     const exs = (r && Array.isArray(r.exercises) ? r.exercises : []).map(x => ({ kind: "exercise", name: String(x.name || "Exercise").slice(0, 80), minutes: Math.max(0, r0(x.minutes)), kcal: Math.max(0, Math.min(2000, r0(x.kcal))), p: 0, c: 0, f: 0 }));
     const dd = curDay();
-    if (r && Number(r.steps) > 0) dd.steps = Math.min(100000, r0(r.steps));
+    if (r && Number(r.steps) > 0) { dd.steps = Math.min(100000, r0(r.steps)); dd.stepsManual = true; }
     if (r && Number(r.sleep_hours) > 0) dd.sleep = Math.min(16, Math.round(Number(r.sleep_hours) * 2) / 2);
     addPost(draft || "", [...fds.map(applyPortion), ...exs], String((r && r.reply) || "").slice(0, 300), file);
     fds.forEach(e => learn(e)); if (fds.length) saveFoods();
@@ -6175,7 +6180,7 @@ function habits(k, d) {
     { id: "calories", color: "var(--flame)", icon: "flame", label: "Calories on target", done: logged && net >= t.kcal * .8 && net <= t.kcal * 1.05, detail: logged ? `${fmt(net)} of ${fmt(t.kcal)} kcal` : "Nothing logged yet" },
     { id: "protein", color: "var(--protein)", icon: "macro", label: "Protein goal", done: s.p >= t.protein * .9, detail: `${r0(s.p)} of ${t.protein} g` },
     { id: "water", color: "var(--water)", icon: "water", label: "Water", done: (d.water || 0) >= wg, detail: `${d.water || 0} of ${wg} glasses` },
-    { id: "steps", color: "var(--steps)", icon: "steps", label: "Steps", done: (d.steps || 0) >= sg, detail: d.steps ? `${fmt(d.steps)} of ${fmt(sg)}` : `Goal ${fmt(sg)}` },
+    { id: "steps", color: "var(--steps)", icon: "steps", label: "Steps", done: (d.steps || 0) >= sg, detail: (d.steps ? `${fmt(d.steps)} of ${fmt(sg)}` : `Goal ${fmt(sg)}`) + (d.stepsAuto && !d.stepsManual ? " · counted by your phone" : STEPS.on && k === dayKey() && !d.stepsManual ? " · your phone is counting" : "") },
     { id: "sleep", color: "var(--sleep)", icon: "moon", label: "Sleep", done: (d.sleep || 0) >= sl, detail: d.sleep ? `${d.sleep} h of ${sl} h` : `Goal ${sl} h` },
     { id: "weigh", color: "var(--scale)", icon: "scale", label: "Weigh-in", done: !!wIn, detail: wIn ? `${wIn.kg} kg` : "Not yet" },
     ...(P.customTasks || []).map(ct => ({ id: "c:" + ct.id, custom: ct.id, color: "var(--custom)", icon: "check", label: ct.label,
@@ -6190,6 +6195,86 @@ function trackerCard(k, d) {
       <span class="row wrap" style="gap:8px;margin-top:8px">${H.map(h => `<span class="hab ${h.done ? "on" : ""}" style="--h:${h.color}" title="${esc(h.label)}${h.done ? " (done)" : ""}">${ic(h.icon)}</span>`).join("")}</span></span>
     <span style="opacity:.85">${ic("chevron")}</span></button>`;
 }
+// ---- automatic step counting (Android app: the phone's step sensor, see StepCounterPlugin.java) ----
+// The phone keeps each day's total, reading its sensor every 15 minutes even when Calros is closed; this copies the
+// totals into each day's log. Steps you type yourself (tracker or journal) are yours: the phone never overwrites them.
+var STEPS = { ok: null, on: false, perm: null, since: null, busy: false };   // var: the tracker may draw before this line runs
+function stepPlug() { const C = window.Capacitor; if (!window.__FP_NATIVE || !C) return null;
+  if (C.Plugins && C.Plugins.StepCounter) return C.Plugins.StepCounter;
+  return C.isPluginAvailable && C.isPluginAvailable("StepCounter") && C.registerPlugin ? C.registerPlugin("StepCounter") : null; }
+async function stepsApply(r) {
+  STEPS.ok = !!r.available; STEPS.on = !!r.enabled; STEPS.perm = r.permission || null; STEPS.since = r.since || null;
+  const tk = dayKey(), lo = addDays(tk, -60); let changed = false;
+  for (const [k, v] of Object.entries(r.days || {})) {
+    if (!/^\d{4}-\d\d-\d\d$/.test(k) || k > tk || k < lo) continue;
+    const n = Math.max(0, Math.min(100000, Math.round(Number(v) || 0))); if (!n) continue;
+    const d = await loadDay(k); if (d.stepsManual) continue;
+    if (n > (d.steps || 0)) { d.steps = n; d.stepsAuto = true; saveDay(d); changed = true; }
+  }
+  return changed;
+}
+async function stepsSync() {
+  const S = stepPlug(); if (!S || !P || !P.targets || !store || !bootReady() || STEPS.busy) return;
+  STEPS.busy = true; const was = STEPS.ok + ":" + STEPS.on; let changed = false;
+  try { const st = await S.status(); STEPS.ok = !!st.available; STEPS.on = !!st.enabled; STEPS.perm = st.permission || null; STEPS.since = st.since || null;
+    if (STEPS.on) changed = await stepsApply(await S.read()); }
+  catch {} finally { STEPS.busy = false; }
+  if (changed || was !== STEPS.ok + ":" + STEPS.on) stepsRefresh();
+}
+// show the new numbers without rebuilding the screen (so a half-typed message is never lost)
+function stepsRefresh() {
+  const tk = dayKey(), d = days.get(tk);
+  const c = document.getElementById("steps-card"); if (c && d && !screen && sel === tk) { c.outerHTML = stepsCardHtml(d); bindStepsCard(); }
+  const tc = document.getElementById("tracker-card"); if (tc && !screen && days.get(sel)) { tc.outerHTML = trackerCard(sel, days.get(sel)); const n = document.getElementById("tracker-card"); if (n) n.onclick = () => go("tracker"); }
+  if (onTrack("habits") && !(document.activeElement && document.activeElement.tagName === "INPUT")) renderTracker();
+}
+async function stepsEnable() {
+  const S = stepPlug(); if (!S) return;
+  try { const r = await S.enable(); await stepsApply(r);
+    if (r.reason === "no_sensor") toast("This phone has no step sensor. You can still type your steps in the tracker.");
+    else if (!r.enabled) toast("Calros needs the Physical activity permission to count steps. Allow it in your phone's Settings → Apps → Calros.ai → Permissions.");
+    else { buzz(10); toast(r.since === dayKey() ? "Step counting is on. Your steps count from now." : "Step counting is on."); }
+  } catch { toast("Couldn't turn on step counting. Try again."); }
+  stepsRefresh();
+}
+async function stepsDisable() {
+  const S = stepPlug(); if (!S) return;
+  try { await S.disable(); STEPS.on = false; toast("Step counting is off. The steps already counted stay in your log."); } catch { toast("Couldn't turn off step counting."); }
+  stepsRefresh();
+}
+// Today's steps card: an offer to turn counting on, or today's count against the goal
+function stepsCardHtml(d) {
+  if (!stepPlug()) return "";
+  const hidden = `<div id="steps-card" hidden></div>`;
+  if (STEPS.ok !== true) return hidden;
+  if (!STEPS.on) {
+    if (Date.now() < (LSX.get("fp:stepsOfferHide") || 0)) return hidden;
+    return `<section class="card stepcard" id="steps-card" aria-labelledby="stp-h"><div class="row" style="gap:12px;align-items:center">
+        <span class="stp-ic">${ic("steps")}</span>
+        <div class="grow" style="min-width:0"><span class="strong" id="stp-h" style="display:block">Count your steps automatically</span>
+          <span class="caption" style="display:block">Calros uses your phone's step sensor, even when the app is closed. Your steps fill in the tracker every day.</span></div></div>
+      <div class="row" style="gap:8px"><button class="btn sm" id="stp-on">${ic("steps")}Turn on</button><button class="btn ghost sm" id="stp-later">Not now</button></div></section>`;
+  }
+  const n = d.steps || 0, goal = P.stepGoal || 8000, pr = P.profile || {};
+  const km = n * ((Number(pr.height_cm) || 170) * 0.415 / 100) / 1000, kcal = n * 0.04 * ((Number(pr.weight_kg) || 70) / 70);
+  const dist = US() ? `${(km / 1.609).toFixed(1)} mi` : `${km.toFixed(1)} km`;
+  const note = d.stepsManual ? "You entered today's steps yourself. Clear them in the tracker to use your phone's count."
+    : STEPS.since === dayKey() ? "Counting since you turned it on today." : n >= goal ? "Goal reached. Nice walking!" : `${fmt(goal - n)} to go · counted by your phone`;
+  return `<button class="card stepcard on" id="steps-card" aria-label="Steps today: ${fmt(n)} of ${fmt(goal)}. Open the tracker">
+      ${ring(56, 6, Math.min(1, n / goal), "var(--steps)", `<span style="color:var(--steps);display:flex">${ic("steps")}</span>`)}
+      <span class="grow" style="min-width:0;text-align:left"><span class="row" style="gap:6px;align-items:baseline"><span class="stp-n num">${fmt(n)}</span><span class="caption">of ${fmt(goal)} steps</span></span>
+        <span class="caption" style="display:block">≈ ${dist} · ≈ ${fmt(kcal)} kcal</span>
+        <span class="tiny" style="display:block;margin-top:2px">${esc(note)}</span></span>
+      <span style="opacity:.85">${ic("chevron")}</span></button>`;
+}
+function bindStepsCard() {
+  const on = $("#stp-on"); if (on) on.onclick = async () => { on.disabled = true; await stepsEnable(); };
+  const later = $("#stp-later"); if (later) later.onclick = () => { LSX.set("fp:stepsOfferHide", Date.now() + 14 * 864e5); stepsRefresh(); };
+  const c = $("#steps-card.on"); if (c) c.onclick = () => go("tracker");
+}
+document.addEventListener("resume", () => setTimeout(stepsSync, 300));
+document.addEventListener("visibilitychange", () => { if (!document.hidden) stepsSync(); });
+if (typeof setInterval === "function") { setInterval(() => { if (!document.hidden && (STEPS.on || STEPS.ok === null)) stepsSync(); }, 60000); setTimeout(stepsSync, 2000); }
 async function renderTracker() {
   const d = await loadDay(sel); const tk = dayKey();
   const keys = Array.from({ length: 7 }, (_, i) => addDays(sel > tk ? tk : sel, i - 6));
@@ -6224,6 +6309,7 @@ async function renderTracker() {
       </div></section>
     <section class="card" style="gap:12px"><span class="label">Your daily goals</span>
       <div class="between"><span>Steps</span><div class="row"><button class="ib o sm" data-goal="stepGoal" data-dv="-1000" aria-label="Lower step goal">${ic("minus")}</button><span class="strong num" style="min-width:56px;text-align:center">${fmt(P.stepGoal || 8000)}</span><button class="ib o sm" data-goal="stepGoal" data-dv="1000" aria-label="Raise step goal">${ic("plus")}</button></div></div>
+      ${stepPlug() && STEPS.ok ? `<div class="between"><span><span style="display:block">Count steps with my phone</span><span class="caption">${STEPS.on ? "On, even when Calros is closed" : "Uses your phone's step sensor"}</span></span><button class="btn ${STEPS.on ? "ghost" : "soft"} sm" id="tr-autosteps" aria-pressed="${STEPS.on}">${STEPS.on ? "Turn off" : "Turn on"}</button></div>` : ""}
       <div class="between"><span>Sleep</span><div class="row"><button class="ib o sm" data-goal="sleepGoal" data-dv="-0.5" aria-label="Lower sleep goal">${ic("minus")}</button><span class="strong num" style="min-width:56px;text-align:center">${P.sleepGoal || 7} h</span><button class="ib o sm" data-goal="sleepGoal" data-dv="0.5" aria-label="Raise sleep goal">${ic("plus")}</button></div></div>
       <div class="between"><span>Water</span><div class="row"><button class="ib o sm" data-goal="waterGoal" data-dv="-1" aria-label="Lower water goal">${ic("minus")}</button><span class="strong num" style="min-width:56px;text-align:center">${P.waterGoal || 8} glasses</span><button class="ib o sm" data-goal="waterGoal" data-dv="1" aria-label="Raise water goal">${ic("plus")}</button></div></div>
     </section>
@@ -6232,12 +6318,13 @@ async function renderTracker() {
   bindTrackSeg();
   const ts = $("#tr-start"); if (ts) ts.onclick = () => openSession(trainDay);
   const tsl = $("#tr-sleep-log"); if (tsl) tsl.onclick = () => go("sleep");
+  const tas = $("#tr-autosteps"); if (tas) tas.onclick = async () => { tas.disabled = true; await (STEPS.on ? stepsDisable() : stepsEnable()); if (onTrack("habits")) renderTracker(); };
   $$("[data-tr-journal]").forEach(b => b.onclick = () => { screen = null; render(); setTimeout(() => { const i = $("#compose-text"); if (i) i.focus(); }, 50); });
   $$("[data-tr]").forEach(b => b.onclick = () => { const k = b.dataset.tr, dv = Number(b.dataset.dv);
     d[k] = Math.max(0, Math.min(k === "sleep" ? 16 : 30, Math.round(((d[k] || 0) + dv) * 2) / 2)); buzz(8); saveDay(d); renderTracker(); });
   $$("[data-trform]").forEach(f => { const inp = f.querySelector("input");
     const commit = async () => { const v = Number(inp.value.replace(/[, ]/g, ""));
-      if (f.dataset.trform === "steps") { if (!(v >= 0 && v <= 100000)) return toast("Enter your steps, for example 8500"); d.steps = r0(v); saveDay(d); }
+      if (f.dataset.trform === "steps") { if (!(v >= 0 && v <= 100000)) return toast("Enter your steps, for example 8500"); d.steps = r0(v); d.stepsManual = v > 0; if (!v) d.stepsAuto = false; saveDay(d); if (!v && STEPS.on) stepsSync(); }
       else { const kg = US() ? v / KG_LB : v; if (!(kg > 30 && kg < 300)) return toast(wtHint()); P.weights = (P.weights || []).filter(w => w.d !== sel).concat([{ d: sel, kg: Math.round(kg * 10) / 10, at: Date.now() }]).sort((x, y) => x.d < y.d ? -1 : 1); await saveProfile(); }
       buzz(10); toast("Saved"); renderTracker(); };
     f.onsubmit = (e) => { e.preventDefault(); commit(); }; inp.onchange = commit; });
