@@ -3573,20 +3573,77 @@ input[type="date"]::-webkit-calendar-picker-indicator { width: 22px; height: 22p
 :root[data-skin="future"] .shell { background: var(--fit-pat) 0 0 / 260px 260px repeat; }
 .shell.wkcol { background-image: none; }
 @media print { .shell { background-image: none !important; } }
-/* illustrated banners at the top of the main screens (sceneHtml) */
-.gscene { position: relative; display: flex; align-items: center; gap: 8px; min-height: 112px; margin: 12px max(16px, env(safe-area-inset-right, 0px)) 2px max(16px, env(safe-area-inset-left, 0px));
-  padding: 14px 6px 14px 18px; border-radius: 22px; overflow: hidden; background: linear-gradient(135deg, var(--sa), var(--sb)); color: var(--si); animation: scenein .45s ease both; }
-.gscene::before { content: ""; position: absolute; width: 150px; height: 150px; border-radius: 50%; left: -48px; bottom: -78px; background: rgba(255,255,255,.35); }
-.gscene::after { content: ""; position: absolute; width: 60px; height: 60px; border-radius: 50%; left: 42%; top: -30px; background: rgba(255,255,255,.28); }
-.scene-t { position: relative; z-index: 1; flex: 1 1 52%; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.scene-h { font-size: 19px; line-height: 24px; font-weight: 750; letter-spacing: -.01em; }
-.scene-s { font-size: 13px; line-height: 18px; font-weight: 500; opacity: .78; }
-.scene-art { position: relative; z-index: 1; flex: 0 0 auto; width: 46%; max-width: 190px; height: auto; }
-@keyframes scenein { from { opacity: 0; transform: translateY(6px); } }
-@media (prefers-reduced-motion: reduce) { .gscene { animation: none; } }
-@media (max-width: 340px) { .scene-s { display: none; } .gscene { min-height: 96px; } }
+/* illustrated banners at the top of the main screens (sceneHtml): layered colour, drifting confetti, gently moving drawings */
+.gscene { position: relative; display: flex; align-items: center; gap: 6px; min-height: 120px; margin: 12px max(16px, env(safe-area-inset-right, 0px)) 2px max(16px, env(safe-area-inset-left, 0px));
+  padding: 16px 4px 16px 18px; border-radius: 24px; overflow: hidden; color: var(--si); isolation: isolate;
+  background: radial-gradient(120% 140% at 100% 0%, var(--sc) 0%, transparent 55%), radial-gradient(90% 120% at 0% 100%, rgba(255,255,255,.75) 0%, transparent 60%), linear-gradient(135deg, var(--sa) 0%, var(--sb) 100%);
+  box-shadow: 0 10px 24px -14px color-mix(in srgb, var(--sc) 70%, #000), inset 0 1px 0 rgba(255,255,255,.7); animation: scenein .5s cubic-bezier(.2,.8,.2,1) both; }
+.gscene::before { content: ""; position: absolute; z-index: -1; width: 170px; height: 170px; border-radius: 50%; left: -60px; bottom: -96px; background: rgba(255,255,255,.4); }
+.gscene::after { content: ""; position: absolute; z-index: -1; inset: 0; background: repeating-linear-gradient(-35deg, rgba(255,255,255,.13) 0 2px, transparent 2px 14px); -webkit-mask-image: linear-gradient(90deg, transparent 30%, #000); mask-image: linear-gradient(90deg, transparent 30%, #000); }
+.scene-t { position: relative; z-index: 1; flex: 1 1 52%; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.scene-h { font-size: 20px; line-height: 25px; font-weight: 800; letter-spacing: -.015em; }
+.scene-s { font-size: 13px; line-height: 18px; font-weight: 550; opacity: .8; }
+.scene-art { position: relative; z-index: 1; flex: 0 0 auto; width: 48%; max-width: 200px; height: auto; overflow: visible; filter: drop-shadow(0 6px 10px rgba(0,0,0,.08)); }
+.gdot { position: absolute; z-index: 0; width: 7px; height: 7px; background: var(--dc); opacity: .85; animation: gdrift 7s ease-in-out infinite; }
+.gdot.gc { border-radius: 50%; } .gdot.gs { border-radius: 2px; transform: rotate(20deg); width: 6px; height: 6px; } .gdot.gt { width: 0; height: 0; background: none; border-left: 4px solid transparent; border-right: 4px solid transparent; border-bottom: 7px solid var(--dc); }
+.gscene [class^="a-"], .gscene [class*=" a-"] { transform-box: fill-box; transform-origin: center; }
+.gscene .a-float { animation: gfloat 4.2s ease-in-out infinite; }
+.gscene .a-lift { animation: glift 2.8s ease-in-out infinite; }
+.gscene .a-sway { animation: gsway 5s ease-in-out infinite; transform-origin: center bottom; }
+.gscene .a-pop { animation: gpop 2.6s ease-in-out infinite; }
+.gscene .a-rise { animation: grise 2.8s linear infinite; }
+.gscene .a-wave { animation: gwave 3.2s ease-in-out infinite; }
+.gscene .a-step { animation: gstep 1.6s ease-in-out infinite; }
+.gscene .a-needle { animation: gneedle 4s ease-in-out infinite; transform-box: view-box; }
+.gscene .a-needle2 { animation: gneedle2 6s ease-in-out infinite; transform-box: view-box; }
+.gscene .a-squat { animation: gsquat 2.4s ease-in-out infinite; transform-box: view-box; }
+.gscene .a-scan { animation: gscan 2.4s ease-in-out infinite; }
+.gscene .a-draw { stroke-dasharray: 120; animation: gdraw 3.6s ease-in-out infinite; }
+.gscene .a-dash { animation: gdash 2s linear infinite; }
+.gscene .a-bar { transform-origin: center bottom; animation: gbar 3.2s ease-in-out infinite; }
+.gscene .a-flame { animation: gflame 1.4s ease-in-out infinite; transform-box: view-box; }
+@keyframes scenein { from { opacity: 0; transform: translateY(8px) scale(.985); } }
+@keyframes gfloat { 50% { transform: translateY(-4px); } }
+@keyframes glift { 0%, 100% { transform: translateY(2px); } 50% { transform: translateY(-6px); } }
+@keyframes gsway { 50% { transform: rotate(-7deg); } }
+@keyframes gpop { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.14); } }
+@keyframes grise { 0% { transform: translateY(6px); opacity: 0; } 25% { opacity: .9; } 100% { transform: translateY(-30px); opacity: 0; } }
+@keyframes gwave { 50% { transform: translateX(-8px); } }
+@keyframes gstep { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@keyframes gneedle { 0%, 100% { transform: rotate(-18deg); } 50% { transform: rotate(14deg); } }
+@keyframes gneedle2 { 0%, 100% { transform: rotate(-14deg); } 50% { transform: rotate(16deg); } }
+@keyframes gsquat { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(.88); } }
+@keyframes gscan { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(70px); } }
+@keyframes gdraw { 0% { stroke-dashoffset: 120; } 45%, 80% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: -120; } }
+@keyframes gdash { to { stroke-dashoffset: -26; } }
+@keyframes gbar { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(.82); } }
+@keyframes gflame { 0%, 100% { transform: scale(1) rotate(0); } 50% { transform: scale(1.08, 1.12) rotate(-3deg); } }
+@keyframes gdrift { 0%, 100% { transform: translate(0, 0) rotate(0); } 50% { transform: translate(6px, -8px) rotate(90deg); } }
+.greet.gscene { margin: 0; min-height: 0; padding: 16px 16px 16px 12px; gap: 12px; }
+.greet.gscene .scene { width: 84px; height: 56px; position: relative; z-index: 1; animation: gfloat 4.2s ease-in-out infinite; }
+.greet.gscene .greet-h { color: var(--si); } .greet.gscene .greet-s { color: var(--si); opacity: .8; }
+@media (prefers-reduced-motion: reduce) { .gscene, .gscene *, .gdot { animation: none !important; } }
+@media (max-width: 340px) { .scene-s { display: none; } .gscene { min-height: 100px; } }
 .shell.wkcol > .gscene { display: none; }
 @media print { .gscene { display: none; } }
+.scene-art * { transform-box: fill-box; transform-origin: center; }
+.scene-art .sc-fl { animation: scfl 4.2s ease-in-out infinite; } .scene-art .sc-fl.d2 { animation-delay: -2.1s; animation-duration: 5s; }
+@keyframes scfl { 50% { transform: translateY(-4px); } }
+.scene-art .sc-wave { animation: scwave 3.2s linear infinite; } @keyframes scwave { to { transform: translateX(-44px); } }
+.scene-art .sc-bub { animation: scbub 2.6s ease-in infinite; } .scene-art .sc-bub.b2 { animation-delay: -1.3s; } @keyframes scbub { 0% { transform: translateY(6px); opacity: 0; } 30% { opacity: .8; } 100% { transform: translateY(-34px); opacity: 0; } }
+.scene-art .sc-tw { animation: sctw 2.4s ease-in-out infinite; } .scene-art .sc-tw.d2 { animation-delay: -1.2s; } @keyframes sctw { 50% { transform: scale(.55) rotate(30deg); opacity: .6; } }
+.scene-art .sc-lift { animation: sclift 3.6s ease-in-out infinite; } @keyframes sclift { 45%, 55% { transform: translateY(-7px); } }
+.scene-art .sc-needle { transform-origin: 0% 100%; animation: scneedle 3s ease-in-out infinite; } @keyframes scneedle { 50% { transform: rotate(-24deg); } }
+.scene-art .sc-squat { transform-origin: 50% 100%; animation: scsquat 2.8s ease-in-out infinite; } @keyframes scsquat { 50% { transform: scaleY(.84); } }
+.scene-art .sc-rec { animation: screc 1.4s ease-in-out infinite; } @keyframes screc { 50% { opacity: .2; } }
+.scene-art .sc-grow { transform-origin: 50% 100%; animation: scgrow .9s cubic-bezier(.2,.8,.2,1) both; } .scene-art .g2 { animation-delay: .12s; } .scene-art .g3 { animation-delay: .24s; } @keyframes scgrow { from { transform: scaleY(0); } }
+.scene-art .sc-draw path { stroke-dasharray: 120; animation: scdraw 1.4s ease-out both; } @keyframes scdraw { from { stroke-dashoffset: 120; } }
+.scene-art .sc-dash { animation: scdash 1.2s linear infinite; } @keyframes scdash { to { stroke-dashoffset: -15; } }
+.scene-art .sc-ride { offset-path: path("M10 104c34 0 34-34 68-34s34-34 68-34"); animation: scride 5s ease-in-out infinite; } @keyframes scride { from { offset-distance: 0%; } to { offset-distance: 100%; } }
+.scene-art .sc-flag { transform-origin: 0% 50%; animation: scflag 1.6s ease-in-out infinite; } @keyframes scflag { 50% { transform: scaleX(.85) skewY(4deg); } }
+.scene-art .sc-spin { animation: scspin 6s ease-in-out infinite; } @keyframes scspin { 0%, 100% { transform: rotate(-18deg); } 50% { transform: rotate(22deg); } }
+.scene-art .sc-flame { transform-origin: 50% 100%; animation: scflame 1.8s ease-in-out infinite; } @keyframes scflame { 50% { transform: scale(1.06, .94) rotate(-2deg); } }
+@media (prefers-reduced-motion: reduce) { .scene-art * { animation: none !important; } }
 /* colourful icon tiles: the habit list, today's plan and For you use solid colour tiles with white icons */
 .habrow .hi { border-radius: 13px; background: linear-gradient(140deg, color-mix(in srgb, var(--h) 62%, #fff), var(--h)); color: #fff; box-shadow: 0 3px 8px color-mix(in srgb, var(--h) 28%, transparent); }
 .habrow.on .hi { background: var(--h); }
@@ -5725,74 +5782,108 @@ function bindPlanTabs() {
 }
 const goProOn = () => { try { return screen !== "upgrade" && canBuy() && ["trial", "free"].includes(access().mode); } catch { return false; } };
 const goProBtn = () => goProOn() ? `<button class="gopro" data-go-pro aria-label="Go Pro">${ic("bolt")}<span>Go Pro</span></button>` : "";
-// ---- illustrated banners: one drawn scene at the top of each main screen (flat shapes, no text in the pictures) ----
+// ---- illustrated banners: a 3D-style drawn scene at the top of each main screen, with gentle motion ----
+// Each scene uses its own gradient ids (prefixed with the scene name), soft shadows and highlights for depth.
+const SC_SH = (id, dy = 4, sd = 4, op = .28) => `<filter id="${id}" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="${dy}" stdDeviation="${sd}" flood-color="#0b1a2a" flood-opacity="${op}"/></filter>`;
+const SC_LG = (id, a, b, x2 = 0, y2 = 1) => `<linearGradient id="${id}" x1="0" y1="0" x2="${x2}" y2="${y2}"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`;
+const SC_RG = (id, a, b, cx = .35, cy = .3) => `<radialGradient id="${id}" cx="${cx}" cy="${cy}" r=".75"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></radialGradient>`;
+const SC_FLOOR = (cx, rx, op = .22) => `<ellipse cx="${cx}" cy="106" rx="${rx}" ry="5" fill="#0b1a2a" opacity="${op}"/>`;
 const SCENES = {
-  plan: { bg: ["#E3F4EC", "#BFE6D3"], ink: "#0F3B2C", t: "Train with a plan", s: "Every set you log moves you forward.", svg:
-    `<circle cx="118" cy="62" r="46" fill="#fff" opacity=".45"/>
-     <rect x="70" y="26" width="64" height="62" rx="9" fill="#fff"/><rect x="70" y="26" width="64" height="16" rx="8" fill="#2FA36B"/><rect x="70" y="36" width="64" height="6" fill="#2FA36B"/>
-     <rect x="82" y="20" width="5" height="12" rx="2.5" fill="#0F3B2C"/><rect x="117" y="20" width="5" height="12" rx="2.5" fill="#0F3B2C"/>
-     ${[0, 1, 2, 3].map(c => [0, 1, 2].map(r => `<rect x="${78 + c * 13}" y="${50 + r * 12}" width="9" height="8" rx="2" fill="${(c + r * 4) % 3 === 0 ? "#2FA36B" : "#DDEFE6"}"/>`).join("")).join("")}
-     <g transform="translate(18 74) rotate(-18)"><rect x="0" y="10" width="62" height="6" rx="3" fill="#56605A"/><rect x="6" y="0" width="9" height="26" rx="3" fill="#0F3B2C"/><rect x="47" y="0" width="9" height="26" rx="3" fill="#0F3B2C"/><rect x="-3" y="5" width="7" height="16" rx="2.5" fill="#2FA36B"/><rect x="58" y="5" width="7" height="16" rx="2.5" fill="#2FA36B"/></g>
-     <circle cx="140" cy="88" r="12" fill="#2FA36B"/><path d="M134 88l4 4 8-8" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>` },
-  nutrition: { bg: ["#FFF3E2", "#FFD9A8"], ink: "#4A2A07", t: "Eat for your goal", s: "Simple meals with the right numbers.", svg:
-    `<circle cx="96" cy="60" r="48" fill="#fff" opacity=".5"/>
-     <ellipse cx="94" cy="92" rx="52" ry="8" fill="#E8B57A" opacity=".5"/>
-     <path d="M48 64h92a46 30 0 0 1-92 0z" fill="#fff"/><path d="M48 64h92" stroke="#E8B57A" stroke-width="3" stroke-linecap="round"/>
-     <ellipse cx="76" cy="60" rx="17" ry="9" fill="#4FAE5C"/><ellipse cx="66" cy="56" rx="10" ry="7" fill="#7BC86C"/><ellipse cx="90" cy="54" rx="11" ry="7" fill="#3E9A4E"/>
-     <circle cx="104" cy="56" r="8" fill="#E5484D"/><circle cx="101" cy="54" r="2" fill="#fff" opacity=".5"/>
-     <ellipse cx="121" cy="58" rx="11" ry="8" fill="#fff" stroke="#F0E2C8" stroke-width="2"/><circle cx="121" cy="58" r="4.5" fill="#F2C14E"/>
-     <rect x="145" y="22" width="4" height="60" rx="2" fill="#B07A3B"/><path d="M141 22v14a6 6 0 0 0 12 0V22" stroke="#B07A3B" stroke-width="3" fill="none"/>
-     <path d="M30 34c10-12 26-10 30 0-8 8-22 10-30 0z" fill="#4FAE5C"/><path d="M30 34c10 2 20 1 30 0" stroke="#2E7D3C" stroke-width="1.5" fill="none"/>` },
-  tracker: { bg: ["#E6F0FF", "#C3D8FF"], ink: "#10264D", t: "Small habits, big results", s: "Water, sleep and steps, a little each day.", svg:
-    `<circle cx="90" cy="58" r="48" fill="#fff" opacity=".45"/>
-     <path d="M60 30h34l-5 58H65z" fill="#fff"/><path d="M62 52c8 4 14-4 22 0s8 2 10 0l-3 34H66z" fill="#4C8DFF"/><path d="M60 30h34l-5 58H65z" stroke="#9DB9EE" stroke-width="2.5" fill="none" stroke-linejoin="round"/>
-     <circle cx="72" cy="66" r="2.5" fill="#fff" opacity=".7"/><circle cx="80" cy="74" r="1.8" fill="#fff" opacity=".7"/>
-     <path d="M128 22a16 16 0 1 0 14 24 13 13 0 0 1-14-24z" fill="#5B5FC7"/><circle cx="114" cy="22" r="2" fill="#5B5FC7"/><circle cx="148" cy="20" r="1.6" fill="#5B5FC7"/>
-     <ellipse cx="114" cy="82" rx="6" ry="9" fill="#2FA36B"/><ellipse cx="129" cy="74" rx="6" ry="9" fill="#2FA36B"/><circle cx="114" cy="70" r="2.4" fill="#2FA36B"/><circle cx="129" cy="62" r="2.4" fill="#2FA36B"/>
-     <circle cx="30" cy="80" r="13" fill="#F2C14E"/><path d="M24 80l4 4 8-8" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>` },
-  weight: { bg: ["#F1ECFF", "#D8CCFF"], ink: "#2A1A57", t: "Watch the trend", s: "Your 7-day average tells the real story.", svg:
-    `<circle cx="92" cy="60" r="48" fill="#fff" opacity=".45"/>
-     <rect x="56" y="30" width="76" height="66" rx="16" fill="#fff"/><rect x="56" y="30" width="76" height="66" rx="16" stroke="#C3B4F5" stroke-width="2.5" fill="none"/>
-     <path d="M74 56a20 20 0 0 1 40 0z" fill="#EDE7FF"/><path d="M78 56a16 16 0 0 1 32 0" stroke="#7B61FF" stroke-width="3" fill="none" stroke-dasharray="3 4"/><path d="M94 56l9-11" stroke="#2A1A57" stroke-width="3" stroke-linecap="round"/><circle cx="94" cy="56" r="3.5" fill="#2A1A57"/>
-     <rect x="80" y="70" width="28" height="10" rx="5" fill="#7B61FF"/>
-     <path d="M14 84l16-10 12 6 18-16" stroke="#7B61FF" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M52 64h9v9" stroke="#7B61FF" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-     <circle cx="146" cy="34" r="9" fill="#F2C14E"/><path d="M146 29v10M141 34h10" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>` },
-  strength: { bg: ["#FFE9E6", "#FFC5BC"], ink: "#4D120A", t: "Get stronger every week", s: "Beat your best, one record at a time.", svg:
-    `<circle cx="84" cy="58" r="48" fill="#fff" opacity=".45"/>
-     <rect x="18" y="56" width="128" height="7" rx="3.5" fill="#56605A"/>
-     <rect x="30" y="36" width="12" height="47" rx="4" fill="#E5484D"/><rect x="44" y="42" width="9" height="35" rx="3.5" fill="#F07A6F"/><rect x="122" y="36" width="12" height="47" rx="4" fill="#E5484D"/><rect x="111" y="42" width="9" height="35" rx="3.5" fill="#F07A6F"/>
-     <path d="M72 22h20v10a10 10 0 0 1-20 0z" fill="#F2C14E"/><path d="M72 25h-6a5 5 0 0 0 6 8M92 25h6a5 5 0 0 1-6 8" stroke="#E0A92E" stroke-width="2.5" fill="none"/><rect x="79" y="41" width="6" height="7" fill="#E0A92E"/><rect x="73" y="47" width="18" height="5" rx="2" fill="#C98F1C"/>
-     <path d="M150 20l2.6 5.6 6 .7-4.5 4.1 1.2 6-5.3-3-5.3 3 1.2-6-4.5-4.1 6-.7z" fill="#F2C14E"/>` },
-  form: { bg: ["#E2F6F6", "#B9E6E6"], ink: "#0B3A3A", t: "Lift with good form", s: "Film a set and get tips for every rep.", svg:
-    `<circle cx="92" cy="60" r="48" fill="#fff" opacity=".45"/>
-     <rect x="62" y="14" width="56" height="94" rx="12" fill="#0B3A3A"/><rect x="67" y="22" width="46" height="76" rx="6" fill="#fff"/>
-     <circle cx="90" cy="38" r="5" fill="#1FAE9B"/><path d="M90 43v18l-10 10 4 12M90 61l10 10-4 12M78 52h24" stroke="#1FAE9B" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-     <path d="M70 26h8M70 26v8M110 26h-8M110 26v8M70 94h8M70 94v-8M110 94h-8M110 94v-8" stroke="#9BD5CF" stroke-width="2" stroke-linecap="round"/>
-     <circle cx="134" cy="78" r="13" fill="#2FA36B"/><path d="M128 78l4 4 8-8" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-     <circle cx="38" cy="40" r="12" fill="#fff"/><circle cx="38" cy="40" r="6" fill="#E5484D"/>` },
-  insights: { bg: ["#EAF6E3", "#CBEAB8"], ink: "#1B3A0E", t: "See what's working", s: "Patterns from your own logs.", svg:
-    `<circle cx="90" cy="60" r="48" fill="#fff" opacity=".45"/>
-     <rect x="48" y="66" width="14" height="28" rx="4" fill="#8BCB6E"/><rect x="68" y="50" width="14" height="44" rx="4" fill="#5DB043"/><rect x="88" y="38" width="14" height="56" rx="4" fill="#3E8E2B"/><rect x="40" y="94" width="78" height="3" rx="1.5" fill="#1B3A0E" opacity=".4"/>
-     <circle cx="122" cy="44" r="16" fill="#fff" stroke="#1B3A0E" stroke-width="4"/><path d="M134 56l12 12" stroke="#1B3A0E" stroke-width="6" stroke-linecap="round"/><path d="M114 46l5-5 4 4 6-7" stroke="#5DB043" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>` },
-  quiz: { bg: ["#FFF6D9", "#FFE79A"], ink: "#4A3A00", t: "Learn something new", s: "One quick question a day.", svg:
-    `<circle cx="92" cy="60" r="48" fill="#fff" opacity=".5"/>
-     <g transform="rotate(-10 72 62)"><rect x="46" y="30" width="52" height="66" rx="10" fill="#fff"/><path d="M64 52a8 8 0 1 1 11 7c-3 1-3 3-3 6" stroke="#E0A92E" stroke-width="5" fill="none" stroke-linecap="round"/><circle cx="72" cy="76" r="3.5" fill="#E0A92E"/></g>
-     <g transform="rotate(9 118 62)"><rect x="94" y="32" width="50" height="62" rx="10" fill="#2FA36B"/><path d="M107 63l8 8 15-16" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>` },
-  autopilot: { bg: ["#E8F1FF", "#C9DCFF"], ink: "#0F2350", t: "Your week, planned", s: "Calros keeps your plan on track for you.", svg:
-    `<circle cx="92" cy="60" r="48" fill="#fff" opacity=".45"/>
-     <path d="M20 96c30 0 30-30 60-30s30-30 60-30" stroke="#fff" stroke-width="14" fill="none" stroke-linecap="round"/><path d="M20 96c30 0 30-30 60-30s30-30 60-30" stroke="#4C8DFF" stroke-width="3" fill="none" stroke-dasharray="6 7" stroke-linecap="round"/>
-     <circle cx="20" cy="96" r="6" fill="#4C8DFF"/><circle cx="80" cy="66" r="6" fill="#4C8DFF"/>
-     <rect x="138" y="8" width="3.5" height="30" rx="1.7" fill="#0F2350"/><path d="M141.5 9h18l-5 7 5 7h-18z" fill="#E5484D"/>` },
-  explore: { bg: ["#E9F7F0", "#C2EBD6"], ink: "#0F3B2C", t: "Explore Calros", s: "Every tool in one place.", svg:
-    `<circle cx="92" cy="60" r="48" fill="#fff" opacity=".45"/>
-     <circle cx="92" cy="60" r="36" fill="#fff"/><circle cx="92" cy="60" r="36" stroke="#2FA36B" stroke-width="4" fill="none"/><circle cx="92" cy="60" r="28" stroke="#CFEADB" stroke-width="2" fill="none"/>
-     <path d="M92 32l9 28H83z" fill="#E5484D"/><path d="M92 88l-9-28h18z" fill="#0F3B2C"/><circle cx="92" cy="60" r="4" fill="#fff"/>
-     <path d="M92 20v6M92 94v6M52 60h6M126 60h6" stroke="#2FA36B" stroke-width="3" stroke-linecap="round"/>` },
-  week: { bg: ["#FFEFE3", "#FFD3B0"], ink: "#4A1F05", t: "Your week at a glance", s: "What went well, and what's next.", svg:
-    `<circle cx="92" cy="60" r="48" fill="#fff" opacity=".45"/>
-     <rect x="54" y="26" width="76" height="70" rx="10" fill="#fff"/><rect x="54" y="26" width="76" height="18" rx="9" fill="#F28A3B"/><rect x="54" y="36" width="76" height="8" fill="#F28A3B"/>
-     ${[0, 1, 2, 3, 4, 5, 6].map(i => `<rect x="${60 + i * 9.6}" y="${84 - [14, 22, 10, 28, 18, 32, 24][i]}" width="6" height="${[14, 22, 10, 28, 18, 32, 24][i]}" rx="2" fill="${i === 5 ? "#F28A3B" : "#FFC79A"}"/>`).join("")}
-     <path d="M150 50c6 8 4 16-4 20-10 4-18-4-14-14 2 4 4 5 6 4-2-6 4-12 12-10z" fill="#F28A3B"/><path d="M146 58c2 4 1 8-3 9-4 0-6-4-4-7" fill="#F2C14E"/>` },
+  tracker: { bg: ["#DCEBFF", "#9EC3FF", "#6FA3FF"], dots: ["#FFD23F", "#4C8DFF", "#fff"], ink: "#0D2350", t: "Small habits, big results", s: "Water, sleep and steps, a little each day.", svg:
+    `<defs>${SC_SH("trS")}${SC_LG("trGl", "#ffffff", "#d9e8ff", 1, 0)}${SC_LG("trW", "#5aa2ff", "#1f5fd6")}${SC_LG("trSh", "#ff7a59", "#e5484d")}${SC_RG("trM", "#a8acff", "#4b4fc0")}${SC_LG("trB", "#3a4250", "#14181f")}</defs>
+     ${SC_FLOOR(82, 70)}
+     <g class="sc-fl" filter="url(#trS)"><path d="M58 22h40l-6 80H64z" fill="url(#trGl)" opacity=".92"/>
+       <g clip-path="url(#trCl)"><clipPath id="trCl"><path d="M60.5 44h35l-4.3 56H64.8z"/></clipPath><path class="sc-wave" d="M30 50c8-5 14 5 22 0s14 5 22 0 14 5 22 0 14 5 22 0v60H30z" fill="url(#trW)"/>
+       <circle class="sc-bub" cx="72" cy="88" r="2.2" fill="#fff" opacity=".7"/><circle class="sc-bub b2" cx="84" cy="94" r="1.6" fill="#fff" opacity=".7"/></g>
+       <path d="M58 22h40l-6 80H64z" fill="none" stroke="#9cb9ea" stroke-width="2"/><path d="M63 28l4 68" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".8"/>
+       <path d="M78 46c6-10 18-10 20-2-6 4-14 6-20 2z" fill="#f6d84a"/><path d="M80 45c5-2 11-2 16-1" stroke="#e0b42a" stroke-width="1.2" fill="none"/></g>
+     <g filter="url(#trS)"><path d="M104 92c0-10 8-16 18-16l8 6c8 2 18 2 26 4 5 1 7 5 7 8v4h-57a2 2 0 0 1-2-2z" fill="url(#trSh)"/><path d="M104 98h59v5a3 3 0 0 1-3 3h-53a3 3 0 0 1-3-3z" fill="#f4f6fb"/>
+       <path d="M122 82l3-7h8M128 88l4-4M135 90l4-4M142 92l4-4" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g>
+     <g class="sc-fl d2" filter="url(#trS)"><path d="M146 16a16 16 0 1 0 10 26 13 13 0 0 1-10-26z" fill="url(#trM)"/><circle cx="133" cy="32" r="2.2" fill="#fff" opacity=".35"/><circle cx="137" cy="41" r="1.4" fill="#fff" opacity=".3"/></g>
+     <g class="sc-tw"><path d="M118 18l1.4 3 3.2.4-2.3 2.2.6 3.2-2.9-1.6-2.9 1.6.6-3.2-2.3-2.2 3.2-.4z" fill="#fff"/></g>
+     <g filter="url(#trS)"><rect x="18" y="62" width="30" height="34" rx="9" fill="url(#trB)"/><rect x="24" y="54" width="18" height="10" rx="3" fill="#2a303a"/><rect x="24" y="94" width="18" height="10" rx="3" fill="#2a303a"/>
+       <circle cx="33" cy="79" r="10" fill="none" stroke="#2fa36b" stroke-width="4" stroke-dasharray="44 63" transform="rotate(-90 33 79)"/><circle cx="33" cy="79" r="5" fill="none" stroke="#4c8dff" stroke-width="3" stroke-dasharray="20 32" transform="rotate(-90 33 79)"/></g>` },
+  plan: { bg: ["#D9F5E7", "#8FD9B4", "#5CC795"], dots: ["#FFD23F", "#FF6B6B", "#fff"], ink: "#0C3A2A", t: "Train with a plan", s: "Every set you log moves you forward.", svg:
+    `<defs>${SC_SH("plS")}${SC_LG("plBar", "#e6e9ee", "#8a919c")}${SC_LG("plPl", "#3a4250", "#12161c")}${SC_LG("plKb", "#2fa36b", "#146b44")}${SC_RG("plKbH", "#7be0a8", "#1d8f57", .3, .25)}${SC_LG("plCal", "#ffffff", "#e9f2ee")}</defs>
+     ${SC_FLOOR(86, 74)}
+     <g filter="url(#plS)"><rect x="96" y="20" width="62" height="58" rx="10" fill="url(#plCal)"/><rect x="96" y="20" width="62" height="16" rx="8" fill="#2fa36b"/><rect x="96" y="30" width="62" height="6" fill="#2fa36b"/>
+       <rect x="107" y="15" width="5" height="11" rx="2.5" fill="#0c3a2a"/><rect x="142" y="15" width="5" height="11" rx="2.5" fill="#0c3a2a"/>
+       ${[0, 1, 2, 3].map(c => [0, 1, 2].map(r => { const on = (c + r * 4) % 3 === 0; return `<rect x="${103 + c * 13}" y="${42 + r * 11}" width="9" height="7.5" rx="2" fill="${on ? "#2fa36b" : "#d7ece2"}"/>${on ? `<path d="M${105 + c * 13} ${46 + r * 11}l2 2 3.5-3.5" stroke="#fff" stroke-width="1.4" fill="none"/>` : ""}`; }).join("")).join("")}</g>
+     <g class="sc-fl" filter="url(#plS)"><path d="M47 62v-6a13 13 0 0 1 26 0v6" fill="none" stroke="#1d2530" stroke-width="7" stroke-linecap="round"/><path d="M47 60v-4a13 13 0 0 1 9-12" fill="none" stroke="#fff" stroke-width="1.6" opacity=".3"/><path d="M60 54c-14 0-24 10-24 24 0 14 12 24 24 24s24-10 24-24c0-14-10-24-24-24z" fill="url(#plKbH)"/>
+       <ellipse cx="52" cy="70" rx="7" ry="10" fill="#fff" opacity=".25"/><rect x="50" y="78" width="20" height="9" rx="4" fill="#0c3a2a" opacity=".55"/></g>
+     <g filter="url(#plS)"><rect x="6" y="94" width="96" height="6" rx="3" fill="url(#plBar)"/><rect x="12" y="82" width="10" height="30" rx="3" fill="url(#plPl)"/><rect x="23" y="86" width="7" height="22" rx="2.5" fill="#2a313c"/>
+       <rect x="86" y="82" width="10" height="30" rx="3" fill="url(#plPl)"/><rect x="78" y="86" width="7" height="22" rx="2.5" fill="#2a313c"/><rect x="13" y="84" width="3" height="26" rx="1.5" fill="#fff" opacity=".18"/></g>` },
+  nutrition: { bg: ["#FFF1DC", "#FFC98A", "#FFAE52"], dots: ["#4FAE5C", "#E5484D", "#fff"], ink: "#4A2706", t: "Eat for your goal", s: "Simple meals with the right numbers.", svg:
+    `<defs>${SC_SH("nuS", 5, 5, .25)}${SC_RG("nuBowl", "#ffffff", "#e7dfd2", .4, .2)}${SC_RG("nuTom", "#ff8a7a", "#c92a2f", .35, .3)}${SC_RG("nuAv", "#d9f08a", "#5a8f1e", .45, .4)}${SC_RG("nuEgg", "#fff6c2", "#f2b81e", .4, .35)}${SC_LG("nuLf", "#7cd36a", "#2e8a3c")}${SC_RG("nuApl", "#ff7d6b", "#b8202a", .35, .3)}</defs>
+     ${SC_FLOOR(92, 70, .2)}
+     <g filter="url(#nuS)"><path d="M40 60h104a52 40 0 0 1-104 0z" fill="url(#nuBowl)"/><ellipse cx="92" cy="60" rx="52" ry="12" fill="#f3ede3"/><ellipse cx="92" cy="60" rx="46" ry="9" fill="#5b8f2a"/>
+       <path d="M52 58c6-10 18-10 22-2-8 6-16 6-22 2zM68 52c8-8 20-6 22 2-8 4-16 4-22-2z" fill="url(#nuLf)"/><path d="M98 50c8-6 18-4 20 3-7 4-15 3-20-3z" fill="url(#nuLf)"/>
+       <circle cx="80" cy="56" r="7" fill="url(#nuTom)"/><circle cx="92" cy="60" r="6" fill="url(#nuTom)"/><circle cx="78" cy="54" r="1.8" fill="#fff" opacity=".6"/>
+       <ellipse cx="114" cy="58" rx="12" ry="8" fill="#fffdf6"/><circle cx="114" cy="58" r="5" fill="url(#nuEgg)"/>
+       <path d="M124 54c4-8 16-8 16 0-2 6-14 8-16 0z" fill="url(#nuAv)"/><circle cx="131" cy="54" r="3.2" fill="#8a5a2b"/>
+       <path d="M44 62c10 26 86 26 96 0" stroke="#fff" stroke-width="3" opacity=".55" fill="none"/></g>
+     <g class="sc-fl d2" filter="url(#nuS)"><path d="M26 34c-10-8-22 2-18 14 3 9 9 16 14 16s11-7 14-16c4-12-8-22-18-14z" transform="translate(4 0)" fill="url(#nuApl)"/><path d="M30 34c0-5 2-7 6-8" stroke="#6b3f1d" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M32 30c5-4 11-3 12 1-5 3-9 2-12-1z" fill="url(#nuLf)"/><ellipse cx="21" cy="44" rx="3" ry="5" fill="#fff" opacity=".35"/></g>
+     <g filter="url(#nuS)"><rect x="152" y="16" width="5" height="70" rx="2.5" fill="#c58a46"/><path d="M147 16v16a7.5 7.5 0 0 0 15 0V16" stroke="#c58a46" stroke-width="3.5" fill="none" stroke-linecap="round"/></g>` },
+  weight: { bg: ["#EEE8FF", "#C2B2FF", "#9C86FF"], dots: ["#FFD23F", "#7B61FF", "#fff"], ink: "#24175A", t: "Watch the trend", s: "Your 7-day average tells the real story.", svg:
+    `<defs>${SC_SH("weS")}${SC_LG("weBody", "#ffffff", "#e4defa")}${SC_RG("weDial", "#ffffff", "#ddd5ff", .4, .3)}${SC_LG("weLn", "#9b84ff", "#6a4cf5", 1, 0)}${SC_RG("weTape", "#ffd36a", "#e19a12", .4, .3)}</defs>
+     ${SC_FLOOR(96, 64)}
+     <g filter="url(#weS)"><rect x="52" y="36" width="88" height="66" rx="20" fill="url(#weBody)"/><rect x="52" y="36" width="88" height="66" rx="20" fill="none" stroke="#cfc4f7" stroke-width="2"/>
+       <rect x="58" y="42" width="40" height="8" rx="4" fill="#fff" opacity=".8"/>
+       <path d="M74 64a22 22 0 0 1 44 0z" fill="url(#weDial)" stroke="#cfc4f7" stroke-width="1.5"/><path d="M79 64a17 17 0 0 1 34 0" stroke="#7b61ff" stroke-width="3.5" fill="none" stroke-dasharray="2.5 4"/>
+       <g class="sc-needle"><path d="M96 64l10-13" stroke="#24175a" stroke-width="3" stroke-linecap="round"/></g><circle cx="96" cy="64" r="4" fill="#24175a"/>
+       <rect x="80" y="76" width="32" height="12" rx="6" fill="#24175a"/><path d="M86 82h20" stroke="#9b84ff" stroke-width="3" stroke-linecap="round" stroke-dasharray="4 3"/></g>
+     <g class="sc-draw"><path d="M8 92l16-12 12 6 18-18" stroke="url(#weLn)" stroke-width="4.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M46 66h10v10" stroke="#6a4cf5" stroke-width="4.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
+     <g class="sc-fl d2" filter="url(#weS)"><circle cx="152" cy="30" r="14" fill="url(#weTape)"/><circle cx="152" cy="30" r="5" fill="#fff6dc"/><path d="M152 44c6 10 10 18 8 26" stroke="#e19a12" stroke-width="5" fill="none" stroke-linecap="round"/></g>` },
+  strength: { bg: ["#FFE4DE", "#FF9E8E", "#FF7B6B"], dots: ["#FFD23F", "#E5484D", "#fff"], ink: "#4B0F07", t: "Get stronger every week", s: "Beat your best, one record at a time.", svg:
+    `<defs>${SC_SH("stS")}${SC_LG("stBar", "#f2f4f7", "#8b929d")}${SC_LG("stPl", "#ff6b5e", "#b81f22")}${SC_LG("stPl2", "#3a4250", "#12161c")}${SC_LG("stCup", "#ffe58a", "#d99a12")}${SC_RG("stCupH", "#fff4c4", "#e8a91c", .35, .3)}</defs>
+     ${SC_FLOOR(86, 78)}
+     <g class="sc-lift" filter="url(#stS)"><rect x="6" y="66" width="160" height="7" rx="3.5" fill="url(#stBar)"/>
+       <rect x="16" y="42" width="15" height="56" rx="5" fill="url(#stPl)"/><rect x="32" y="50" width="10" height="40" rx="4" fill="url(#stPl2)"/><rect x="18" y="45" width="3" height="50" rx="1.5" fill="#fff" opacity=".3"/>
+       <rect x="141" y="42" width="15" height="56" rx="5" fill="url(#stPl)"/><rect x="130" y="50" width="10" height="40" rx="4" fill="url(#stPl2)"/><rect x="143" y="45" width="3" height="50" rx="1.5" fill="#fff" opacity=".3"/></g>
+     <g class="sc-fl d2" filter="url(#stS)"><path d="M72 10h28v14a14 14 0 0 1-28 0z" fill="url(#stCupH)"/><path d="M72 14h-7a7 7 0 0 0 8 11M100 14h7a7 7 0 0 1-8 11" stroke="#d99a12" stroke-width="3" fill="none"/>
+       <rect x="82" y="37" width="8" height="8" fill="#d99a12"/><rect x="74" y="44" width="24" height="7" rx="2.5" fill="url(#stCup)"/><ellipse cx="80" cy="18" rx="3" ry="6" fill="#fff" opacity=".5"/></g>
+     <g class="sc-tw"><path d="M128 14l2.6 5.6 6 .7-4.5 4.1 1.2 6-5.3-3-5.3 3 1.2-6-4.5-4.1 6-.7z" fill="#ffd64a"/></g><g class="sc-tw d2"><path d="M52 20l1.6 3.4 3.7.4-2.8 2.5.8 3.7-3.3-1.9-3.3 1.9.8-3.7-2.8-2.5 3.7-.4z" fill="#fff"/></g>` },
+  form: { bg: ["#DDF6F3", "#8CDDD2", "#55CFC0"], dots: ["#FFD23F", "#12A594", "#fff"], ink: "#083A36", t: "Lift with good form", s: "Film a set and get tips for every rep.", svg:
+    `<defs>${SC_SH("foS")}${SC_LG("foPh", "#2b3442", "#0c1118")}${SC_LG("foScr", "#e9fbf8", "#bfeee6")}${SC_RG("foOk", "#6fe0a5", "#1b8f55", .35, .3)}</defs>
+     ${SC_FLOOR(90, 50)}
+     <g filter="url(#foS)"><rect x="60" y="8" width="60" height="98" rx="14" fill="url(#foPh)"/><rect x="65" y="16" width="50" height="82" rx="8" fill="url(#foScr)"/><rect x="83" y="11" width="14" height="3" rx="1.5" fill="#3b4555"/>
+       <g class="sc-squat"><circle cx="90" cy="32" r="5.5" fill="#12a594"/><path d="M90 38v18l-10 10 4 13M90 56l10 10-4 13M77 47h26" stroke="#12a594" stroke-width="4.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
+       <path d="M69 21h8M69 21v8M111 21h-8M111 21v8M69 93h8M69 93v-8M111 93h-8M111 93v-8" stroke="#5fc9b9" stroke-width="2" stroke-linecap="round"/>
+       <rect x="68" y="20" width="44" height="74" rx="6" fill="none" stroke="#fff" stroke-width="1" opacity=".4"/></g>
+     <g class="sc-fl d2" filter="url(#foS)"><circle cx="140" cy="74" r="15" fill="url(#foOk)"/><path d="M133 74l5 5 9-9" stroke="#fff" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
+     <g filter="url(#foS)"><circle cx="34" cy="44" r="15" fill="#fff"/><circle cx="34" cy="44" r="9" fill="#e5484d"/><circle class="sc-rec" cx="34" cy="44" r="5" fill="#fff" opacity=".9"/></g>` },
+  insights: { bg: ["#E4F6DB", "#A6DE8A", "#7FCB5E"], dots: ["#FFD23F", "#3F9A2C", "#fff"], ink: "#16380B", t: "See what's working", s: "Patterns from your own logs.", svg:
+    `<defs>${SC_SH("inS")}${SC_LG("inB1", "#a7e08b", "#5aa83e")}${SC_LG("inB2", "#6cc54c", "#2f7d22")}${SC_LG("inB3", "#3f9a2c", "#1b5a12")}${SC_RG("inGl", "#ffffff", "#dbf0d0", .35, .3)}</defs>
+     ${SC_FLOOR(84, 66)}
+     <g filter="url(#inS)"><rect class="sc-grow" x="40" y="62" width="18" height="40" rx="5" fill="url(#inB1)"/><rect class="sc-grow g2" x="64" y="44" width="18" height="58" rx="5" fill="url(#inB2)"/><rect class="sc-grow g3" x="88" y="28" width="18" height="74" rx="5" fill="url(#inB3)"/>
+       <rect x="42" y="64" width="4" height="36" rx="2" fill="#fff" opacity=".35"/><rect x="66" y="46" width="4" height="54" rx="2" fill="#fff" opacity=".35"/><rect x="90" y="30" width="4" height="70" rx="2" fill="#fff" opacity=".35"/></g>
+     <g class="sc-fl d2" filter="url(#inS)"><circle cx="128" cy="44" r="18" fill="url(#inGl)" stroke="#16380b" stroke-width="5"/><path d="M141 57l14 14" stroke="#16380b" stroke-width="8" stroke-linecap="round"/>
+       <path d="M119 48l6-6 5 5 7-8" stroke="#3f9a2c" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="121" cy="37" rx="4" ry="6" fill="#fff" opacity=".6"/></g>` },
+  quiz: { bg: ["#FFF4D2", "#FFD866", "#FFC93D"], dots: ["#2FA36B", "#E0A92E", "#fff"], ink: "#4A3800", t: "Learn something new", s: "One quick question a day.", svg:
+    `<defs>${SC_SH("quS")}${SC_LG("quC1", "#ffffff", "#f3ead2")}${SC_LG("quC2", "#4cc488", "#1d8a53")}</defs>
+     ${SC_FLOOR(96, 60)}
+     <g class="sc-fl" filter="url(#quS)" transform="rotate(-10 72 62)"><rect x="44" y="26" width="54" height="72" rx="12" fill="url(#quC1)"/><path d="M62 50a9 9 0 1 1 12 8c-3 1.5-3 3-3 6" stroke="#e0a92e" stroke-width="5.5" fill="none" stroke-linecap="round"/><circle cx="71" cy="76" r="4" fill="#e0a92e"/></g>
+     <g class="sc-fl d2" filter="url(#quS)" transform="rotate(9 120 62)"><rect x="96" y="28" width="52" height="68" rx="12" fill="url(#quC2)"/><path d="M109 62l9 9 16-18" stroke="#fff" stroke-width="5.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><rect x="99" y="31" width="6" height="58" rx="3" fill="#fff" opacity=".18"/></g>` },
+  autopilot: { bg: ["#E3EEFF", "#A9C6FF", "#7FA9FF"], dots: ["#FFD23F", "#E5484D", "#fff"], ink: "#0E2250", t: "Your week, planned", s: "Calros keeps your plan on track for you.", svg:
+    `<defs>${SC_SH("apS")}${SC_LG("apRd", "#5b6474", "#2a303b")}${SC_LG("apFl", "#ff7a6a", "#d1323a")}</defs>
+     <path d="M10 104c34 0 34-34 68-34s34-34 68-34" stroke="url(#apRd)" stroke-width="18" fill="none" stroke-linecap="round" filter="url(#apS)"/>
+     <path class="sc-dash" d="M10 104c34 0 34-34 68-34s34-34 68-34" stroke="#fff" stroke-width="2.5" fill="none" stroke-dasharray="7 8" stroke-linecap="round"/>
+     <g class="sc-ride"><circle r="6" fill="#4c8dff" stroke="#fff" stroke-width="2.5"/></g>
+     <g filter="url(#apS)"><rect x="144" y="6" width="4" height="34" rx="2" fill="#0e2250"/><path class="sc-flag" d="M148 7h20l-6 8 6 8h-20z" fill="url(#apFl)"/></g>` },
+  explore: { bg: ["#DDF5EA", "#93DDBA", "#62CC9C"], dots: ["#FFD23F", "#E5484D", "#fff"], ink: "#0C3A2A", t: "Explore Calros", s: "Every tool in one place.", svg:
+    `<defs>${SC_SH("exS")}${SC_RG("exFace", "#ffffff", "#dff1e8", .4, .3)}${SC_LG("exRim", "#3fbf80", "#157048")}</defs>
+     ${SC_FLOOR(92, 46)}
+     <g filter="url(#exS)"><circle cx="92" cy="58" r="40" fill="url(#exRim)"/><circle cx="92" cy="58" r="33" fill="url(#exFace)"/>
+       ${Array.from({ length: 12 }, (_, i) => { const a = i * Math.PI / 6, r1 = i % 3 ? 29 : 26; return `<path d="M${(92 + Math.cos(a) * r1).toFixed(1)} ${(58 + Math.sin(a) * r1).toFixed(1)}L${(92 + Math.cos(a) * 31).toFixed(1)} ${(58 + Math.sin(a) * 31).toFixed(1)}" stroke="#7fbfa0" stroke-width="2" stroke-linecap="round"/>`; }).join("")}
+       <g class="sc-spin"><path d="M92 30l8 28H84z" fill="#e5484d"/><path d="M92 86l-8-28h16z" fill="#1d2b36"/></g><circle cx="92" cy="58" r="4.5" fill="#fff" stroke="#1d2b36" stroke-width="1.5"/>
+       <ellipse cx="78" cy="40" rx="9" ry="5" fill="#fff" opacity=".6" transform="rotate(-30 78 40)"/></g>` },
+  week: { bg: ["#FFECDD", "#FFB27A", "#FF9A55"], dots: ["#FFD23F", "#F28A3B", "#fff"], ink: "#4A1D04", t: "Your week at a glance", s: "What went well, and what's next.", svg:
+    `<defs>${SC_SH("wkS")}${SC_LG("wkCal", "#ffffff", "#f6ebe2")}${SC_LG("wkBar", "#ffb06a", "#f0782a")}${SC_LG("wkHi", "#ff8a3d", "#d4500e")}${SC_RG("wkFl", "#ffd36a", "#f0682a", .5, .7)}</defs>
+     ${SC_FLOOR(92, 58)}
+     <g filter="url(#wkS)"><rect x="52" y="22" width="80" height="78" rx="12" fill="url(#wkCal)"/><rect x="52" y="22" width="80" height="20" rx="10" fill="#f28a3b"/><rect x="52" y="34" width="80" height="8" fill="#f28a3b"/>
+       <rect x="64" y="16" width="5" height="12" rx="2.5" fill="#4a1d04"/><rect x="115" y="16" width="5" height="12" rx="2.5" fill="#4a1d04"/>
+       ${[14, 22, 10, 28, 18, 34, 24].map((h, i) => `<rect class="sc-grow g${i % 3 + 1}" x="${59 + i * 10}" y="${92 - h}" width="7" height="${h}" rx="2.5" fill="url(#${i === 5 ? "wkHi" : "wkBar"})"/>`).join("")}</g>
+     <g class="sc-flame" filter="url(#wkS)"><path d="M152 46c8 10 6 22-4 27-13 5-23-5-18-18 2 5 5 6 7 5-3-8 5-16 15-14z" fill="url(#wkFl)"/><path d="M147 58c3 5 1 10-3 11-5 1-8-4-5-8 1 2 2 2 3 2 0-3 2-5 5-5z" fill="#fff4c2"/></g>` },
 };
 const SCENE_SKIP = { Settings: 1, Notebook: 1 };
 function sceneKey(title) {
@@ -5800,9 +5891,12 @@ function sceneKey(title) {
     : title === "Strength & PRs" ? "strength" : title === "Form Check" ? "form" : title === "Smart Insights" ? "insights" : title === "Daily Quiz" ? "quiz"
     : title === "Autopilot" ? "autopilot" : title === "Explore" ? "explore" : title === WEEK_NAME ? "week" : "";
 }
+// a few bright confetti shapes drifting across the banner's background
+const sceneDots = (c) => [[8, 18, 0, "c"], [26, 82, 1, "s"], [44, 12, 2, "t"], [58, 74, 0, "c"], [70, 30, 1, "s"], [36, 54, 2, "c"]].map(([x, y, k, s], i) =>
+  `<i class="gdot g${s}" style="left:${x}%;top:${y}%;--dc:${c[k]};animation-delay:${(i * .7).toFixed(1)}s"></i>`).join("");
 function sceneHtml(title) {
   const k = sceneKey(title), sc = SCENES[k]; if (!sc || SCENE_SKIP[title]) return "";
-  return `<div class="gscene" data-scene="${k}" style="--sa:${sc.bg[0]};--sb:${sc.bg[1]};--si:${sc.ink}"><div class="scene-t"><span class="scene-h">${esc(sc.t)}</span><span class="scene-s">${esc(sc.s)}</span></div>
+  return `<div class="gscene" data-scene="${k}" style="--sa:${sc.bg[0]};--sb:${sc.bg[1]};--sc:${sc.bg[2]};--si:${sc.ink}">${sceneDots(sc.dots)}<div class="scene-t"><span class="scene-h">${esc(sc.t)}</span><span class="scene-s">${esc(sc.s)}</span></div>
     <svg class="scene-art" viewBox="0 0 170 116" aria-hidden="true" focusable="false">${sc.svg}</svg></div>`;
 }
 function hdr(title, action = "", scene = true) { return `<header class="hdr pad"><button class="ib" id="back" aria-label="Back">${ic("back")}</button><h1 class="grow">${esc(title)}</h1>${goProBtn()}${action}</header>${scene ? sceneHtml(title) : ""}`; }
@@ -16170,7 +16264,8 @@ function greetingHtml(s, t) {
     : left < 0 ? `You're ${fmt(-left)} kcal over today. A walk after dinner helps.`
     : pLeft <= 0 ? `Protein goal reached. ${fmt(left)} kcal left for the day.`
     : `${fmt(left)} kcal and ${pLeft} g protein to go.`;
-  return `<div class="greet"><span class="scene" aria-hidden="true">${sceneArt(h)}</span><div class="grow"><p class="greet-h">${hello}${name ? `, ${esc(name)}` : ""}</p><p class="greet-s">${esc(line)}</p></div></div>`;
+  const tone = h >= 5 && h < 12 ? ["#FFF2DE", "#FFD29A", "#FFB15E", "#4A2405"] : h >= 12 && h < 17 ? ["#DFF8EC", "#A6E7C7", "#6FD3A6", "#083626"] : h >= 17 && h < 22 ? ["#F1E9FF", "#D2C1FF", "#A98BFF", "#24124F"] : ["#E3E9FF", "#B9C6F5", "#8797E6", "#141F4D"];
+  return `<div class="greet gscene" style="--sa:${tone[0]};--sb:${tone[1]};--sc:${tone[2]};--si:${tone[3]}">${sceneDots(["#FFD23F", "#FF6B6B", "#fff"])}<span class="scene" aria-hidden="true">${sceneArt(h)}</span><div class="grow scene-t"><p class="greet-h">${hello}${name ? `, ${esc(name)}` : ""}</p><p class="greet-s">${esc(line)}</p></div></div>`;
 }
 const EMPTY_ART = `<svg viewBox="0 0 120 84" aria-hidden="true">
   <ellipse cx="60" cy="72" rx="44" ry="6" fill="var(--sunken)"/>
