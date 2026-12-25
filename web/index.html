@@ -2981,9 +2981,9 @@ html.pf #rv-pill { left: 50% !important; right: auto !important; }
 .top > .wxtop { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
 .top:has(> .wxtop) > :not(.wxtop) { position: relative; z-index: 1; }
 html.wx-home #wxsky { -webkit-mask-image: linear-gradient(#000, #000 82%, transparent 100%); mask-image: linear-gradient(#000, #000 82%, transparent 100%); }   /* home: the snow falls the whole way down */
-/* December: a string of fairy lights along the top edge, under every sheet, drawer and full-screen page, never catching taps */
-#wxlights { position: fixed; top: env(safe-area-inset-top, 0px); left: 0; width: 100%; height: 30px; z-index: 7; pointer-events: none; }
-@media print { #wxsky, #wxlights { display: none; } }
+@media print { #wxsky { display: none; } }
+
+
 :root[data-skin="future"] body::after { content: ""; position: fixed; inset: 0; z-index: -2; pointer-events: none; background: var(--sky-grad, linear-gradient(180deg, #DDF3EA, #FFFFFF 85%)); }
 :root[data-skin="future"] .shell { background:
   linear-gradient(rgba(12,20,24,.03) 1px, transparent 1px) 0 0 / 28px 28px,
@@ -3564,6 +3564,35 @@ input[type="date"]::-webkit-calendar-picker-indicator { width: 22px; height: 22p
 .gsafe { display: flex; gap: 8px; align-items: flex-start; margin: 2px 0 0; padding: 12px 14px; border-radius: 14px; background: #FFF6DB; color: #4a3b06; line-height: 1.45; }
 .gsafe .icon { flex: none; width: 18px; height: 18px; margin-top: 2px; }
 @media (max-width: 360px) { .gtwo { grid-template-columns: 1fr; } }
+
+/* fitness background: a soft repeating pattern of dumbbells, fruit, water, shoes, heartbeat, stopwatches and leaves */
+:root { --fit-pat: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22260%22 height=%22260%22 viewBox=%220 0 260 260%22 fill=%22none%22 stroke=%22%231E6B4A%22 stroke-opacity=%22.13%22 stroke-width=%222.2%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cg transform=%22translate(18 22) rotate(-20)%22%3E%3Cpath d=%22M6 12h36%22/%3E%3Crect x=%220%22 y=%224%22 width=%227%22 height=%2216%22 rx=%222%22/%3E%3Crect x=%2241%22 y=%224%22 width=%227%22 height=%2216%22 rx=%222%22/%3E%3Crect x=%22-5%22 y=%227%22 width=%225%22 height=%2210%22 rx=%221.5%22/%3E%3Crect x=%2248%22 y=%227%22 width=%225%22 height=%2210%22 rx=%221.5%22/%3E%3C/g%3E%3Cg transform=%22translate(150 14)%22%3E%3Cpath d=%22M14 8c-8-6-16 2-12 12 3 8 8 14 12 14s9-6 12-14c4-10-4-18-12-12z%22/%3E%3Cpath d=%22M14 8c0-4 2-6 5-7%22/%3E%3Cpath d=%22M15 5c4-3 8-2 9 1-4 2-7 1-9-1z%22/%3E%3C/g%3E%3Cg transform=%22translate(212 70)%22%3E%3Cpath d=%22M6 6h12v4l3 5v24a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V15l3-5z%22/%3E%3Cpath d=%22M3 22h18%22/%3E%3Cpath d=%22M8 2h8v4H8z%22/%3E%3C/g%3E%3Cg transform=%22translate(86 76)%22%3E%3Cpath d=%22M2 26c0-8 6-12 12-12l8 6c6 2 14 2 20 4 4 1 6 4 6 6v2H4a2 2 0 0 1-2-2z%22/%3E%3Cpath d=%22M14 14l2-6h6%22/%3E%3Cpath d=%22M20 20l3-3M26 22l3-3%22/%3E%3C/g%3E%3Cg transform=%22translate(14 112)%22%3E%3Cpath d=%22M2 18h10l5-10 6 20 5-14 3 4h11%22/%3E%3Cpath d=%22M22 4c3-4 10-3 10 4 0 8-10 14-10 14%22/%3E%3C/g%3E%3Cg transform=%22translate(176 140)%22%3E%3Cpath d=%22M10 10a10 10 0 0 1 20 0%22/%3E%3Cpath d=%22M6 14h28l-2 18a6 6 0 0 1-6 5H14a6 6 0 0 1-6-5z%22/%3E%3C/g%3E%3Cg transform=%22translate(110 150)%22%3E%3Ccircle cx=%2216%22 cy=%2220%22 r=%2213%22/%3E%3Cpath d=%22M16 20v-7M16 20l5 3M12 3h8M16 3v4M27 9l3-3%22/%3E%3C/g%3E%3Cg transform=%22translate(30 186)%22%3E%3Cpath d=%22M4 30c0-14 10-26 26-28-2 16-12 26-26 28z%22/%3E%3Cpath d=%22M4 30L22 12%22/%3E%3C/g%3E%3Cg transform=%22translate(210 200) rotate(25)%22%3E%3Cpath d=%22M0 6h30%22/%3E%3Cpath d=%22M8 0v12M22 0v12%22/%3E%3Cpath d=%22M-4 6h4M30 6h4%22/%3E%3C/g%3E%3Cg transform=%22translate(100 222)%22%3E%3Cpath d=%22M4 14c6-8 14-8 20 0s14 8 20 0%22/%3E%3Ccircle cx=%222%22 cy=%2214%22 r=%222%22/%3E%3Ccircle cx=%2246%22 cy=%2214%22 r=%222%22/%3E%3C/g%3E%3Cg transform=%22translate(232 18)%22%3E%3Cpath d=%22M6 0v8M2 4h8%22/%3E%3C/g%3E%3Cg transform=%22translate(66 52)%22%3E%3Cpath d=%22M4 0v6M1 3h6%22/%3E%3C/g%3E%3Cg transform=%22translate(160 106)%22%3E%3Ccircle cx=%223%22 cy=%223%22 r=%222.5%22/%3E%3C/g%3E%3Cg transform=%22translate(70 140)%22%3E%3Ccircle cx=%223%22 cy=%223%22 r=%222%22/%3E%3C/g%3E%3Cg transform=%22translate(240 250)%22%3E%3Cpath d=%22M4 0v6M1 3h6%22/%3E%3C/g%3E%3C/svg%3E"); }
+:root[data-theme="dark"], :root[data-skin="night"], :root[data-skin="bold"] { --fit-pat: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22260%22 height=%22260%22 viewBox=%220 0 260 260%22 fill=%22none%22 stroke=%22%23FFFFFF%22 stroke-opacity=%22.07%22 stroke-width=%222.2%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cg transform=%22translate(18 22) rotate(-20)%22%3E%3Cpath d=%22M6 12h36%22/%3E%3Crect x=%220%22 y=%224%22 width=%227%22 height=%2216%22 rx=%222%22/%3E%3Crect x=%2241%22 y=%224%22 width=%227%22 height=%2216%22 rx=%222%22/%3E%3Crect x=%22-5%22 y=%227%22 width=%225%22 height=%2210%22 rx=%221.5%22/%3E%3Crect x=%2248%22 y=%227%22 width=%225%22 height=%2210%22 rx=%221.5%22/%3E%3C/g%3E%3Cg transform=%22translate(150 14)%22%3E%3Cpath d=%22M14 8c-8-6-16 2-12 12 3 8 8 14 12 14s9-6 12-14c4-10-4-18-12-12z%22/%3E%3Cpath d=%22M14 8c0-4 2-6 5-7%22/%3E%3Cpath d=%22M15 5c4-3 8-2 9 1-4 2-7 1-9-1z%22/%3E%3C/g%3E%3Cg transform=%22translate(212 70)%22%3E%3Cpath d=%22M6 6h12v4l3 5v24a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V15l3-5z%22/%3E%3Cpath d=%22M3 22h18%22/%3E%3Cpath d=%22M8 2h8v4H8z%22/%3E%3C/g%3E%3Cg transform=%22translate(86 76)%22%3E%3Cpath d=%22M2 26c0-8 6-12 12-12l8 6c6 2 14 2 20 4 4 1 6 4 6 6v2H4a2 2 0 0 1-2-2z%22/%3E%3Cpath d=%22M14 14l2-6h6%22/%3E%3Cpath d=%22M20 20l3-3M26 22l3-3%22/%3E%3C/g%3E%3Cg transform=%22translate(14 112)%22%3E%3Cpath d=%22M2 18h10l5-10 6 20 5-14 3 4h11%22/%3E%3Cpath d=%22M22 4c3-4 10-3 10 4 0 8-10 14-10 14%22/%3E%3C/g%3E%3Cg transform=%22translate(176 140)%22%3E%3Cpath d=%22M10 10a10 10 0 0 1 20 0%22/%3E%3Cpath d=%22M6 14h28l-2 18a6 6 0 0 1-6 5H14a6 6 0 0 1-6-5z%22/%3E%3C/g%3E%3Cg transform=%22translate(110 150)%22%3E%3Ccircle cx=%2216%22 cy=%2220%22 r=%2213%22/%3E%3Cpath d=%22M16 20v-7M16 20l5 3M12 3h8M16 3v4M27 9l3-3%22/%3E%3C/g%3E%3Cg transform=%22translate(30 186)%22%3E%3Cpath d=%22M4 30c0-14 10-26 26-28-2 16-12 26-26 28z%22/%3E%3Cpath d=%22M4 30L22 12%22/%3E%3C/g%3E%3Cg transform=%22translate(210 200) rotate(25)%22%3E%3Cpath d=%22M0 6h30%22/%3E%3Cpath d=%22M8 0v12M22 0v12%22/%3E%3Cpath d=%22M-4 6h4M30 6h4%22/%3E%3C/g%3E%3Cg transform=%22translate(100 222)%22%3E%3Cpath d=%22M4 14c6-8 14-8 20 0s14 8 20 0%22/%3E%3Ccircle cx=%222%22 cy=%2214%22 r=%222%22/%3E%3Ccircle cx=%2246%22 cy=%2214%22 r=%222%22/%3E%3C/g%3E%3Cg transform=%22translate(232 18)%22%3E%3Cpath d=%22M6 0v8M2 4h8%22/%3E%3C/g%3E%3Cg transform=%22translate(66 52)%22%3E%3Cpath d=%22M4 0v6M1 3h6%22/%3E%3C/g%3E%3Cg transform=%22translate(160 106)%22%3E%3Ccircle cx=%223%22 cy=%223%22 r=%222.5%22/%3E%3C/g%3E%3Cg transform=%22translate(70 140)%22%3E%3Ccircle cx=%223%22 cy=%223%22 r=%222%22/%3E%3C/g%3E%3Cg transform=%22translate(240 250)%22%3E%3Cpath d=%22M4 0v6M1 3h6%22/%3E%3C/g%3E%3C/svg%3E"); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --fit-pat: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22260%22 height=%22260%22 viewBox=%220 0 260 260%22 fill=%22none%22 stroke=%22%23FFFFFF%22 stroke-opacity=%22.07%22 stroke-width=%222.2%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cg transform=%22translate(18 22) rotate(-20)%22%3E%3Cpath d=%22M6 12h36%22/%3E%3Crect x=%220%22 y=%224%22 width=%227%22 height=%2216%22 rx=%222%22/%3E%3Crect x=%2241%22 y=%224%22 width=%227%22 height=%2216%22 rx=%222%22/%3E%3Crect x=%22-5%22 y=%227%22 width=%225%22 height=%2210%22 rx=%221.5%22/%3E%3Crect x=%2248%22 y=%227%22 width=%225%22 height=%2210%22 rx=%221.5%22/%3E%3C/g%3E%3Cg transform=%22translate(150 14)%22%3E%3Cpath d=%22M14 8c-8-6-16 2-12 12 3 8 8 14 12 14s9-6 12-14c4-10-4-18-12-12z%22/%3E%3Cpath d=%22M14 8c0-4 2-6 5-7%22/%3E%3Cpath d=%22M15 5c4-3 8-2 9 1-4 2-7 1-9-1z%22/%3E%3C/g%3E%3Cg transform=%22translate(212 70)%22%3E%3Cpath d=%22M6 6h12v4l3 5v24a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V15l3-5z%22/%3E%3Cpath d=%22M3 22h18%22/%3E%3Cpath d=%22M8 2h8v4H8z%22/%3E%3C/g%3E%3Cg transform=%22translate(86 76)%22%3E%3Cpath d=%22M2 26c0-8 6-12 12-12l8 6c6 2 14 2 20 4 4 1 6 4 6 6v2H4a2 2 0 0 1-2-2z%22/%3E%3Cpath d=%22M14 14l2-6h6%22/%3E%3Cpath d=%22M20 20l3-3M26 22l3-3%22/%3E%3C/g%3E%3Cg transform=%22translate(14 112)%22%3E%3Cpath d=%22M2 18h10l5-10 6 20 5-14 3 4h11%22/%3E%3Cpath d=%22M22 4c3-4 10-3 10 4 0 8-10 14-10 14%22/%3E%3C/g%3E%3Cg transform=%22translate(176 140)%22%3E%3Cpath d=%22M10 10a10 10 0 0 1 20 0%22/%3E%3Cpath d=%22M6 14h28l-2 18a6 6 0 0 1-6 5H14a6 6 0 0 1-6-5z%22/%3E%3C/g%3E%3Cg transform=%22translate(110 150)%22%3E%3Ccircle cx=%2216%22 cy=%2220%22 r=%2213%22/%3E%3Cpath d=%22M16 20v-7M16 20l5 3M12 3h8M16 3v4M27 9l3-3%22/%3E%3C/g%3E%3Cg transform=%22translate(30 186)%22%3E%3Cpath d=%22M4 30c0-14 10-26 26-28-2 16-12 26-26 28z%22/%3E%3Cpath d=%22M4 30L22 12%22/%3E%3C/g%3E%3Cg transform=%22translate(210 200) rotate(25)%22%3E%3Cpath d=%22M0 6h30%22/%3E%3Cpath d=%22M8 0v12M22 0v12%22/%3E%3Cpath d=%22M-4 6h4M30 6h4%22/%3E%3C/g%3E%3Cg transform=%22translate(100 222)%22%3E%3Cpath d=%22M4 14c6-8 14-8 20 0s14 8 20 0%22/%3E%3Ccircle cx=%222%22 cy=%2214%22 r=%222%22/%3E%3Ccircle cx=%2246%22 cy=%2214%22 r=%222%22/%3E%3C/g%3E%3Cg transform=%22translate(232 18)%22%3E%3Cpath d=%22M6 0v8M2 4h8%22/%3E%3C/g%3E%3Cg transform=%22translate(66 52)%22%3E%3Cpath d=%22M4 0v6M1 3h6%22/%3E%3C/g%3E%3Cg transform=%22translate(160 106)%22%3E%3Ccircle cx=%223%22 cy=%223%22 r=%222.5%22/%3E%3C/g%3E%3Cg transform=%22translate(70 140)%22%3E%3Ccircle cx=%223%22 cy=%223%22 r=%222%22/%3E%3C/g%3E%3Cg transform=%22translate(240 250)%22%3E%3Cpath d=%22M4 0v6M1 3h6%22/%3E%3C/g%3E%3C/svg%3E"); } }
+.shell { background-image: var(--fit-pat); background-size: 260px 260px; background-repeat: repeat; }
+:root[data-skin="future"] .shell { background: var(--fit-pat) 0 0 / 260px 260px repeat; }
+.shell.wkcol { background-image: none; }
+@media print { .shell { background-image: none !important; } }
+/* illustrated banners at the top of the main screens (sceneHtml) */
+.gscene { position: relative; display: flex; align-items: center; gap: 8px; min-height: 112px; margin: 12px max(16px, env(safe-area-inset-right, 0px)) 2px max(16px, env(safe-area-inset-left, 0px));
+  padding: 14px 6px 14px 18px; border-radius: 22px; overflow: hidden; background: linear-gradient(135deg, var(--sa), var(--sb)); color: var(--si); animation: scenein .45s ease both; }
+.gscene::before { content: ""; position: absolute; width: 150px; height: 150px; border-radius: 50%; left: -48px; bottom: -78px; background: rgba(255,255,255,.35); }
+.gscene::after { content: ""; position: absolute; width: 60px; height: 60px; border-radius: 50%; left: 42%; top: -30px; background: rgba(255,255,255,.28); }
+.scene-t { position: relative; z-index: 1; flex: 1 1 52%; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.scene-h { font-size: 19px; line-height: 24px; font-weight: 750; letter-spacing: -.01em; }
+.scene-s { font-size: 13px; line-height: 18px; font-weight: 500; opacity: .78; }
+.scene-art { position: relative; z-index: 1; flex: 0 0 auto; width: 46%; max-width: 190px; height: auto; }
+@keyframes scenein { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .gscene { animation: none; } }
+@media (max-width: 340px) { .scene-s { display: none; } .gscene { min-height: 96px; } }
+.shell.wkcol > .gscene { display: none; }
+@media print { .gscene { display: none; } }
+/* colourful icon tiles: the habit list, today's plan and For you use solid colour tiles with white icons */
+.habrow .hi { border-radius: 13px; background: linear-gradient(140deg, color-mix(in srgb, var(--h) 62%, #fff), var(--h)); color: #fff; box-shadow: 0 3px 8px color-mix(in srgb, var(--h) 28%, transparent); }
+.habrow.on .hi { background: var(--h); }
+.tmrow .mdot { border-radius: 13px; background: linear-gradient(140deg, color-mix(in srgb, var(--c) 62%, #fff), var(--c)); color: #fff; }
+.fy-ic { background: linear-gradient(140deg, #5CC28E, #2FA36B); color: #fff; border-radius: 12px; }
+
 </style>
 
 </head>
@@ -3708,7 +3737,7 @@ window.addEventListener("resize", () => skyTick());
 document.addEventListener("visibilitychange", () => { if (!document.hidden) skyTick(); });
 
 // ---- weather sky: the background follows the real sunrise and sunset and the local weather: a little rain, snow, clouds, fog,
-// a warm sun by day, stars at night, falling leaves in autumn, fairy lights and snow all December. The weather needs the person's OK (Settings, Look): their
+// a warm sun by day, stars at night, falling leaves in autumn, a gentle snowfall in December. The weather needs the person's OK (Settings, Look): their
 // location is rounded to about 10 km, kept on the phone and sent only to Open-Meteo (free, no account). Without it the sky
 // follows the clock.
 const WX_KEY = "fp:wx";
@@ -3758,8 +3787,8 @@ async function wxRefresh() { if (!wxOn() || document.hidden) return;
 
 // the drawing: one canvas behind the app, faint and fading out down the screen so text stays easy to read
 const WXFX = (() => {
-  let cv = null, g = null, lv = null, lg = null, raf = 0, last = 0, t = 0, W = 0, H = 0, key = "", flash = 0, nextFlash = 0, cloudImg = null;
-  let drops = [], flakes = [], motes = [], stars = [], clouds = [], leaves = [], splashes = [], bulbs = [], swags = [], sparks = [], xmas = false, kind = "clear", phase = "day", home = false, snowOnly = false, flakeImg = null, tcv = null, tg = null;
+  let cv = null, g = null, raf = 0, last = 0, t = 0, W = 0, H = 0, key = "", flash = 0, nextFlash = 0, cloudImg = null;
+  let drops = [], flakes = [], motes = [], stars = [], clouds = [], leaves = [], splashes = [], kind = "clear", phase = "day", home = false, snowOnly = false, flakeImg = null, tcv = null, tg = null;
   const reduce = matchMedia("(prefers-reduced-motion: reduce)"), R = (a, b) => a + Math.random() * (b - a);
   function cloudSprite() { const c = document.createElement("canvas"); c.width = 320; c.height = 140; const x = c.getContext("2d");
     [[90, 86, 62], [150, 66, 74], [214, 84, 60], [255, 96, 44], [60, 100, 40], [160, 104, 56]].forEach(([cx, cy, r]) => { const gr = x.createRadialGradient(cx, cy, 0, cx, cy, r);
@@ -3784,7 +3813,7 @@ const WXFX = (() => {
   // Rain and snow get depth (near drops are bigger, faster and brighter), and rain splashes where it lands.
   function build(season, cold, christmas) {
     const area = W * H / 100000, wet = ["rain", "drizzle", "showers", "storm"].includes(kind), open = kind === "clear" || kind === "cloudy", lit = phase !== "night";
-    drops = []; flakes = []; motes = []; stars = []; clouds = []; leaves = []; splashes = []; bulbs = []; swags = []; sparks = []; xmas = christmas;
+    drops = []; flakes = []; motes = []; stars = []; clouds = []; leaves = []; splashes = [];
     if (wet) { const n = Math.min(420, Math.round(area * ({ drizzle: 16, rain: 26, showers: 32, storm: 40 })[kind]));
       for (let i = 0; i < n; i++) { const z = R(.45, 1); drops.push({ x: R(0, W * 1.15), y: R(-H, H), z, l: (kind === "drizzle" ? R(6, 10) : R(14, 24)) * z, v: (kind === "drizzle" ? R(260, 340) : R(560, 760)) * (.6 + .4 * z), a: R(.22, .4) + .25 * z, end: R(.38, .95) * H }); } }
     let nSnow = kind === "snow" ? 32 : christmas && !wet && kind !== "fog" ? 4 : season === "winter" && (cold || home) && !wet && kind !== "fog" ? 4 : 0;   // December always gets a gentle snowfall; the home page snows all winter
@@ -3804,12 +3833,6 @@ const WXFX = (() => {
       for (let i = 0; i < n; i++) leaves.push({ x: R(0, W), y: R(-H, H), r: R(5, 11), v: R(18, 40), rot: R(0, 6.3), vr: R(-1.8, 1.8), s: R(0, 6.3), sw: R(18, 46), c: tones[i % tones.length], shape: i % 3 }); }
     if (season === "spring" && lit && (open || kind === "overcast")) for (let i = 0, n = Math.max(12, Math.round(area * 3.6)); i < n; i++)
       leaves.push({ x: R(0, W), y: R(-H, H), r: R(3, 5), v: R(14, 26), rot: R(0, 6.3), vr: R(-2.4, 2.4), s: R(0, 6.3), sw: R(20, 40), c: ["#EE86A4", "#F4A6BD", "#E46F92", "#F7B9CB"][i % 4], shape: 3 });
-    if (christmas) {   // a string of fairy lights draped along the top in loops, and a few gold sparkles
-      const span = Math.max(110, Math.min(170, W / Math.max(2, Math.round(W / 150)))), cols = ["#E5484D", "#2FA36B", "#F2C14E", "#4C8DFF", "#F2C14E"];
-      for (let x0 = -span * .5; x0 < W; x0 += span) { const sag = R(8, 11), sw = { x0, x1: x0 + span, y: 1, sag }; swags.push(sw);
-        for (let k = 1, n = Math.round(span / 20); k < n; k++) { const u = k / n; bulbs.push({ x: x0 + u * span, y: 1 + sag * 4 * u * (1 - u), c: cols[(bulbs.length) % cols.length], ph: R(0, 6.3), sp: R(1.2, 2.6) }); } }
-      for (let i = 0, n = Math.max(6, Math.round(area * 1.6)); i < n; i++) sparks.push({ x: R(0, W), y: R(.06, .5) * H, r: R(3, 6), ph: R(0, 6.3), sp: R(.8, 1.8) });
-    }
   }
   function frame(now) {
     raf = requestAnimationFrame(frame); if (now - last < 33) return; const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; t += dt; paint(dt);
@@ -3831,17 +3854,6 @@ const WXFX = (() => {
       clouds.forEach(c => { c.x += c.v * dt; if (c.x > W + 20) c.x = -c.s; g.filter = grey ? (c.far ? "brightness(.72)" : "brightness(.86)") : "none";
         g.globalAlpha = c.a; g.drawImage(cloudImg, c.x, c.y, c.s, c.s * .44); }); g.globalAlpha = 1; g.filter = "none"; }
     const fx = g;   // what falls stays in the background, behind the cards
-    if (xmas) {
-      glow(W * .5, -H * .08, Math.max(W, 360) * .7, "rgba(255,214,150,.22)");   // a warm festive light from the top
-      sparks.forEach(s => { const a = .25 + .55 * Math.max(0, Math.sin(t * s.sp + s.ph)); g.globalAlpha = a; g.fillStyle = "#E8B84A"; g.beginPath();
-        for (let k = 0; k < 8; k++) { const an = k / 8 * 6.283, rr = k % 2 ? s.r * .28 : s.r; g.lineTo(s.x + Math.cos(an) * rr, s.y + Math.sin(an) * rr); } g.fill(); });
-      g.globalAlpha = 1;
-      if (lg) { const L = lg; L.clearRect(0, 0, W, 30); L.globalAlpha = .5; L.strokeStyle = "#3D4A3F"; L.lineWidth = 1;   // the fairy lights hang along the top edge, over the top bar
-        swags.forEach(w => { L.beginPath(); L.moveTo(w.x0, w.y); L.quadraticCurveTo((w.x0 + w.x1) / 2, w.y + w.sag * 2, w.x1, w.y); L.stroke(); });
-        bulbs.forEach(b => { const on = .55 + .45 * Math.sin(t * b.sp + b.ph); L.globalAlpha = .3 * on; L.fillStyle = b.c; L.beginPath(); L.arc(b.x, b.y + 4, 7, 0, 6.29); L.fill();
-          L.globalAlpha = .65 + .35 * on; L.beginPath(); L.ellipse(b.x, b.y + 4, 2.4, 3.4, 0, 0, 6.29); L.fill(); L.fillStyle = "#56605A"; L.fillRect(b.x - 1.3, b.y, 2.6, 2); });
-        L.globalAlpha = 1; }
-    }
     if (drops.length) { const wind = kind === "storm" ? .24 : kind === "showers" ? .15 : .1; fx.strokeStyle = "rgb(70,92,116)"; fx.lineCap = "round";
       drops.forEach(d => { d.y += d.v * dt; d.x -= d.v * dt * wind;
         if (d.y > d.end) { if (kind !== "drizzle" && splashes.length < 90 && d.z > .7) splashes.push({ x: d.x, y: d.end, r: 1, a: .5 }); d.y = -d.l - R(0, 80); d.x = R(0, W * 1.15); d.end = R(.38, .95) * H; }
@@ -3884,17 +3896,15 @@ const WXFX = (() => {
     if (!topEl && tcv) { tcv.remove(); tcv = null; tg = null; }
     if (!on) { if (cv) { stop(); cv.hidden = true; lv.hidden = true; } document.documentElement.classList.remove("wx-on"); return; }
     if (!cv) { cv = document.createElement("canvas"); cv.id = "wxsky"; cv.setAttribute("aria-hidden", "true"); document.body.prepend(cv); g = cv.getContext("2d");
-      lv = document.createElement("canvas"); lv.id = "wxlights"; lv.setAttribute("aria-hidden", "true"); document.body.append(lv); }
+}
     cv.hidden = false; document.documentElement.classList.toggle("wx-on", future);
     const w = wxNow(), d = new Date(), north = WX.lat == null || WX.lat >= 0, mo = (d.getMonth() + (north ? 0 : 6)) % 12 + 1,
       season = mo >= 3 && mo <= 5 ? "spring" : mo >= 6 && mo <= 8 ? "summer" : mo >= 9 && mo <= 11 ? "autumn" : "winter", cold = !!(w && w.temp != null && w.temp <= 1), christmas = d.getMonth() === 11;
     kind = w ? wxKind(w.code) : "clear"; phase = wxPhase(d);
     const k2 = [kind, phase, season, cold, christmas, home, snowOnly, innerWidth, innerHeight].join("|");
     if (k2 !== key) { key = k2; W = Math.max(1, Math.round(innerWidth)); H = Math.max(1, Math.round(innerHeight)); const sd = Math.min(2, devicePixelRatio || 1);
-      cv.width = Math.round(W * sd); cv.height = Math.round(H * sd); g.setTransform(sd, 0, 0, sd, 0, 0); build(season, cold, christmas);
-      const dpr = Math.min(2, devicePixelRatio || 1); lv.width = Math.round(W * dpr); lv.height = Math.round(30 * dpr); lg = lv.getContext("2d"); lg.setTransform(dpr, 0, 0, dpr, 0, 0); }
-    lv.hidden = !christmas || snowOnly;
-    const moving = drops.length || flakes.length || motes.length || stars.length || clouds.length || leaves.length || bulbs.length || kind === "storm";
+      cv.width = Math.round(W * sd); cv.height = Math.round(H * sd); g.setTransform(sd, 0, 0, sd, 0, 0); build(season, cold, christmas); }
+    const moving = drops.length || flakes.length || motes.length || stars.length || clouds.length || leaves.length || kind === "storm";
     stop(); if (document.hidden) return;
     if (moving && !reduce.matches) { last = performance.now(); raf = requestAnimationFrame(frame); } else paint(0);   // reduced motion: one still picture
   }
@@ -5704,7 +5714,7 @@ function go(name, parent = null) { name = routeOf(name); if (name === "plan" && 
 // Workout Plan: the plan and the AI coach are two tabs of one page
 const PLAN_NAME = "Workout Plan";
 // the header and the switch stay together at the top while the page or the chat scrolls
-const planHead = (on, action = "") => `<div class="planhead">${hdr(PLAN_NAME, action)}${planTabsHtml(on)}</div>`;
+const planHead = (on, action = "") => `<div class="planhead">${hdr(PLAN_NAME, action, false)}${planTabsHtml(on)}</div>${on === "plan" ? sceneHtml(PLAN_NAME) : ""}`;
 function planTabsHtml(on) {
   return `<div class="pad plantabs"><div class="seg" role="tablist" aria-label="${PLAN_NAME}">${[["plan", "dumbbell", "Workouts"], ["coach", "spark", "AI Coach"]].map(([id, icon, l]) =>
     `<button role="tab" aria-selected="${on === id}" data-plantab="${id}">${ic(icon)}${l}</button>`).join("")}</div></div>`;
@@ -5715,7 +5725,87 @@ function bindPlanTabs() {
 }
 const goProOn = () => { try { return screen !== "upgrade" && canBuy() && ["trial", "free"].includes(access().mode); } catch { return false; } };
 const goProBtn = () => goProOn() ? `<button class="gopro" data-go-pro aria-label="Go Pro">${ic("bolt")}<span>Go Pro</span></button>` : "";
-function hdr(title, action = "") { return `<header class="hdr pad"><button class="ib" id="back" aria-label="Back">${ic("back")}</button><h1 class="grow">${esc(title)}</h1>${goProBtn()}${action}</header>`; }
+// ---- illustrated banners: one drawn scene at the top of each main screen (flat shapes, no text in the pictures) ----
+const SCENES = {
+  plan: { bg: ["#E3F4EC", "#BFE6D3"], ink: "#0F3B2C", t: "Train with a plan", s: "Every set you log moves you forward.", svg:
+    `<circle cx="118" cy="62" r="46" fill="#fff" opacity=".45"/>
+     <rect x="70" y="26" width="64" height="62" rx="9" fill="#fff"/><rect x="70" y="26" width="64" height="16" rx="8" fill="#2FA36B"/><rect x="70" y="36" width="64" height="6" fill="#2FA36B"/>
+     <rect x="82" y="20" width="5" height="12" rx="2.5" fill="#0F3B2C"/><rect x="117" y="20" width="5" height="12" rx="2.5" fill="#0F3B2C"/>
+     ${[0, 1, 2, 3].map(c => [0, 1, 2].map(r => `<rect x="${78 + c * 13}" y="${50 + r * 12}" width="9" height="8" rx="2" fill="${(c + r * 4) % 3 === 0 ? "#2FA36B" : "#DDEFE6"}"/>`).join("")).join("")}
+     <g transform="translate(18 74) rotate(-18)"><rect x="0" y="10" width="62" height="6" rx="3" fill="#56605A"/><rect x="6" y="0" width="9" height="26" rx="3" fill="#0F3B2C"/><rect x="47" y="0" width="9" height="26" rx="3" fill="#0F3B2C"/><rect x="-3" y="5" width="7" height="16" rx="2.5" fill="#2FA36B"/><rect x="58" y="5" width="7" height="16" rx="2.5" fill="#2FA36B"/></g>
+     <circle cx="140" cy="88" r="12" fill="#2FA36B"/><path d="M134 88l4 4 8-8" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>` },
+  nutrition: { bg: ["#FFF3E2", "#FFD9A8"], ink: "#4A2A07", t: "Eat for your goal", s: "Simple meals with the right numbers.", svg:
+    `<circle cx="96" cy="60" r="48" fill="#fff" opacity=".5"/>
+     <ellipse cx="94" cy="92" rx="52" ry="8" fill="#E8B57A" opacity=".5"/>
+     <path d="M48 64h92a46 30 0 0 1-92 0z" fill="#fff"/><path d="M48 64h92" stroke="#E8B57A" stroke-width="3" stroke-linecap="round"/>
+     <ellipse cx="76" cy="60" rx="17" ry="9" fill="#4FAE5C"/><ellipse cx="66" cy="56" rx="10" ry="7" fill="#7BC86C"/><ellipse cx="90" cy="54" rx="11" ry="7" fill="#3E9A4E"/>
+     <circle cx="104" cy="56" r="8" fill="#E5484D"/><circle cx="101" cy="54" r="2" fill="#fff" opacity=".5"/>
+     <ellipse cx="121" cy="58" rx="11" ry="8" fill="#fff" stroke="#F0E2C8" stroke-width="2"/><circle cx="121" cy="58" r="4.5" fill="#F2C14E"/>
+     <rect x="145" y="22" width="4" height="60" rx="2" fill="#B07A3B"/><path d="M141 22v14a6 6 0 0 0 12 0V22" stroke="#B07A3B" stroke-width="3" fill="none"/>
+     <path d="M30 34c10-12 26-10 30 0-8 8-22 10-30 0z" fill="#4FAE5C"/><path d="M30 34c10 2 20 1 30 0" stroke="#2E7D3C" stroke-width="1.5" fill="none"/>` },
+  tracker: { bg: ["#E6F0FF", "#C3D8FF"], ink: "#10264D", t: "Small habits, big results", s: "Water, sleep and steps, a little each day.", svg:
+    `<circle cx="90" cy="58" r="48" fill="#fff" opacity=".45"/>
+     <path d="M60 30h34l-5 58H65z" fill="#fff"/><path d="M62 52c8 4 14-4 22 0s8 2 10 0l-3 34H66z" fill="#4C8DFF"/><path d="M60 30h34l-5 58H65z" stroke="#9DB9EE" stroke-width="2.5" fill="none" stroke-linejoin="round"/>
+     <circle cx="72" cy="66" r="2.5" fill="#fff" opacity=".7"/><circle cx="80" cy="74" r="1.8" fill="#fff" opacity=".7"/>
+     <path d="M128 22a16 16 0 1 0 14 24 13 13 0 0 1-14-24z" fill="#5B5FC7"/><circle cx="114" cy="22" r="2" fill="#5B5FC7"/><circle cx="148" cy="20" r="1.6" fill="#5B5FC7"/>
+     <ellipse cx="114" cy="82" rx="6" ry="9" fill="#2FA36B"/><ellipse cx="129" cy="74" rx="6" ry="9" fill="#2FA36B"/><circle cx="114" cy="70" r="2.4" fill="#2FA36B"/><circle cx="129" cy="62" r="2.4" fill="#2FA36B"/>
+     <circle cx="30" cy="80" r="13" fill="#F2C14E"/><path d="M24 80l4 4 8-8" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>` },
+  weight: { bg: ["#F1ECFF", "#D8CCFF"], ink: "#2A1A57", t: "Watch the trend", s: "Your 7-day average tells the real story.", svg:
+    `<circle cx="92" cy="60" r="48" fill="#fff" opacity=".45"/>
+     <rect x="56" y="30" width="76" height="66" rx="16" fill="#fff"/><rect x="56" y="30" width="76" height="66" rx="16" stroke="#C3B4F5" stroke-width="2.5" fill="none"/>
+     <path d="M74 56a20 20 0 0 1 40 0z" fill="#EDE7FF"/><path d="M78 56a16 16 0 0 1 32 0" stroke="#7B61FF" stroke-width="3" fill="none" stroke-dasharray="3 4"/><path d="M94 56l9-11" stroke="#2A1A57" stroke-width="3" stroke-linecap="round"/><circle cx="94" cy="56" r="3.5" fill="#2A1A57"/>
+     <rect x="80" y="70" width="28" height="10" rx="5" fill="#7B61FF"/>
+     <path d="M14 84l16-10 12 6 18-16" stroke="#7B61FF" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M52 64h9v9" stroke="#7B61FF" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+     <circle cx="146" cy="34" r="9" fill="#F2C14E"/><path d="M146 29v10M141 34h10" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>` },
+  strength: { bg: ["#FFE9E6", "#FFC5BC"], ink: "#4D120A", t: "Get stronger every week", s: "Beat your best, one record at a time.", svg:
+    `<circle cx="84" cy="58" r="48" fill="#fff" opacity=".45"/>
+     <rect x="18" y="56" width="128" height="7" rx="3.5" fill="#56605A"/>
+     <rect x="30" y="36" width="12" height="47" rx="4" fill="#E5484D"/><rect x="44" y="42" width="9" height="35" rx="3.5" fill="#F07A6F"/><rect x="122" y="36" width="12" height="47" rx="4" fill="#E5484D"/><rect x="111" y="42" width="9" height="35" rx="3.5" fill="#F07A6F"/>
+     <path d="M72 22h20v10a10 10 0 0 1-20 0z" fill="#F2C14E"/><path d="M72 25h-6a5 5 0 0 0 6 8M92 25h6a5 5 0 0 1-6 8" stroke="#E0A92E" stroke-width="2.5" fill="none"/><rect x="79" y="41" width="6" height="7" fill="#E0A92E"/><rect x="73" y="47" width="18" height="5" rx="2" fill="#C98F1C"/>
+     <path d="M150 20l2.6 5.6 6 .7-4.5 4.1 1.2 6-5.3-3-5.3 3 1.2-6-4.5-4.1 6-.7z" fill="#F2C14E"/>` },
+  form: { bg: ["#E2F6F6", "#B9E6E6"], ink: "#0B3A3A", t: "Lift with good form", s: "Film a set and get tips for every rep.", svg:
+    `<circle cx="92" cy="60" r="48" fill="#fff" opacity=".45"/>
+     <rect x="62" y="14" width="56" height="94" rx="12" fill="#0B3A3A"/><rect x="67" y="22" width="46" height="76" rx="6" fill="#fff"/>
+     <circle cx="90" cy="38" r="5" fill="#1FAE9B"/><path d="M90 43v18l-10 10 4 12M90 61l10 10-4 12M78 52h24" stroke="#1FAE9B" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+     <path d="M70 26h8M70 26v8M110 26h-8M110 26v8M70 94h8M70 94v-8M110 94h-8M110 94v-8" stroke="#9BD5CF" stroke-width="2" stroke-linecap="round"/>
+     <circle cx="134" cy="78" r="13" fill="#2FA36B"/><path d="M128 78l4 4 8-8" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+     <circle cx="38" cy="40" r="12" fill="#fff"/><circle cx="38" cy="40" r="6" fill="#E5484D"/>` },
+  insights: { bg: ["#EAF6E3", "#CBEAB8"], ink: "#1B3A0E", t: "See what's working", s: "Patterns from your own logs.", svg:
+    `<circle cx="90" cy="60" r="48" fill="#fff" opacity=".45"/>
+     <rect x="48" y="66" width="14" height="28" rx="4" fill="#8BCB6E"/><rect x="68" y="50" width="14" height="44" rx="4" fill="#5DB043"/><rect x="88" y="38" width="14" height="56" rx="4" fill="#3E8E2B"/><rect x="40" y="94" width="78" height="3" rx="1.5" fill="#1B3A0E" opacity=".4"/>
+     <circle cx="122" cy="44" r="16" fill="#fff" stroke="#1B3A0E" stroke-width="4"/><path d="M134 56l12 12" stroke="#1B3A0E" stroke-width="6" stroke-linecap="round"/><path d="M114 46l5-5 4 4 6-7" stroke="#5DB043" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>` },
+  quiz: { bg: ["#FFF6D9", "#FFE79A"], ink: "#4A3A00", t: "Learn something new", s: "One quick question a day.", svg:
+    `<circle cx="92" cy="60" r="48" fill="#fff" opacity=".5"/>
+     <g transform="rotate(-10 72 62)"><rect x="46" y="30" width="52" height="66" rx="10" fill="#fff"/><path d="M64 52a8 8 0 1 1 11 7c-3 1-3 3-3 6" stroke="#E0A92E" stroke-width="5" fill="none" stroke-linecap="round"/><circle cx="72" cy="76" r="3.5" fill="#E0A92E"/></g>
+     <g transform="rotate(9 118 62)"><rect x="94" y="32" width="50" height="62" rx="10" fill="#2FA36B"/><path d="M107 63l8 8 15-16" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>` },
+  autopilot: { bg: ["#E8F1FF", "#C9DCFF"], ink: "#0F2350", t: "Your week, planned", s: "Calros keeps your plan on track for you.", svg:
+    `<circle cx="92" cy="60" r="48" fill="#fff" opacity=".45"/>
+     <path d="M20 96c30 0 30-30 60-30s30-30 60-30" stroke="#fff" stroke-width="14" fill="none" stroke-linecap="round"/><path d="M20 96c30 0 30-30 60-30s30-30 60-30" stroke="#4C8DFF" stroke-width="3" fill="none" stroke-dasharray="6 7" stroke-linecap="round"/>
+     <circle cx="20" cy="96" r="6" fill="#4C8DFF"/><circle cx="80" cy="66" r="6" fill="#4C8DFF"/>
+     <rect x="138" y="8" width="3.5" height="30" rx="1.7" fill="#0F2350"/><path d="M141.5 9h18l-5 7 5 7h-18z" fill="#E5484D"/>` },
+  explore: { bg: ["#E9F7F0", "#C2EBD6"], ink: "#0F3B2C", t: "Explore Calros", s: "Every tool in one place.", svg:
+    `<circle cx="92" cy="60" r="48" fill="#fff" opacity=".45"/>
+     <circle cx="92" cy="60" r="36" fill="#fff"/><circle cx="92" cy="60" r="36" stroke="#2FA36B" stroke-width="4" fill="none"/><circle cx="92" cy="60" r="28" stroke="#CFEADB" stroke-width="2" fill="none"/>
+     <path d="M92 32l9 28H83z" fill="#E5484D"/><path d="M92 88l-9-28h18z" fill="#0F3B2C"/><circle cx="92" cy="60" r="4" fill="#fff"/>
+     <path d="M92 20v6M92 94v6M52 60h6M126 60h6" stroke="#2FA36B" stroke-width="3" stroke-linecap="round"/>` },
+  week: { bg: ["#FFEFE3", "#FFD3B0"], ink: "#4A1F05", t: "Your week at a glance", s: "What went well, and what's next.", svg:
+    `<circle cx="92" cy="60" r="48" fill="#fff" opacity=".45"/>
+     <rect x="54" y="26" width="76" height="70" rx="10" fill="#fff"/><rect x="54" y="26" width="76" height="18" rx="9" fill="#F28A3B"/><rect x="54" y="36" width="76" height="8" fill="#F28A3B"/>
+     ${[0, 1, 2, 3, 4, 5, 6].map(i => `<rect x="${60 + i * 9.6}" y="${84 - [14, 22, 10, 28, 18, 32, 24][i]}" width="6" height="${[14, 22, 10, 28, 18, 32, 24][i]}" rx="2" fill="${i === 5 ? "#F28A3B" : "#FFC79A"}"/>`).join("")}
+     <path d="M150 50c6 8 4 16-4 20-10 4-18-4-14-14 2 4 4 5 6 4-2-6 4-12 12-10z" fill="#F28A3B"/><path d="M146 58c2 4 1 8-3 9-4 0-6-4-4-7" fill="#F2C14E"/>` },
+};
+const SCENE_SKIP = { Settings: 1, Notebook: 1 };
+function sceneKey(title) {
+  return title === PLAN_NAME ? "plan" : title === "Nutrition & Budget Diet" ? "nutrition" : title === TRACK_NAME ? "tracker" : title === "Weight Tracker" ? "weight"
+    : title === "Strength & PRs" ? "strength" : title === "Form Check" ? "form" : title === "Smart Insights" ? "insights" : title === "Daily Quiz" ? "quiz"
+    : title === "Autopilot" ? "autopilot" : title === "Explore" ? "explore" : title === WEEK_NAME ? "week" : "";
+}
+function sceneHtml(title) {
+  const k = sceneKey(title), sc = SCENES[k]; if (!sc || SCENE_SKIP[title]) return "";
+  return `<div class="gscene" data-scene="${k}" style="--sa:${sc.bg[0]};--sb:${sc.bg[1]};--si:${sc.ink}"><div class="scene-t"><span class="scene-h">${esc(sc.t)}</span><span class="scene-s">${esc(sc.s)}</span></div>
+    <svg class="scene-art" viewBox="0 0 170 116" aria-hidden="true" focusable="false">${sc.svg}</svg></div>`;
+}
+function hdr(title, action = "", scene = true) { return `<header class="hdr pad"><button class="ib" id="back" aria-label="Back">${ic("back")}</button><h1 class="grow">${esc(title)}</h1>${goProBtn()}${action}</header>${scene ? sceneHtml(title) : ""}`; }
 document.addEventListener("click", (e) => { const b = e.target.closest && e.target.closest("[data-go-pro]"); if (!b) return; e.preventDefault(); buzz(8); go("upgrade"); });
 
 function renderGoals() {
