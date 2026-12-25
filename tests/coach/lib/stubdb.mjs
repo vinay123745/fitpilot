@@ -9,6 +9,9 @@ export function createClient() {
       if (name === "ai_take") return { data: String(args.items[0].k).startsWith("user:") ? state.burstOk : state.budgetOk };
       if (name === "ai_paid_bump") return { data: true };
       return { data: null }; },
-    from: () => ({ select: () => ({ gt: async () => ({ data: [] }) }), upsert: async (row) => { calls.push(["rest", row]); return {}; } }),
+    // any table: reads find nothing; ai_rest writes are recorded as "rest"
+    from: () => { const c = { select: () => c, eq: () => c, gt: () => c, order: () => c, limit: () => c, update: () => c, delete: () => c,
+      maybeSingle: async () => ({ data: null }), single: async () => ({ data: null }), then: (ok, bad) => Promise.resolve({ data: [] }).then(ok, bad),
+      upsert: async (row) => { if (row && "k" in row) calls.push(["rest", row]); return {}; } }; return c; },
   };
 }

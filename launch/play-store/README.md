@@ -5,8 +5,8 @@ Text to paste is in `3-text/`; images are in `2-graphics/`; the app is in `1-app
 
 | Folder | What's inside |
 |---|---|
-| `1-app/` | `Calros-1.0.38.aab` (upload to Play), `Calros-1.0.38.apk` (install on a phone to test first) |
-| `2-graphics/` | App icon 512 × 512, feature graphic 1024 × 500, 8 phone screenshots 1080 × 1920 |
+| `1-app/` | `Calros-1.0.41.aab` (upload to Play), `Calros-1.0.41.apk` (install on a phone to test first) |
+| `2-graphics/` | App icon 512 × 512, feature graphic 1024 × 500, phone screenshots 1080 × 1920 (`real-phone-screenshots/`: 4 from the app on your phone; `phone-screenshots/`: 8 more) |
 | `3-text/` | Store listing text, App content answers (incl. Data safety), subscriptions, release notes |
 
 ## Before you start (once)
@@ -16,7 +16,7 @@ Text to paste is in `3-text/`; images are in `2-graphics/`; the app is in `1-app
    `python3 tools/build_legal_site.py` and push: Render republishes automatically.
 2. **Server:** add at least one AI key in Supabase (Edge Functions → Secrets), and turn on anonymous sign-ins
    (`DEPLOY.md`, sections 2 and 3).
-3. **Test the APK:** install `1-app/Calros-1.0.38.apk` on an Android phone and go through the checklist in
+3. **Test the APK:** install `1-app/Calros-1.0.41.apk` on an Android phone and go through the checklist in
    `tests/coach/README.md`.
 
 ## Step 1. Create the app
@@ -32,8 +32,8 @@ audience, news, health apps, government and financial features, advertising ID, 
 
 ## Step 3. Store listing (Grow users → Store presence → Main store listing)
 - Paste the name, short and full description from `3-text/store-listing.md`.
-- Upload `2-graphics/app-icon-512.png`, `2-graphics/feature-graphic-1024x500.png` and the 8 phone screenshots in order
-  (`phone-1` to `phone-8`).
+- Upload `2-graphics/app-icon-512.png`, `2-graphics/feature-graphic-1024x500.png` and the phone screenshots in order: the 4 in
+  `real-phone-screenshots/` first, then any of the 8 in `phone-screenshots/` (Play takes up to 8).
 - Store settings: category **Health & Fitness**, tags, and contact email/website from the same file.
 
 ## Step 4. Subscriptions (Monetize with Play → Products → Subscriptions)
@@ -44,7 +44,7 @@ and come back.) Add your Gmail under Settings → **License testing** to buy tes
 ## Step 5. Upload the app (Test and release → Testing → Internal testing)
 1. **Create new release**. If asked about **Play App Signing**, choose **Use Google-generated key** (recommended). Your
    upload key stays `fitpilot-upload.keystore`.
-2. Upload `1-app/Calros-1.0.38.aab`. Release name: `1.0.38`.
+2. Upload `1-app/Calros-1.0.41.aab`. Release name: `1.0.41`.
 3. Release notes: paste from `3-text/release-notes.txt`.
 4. Save → Review release → **Start rollout to Internal testing**. Add yourself as a tester (Testers tab) and install
    from the opt-in link.

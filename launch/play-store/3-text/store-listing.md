@@ -21,6 +21,7 @@ LOG FOOD THE EASY WAY (FREE)
 • Snap a photo of your meal for an estimate
 • A built-in food list with everyday Indian and international foods works even offline
 • See what's left for the day at a glance
+• Automatic step counter: your phone counts your steps, even when the app is closed
 • A Notebook for your own notes
 
 A PLAN BUILT FOR YOUR GOAL (PRO)

@@ -1,0 +1,46 @@
+# Deploys the Calros AI functions to Supabase after the coach tests pass. Runs only by hand, so nothing reaches the
+# live server without you pressing the button: Actions → Deploy Supabase functions → Run workflow.
+# Needs one repository secret, SUPABASE_ACCESS_TOKEN: a personal access token from
+# supabase.com → Account → Access Tokens. It's only used by this workflow and never printed.
+name: Deploy Supabase functions
+on:
+  workflow_dispatch:
+    inputs:
+      functions:
+        description: "Functions to deploy (space separated)"
+        default: "chat foryou kb-ingest rec-train admin"
+permissions:
+  contents: read
+concurrency: { group: supabase-deploy, cancel-in-progress: false }
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PROJECT_REF: lymvxofheywgxrtdqmzu
+      FUNCTIONS: ${{ github.event.inputs.functions }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with: { node-version: "22", cache: npm, cache-dependency-path: tests/coach/package-lock.json }
+      - name: Coach tests first
+        working-directory: tests/coach
+        run: npm ci --no-audit --no-fund && npm test
+      - name: Check the token is set
+        run: |
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then
+            echo "::error::Add the SUPABASE_ACCESS_TOKEN repository secret (Settings → Secrets and variables → Actions)."; exit 1; fi
+      - uses: supabase/setup-cli@v1
+        with: { version: latest }
+      - name: Deploy
+        run: |
+          for f in $FUNCTIONS; do
+            case "$f" in
+              chat|foryou|ai|verify-purchase) flag="" ;;                   # these check the signed-in person's token
+              kb-ingest|rec-train|admin|weekly-summary) flag="--no-verify-jwt" ;;   # these check their own secret
+              *) echo "::error::Unknown function $f"; exit 1 ;;
+            esac
+            echo "Deploying $f $flag"
+            supabase functions deploy "$f" --project-ref "$PROJECT_REF" --use-api $flag
+          done

@@ -26,7 +26,7 @@ const b = await chromium.launch(); const ctx = await b.newContext({ ...devices["
 await p.addInitScript(() => localStorage.setItem("fp:app:sb", JSON.stringify({ access_token: "x", refresh_token: "y", expires_at: 9999999999, account: { id: "u1", email: "test@example.com", name: "Test" } })));
 
 // 2. a fake Supabase: prompt passes, and a /chat that looks up the bench history first (or says every AI is busy)
-const sent = []; let n = 0, mode = "lookup";
+const sent = [], rpcs = []; let n = 0, mode = "lookup";
 const SB = /^https:\/\/[a-z0-9]+\.supabase\.co\//;
 await p.route(SB, async (r) => {
   const req = r.request(), u = new URL(req.url()), body = JSON.parse(req.postData() || "{}"), J = (o, s = 200) => r.fulfill({ status: s, contentType: "application/json", body: JSON.stringify(o) });
@@ -34,6 +34,9 @@ await p.route(SB, async (r) => {
   if (u.pathname.endsWith("/my_allowance")) return J(st);
   if (u.pathname.endsWith("/start_prompt")) return J({ ...st, ok: true, ticket: "tk" + (++n), paid_with: "daily" });
   if (u.pathname === "/rest/v1/chat_threads" && req.method() === "GET") return J([]);
+  if (u.pathname.endsWith("/ai_prefs_get")) return J({ personal: null, learn: null });
+  if (/\/rpc\/(ai_prefs_set|ai_log)$/.test(u.pathname)) { rpcs.push([u.pathname.split("/").pop(), body]); return J(u.pathname.endsWith("ai_log") ? 1 : body); }
+  if (u.pathname === "/functions/v1/foryou") return J({ model: { version: 3, features: [], weights: { b: 0, w: [] } }, variant: "ranker3", experiments: { ranker: true }, tips: [] });
   if (u.pathname === "/functions/v1/chat") {
     sent.push(body);
     const ev = (e, d) => `event: ${e}\ndata: ${JSON.stringify(d)}\n\n`;
@@ -42,7 +45,8 @@ await p.route(SB, async (r) => {
     return r.fulfill({ status: 200, contentType: "text/event-stream", body: ev("tool", { name: "get_lift_history", label: "Checking your bench history" })
       + ev("meta", { via: "test", model: "m", tier: "light", thread_id: id, title: body.message.slice(0, 40) })
       + ev("delta", { t: "Your best bench is **62.5 kg x 8**. " }) + ev("delta", { t: "Try a deload week." })
-      + ev("done", { truncated: false, chars: 50, saved: true, lookups: 1 }) });
+      + ev("sources", { items: [{ n: 1, title: "Physical activity for adults", url: "https://www.cdc.gov/physical-activity-basics/guidelines/adults.html", source: "CDC", credit: "", date: "2026-12-20" }] })
+      + ev("done", { truncated: false, chars: 50, saved: true, lookups: 1, message_id: 41, variant: "rag1", personal: true, cached: false }) });
   }
   return r.fulfill({ status: 201, contentType: "application/json", body: "[]" });
 });
@@ -59,7 +63,12 @@ for (let i = 0; i < 60; i++) { await p.waitForTimeout(1000); if (await p.$("[dat
 for (let k = 0; k < 3 && !(await p.$("#coach-text")); k++) { await p.evaluate(() => { const c = document.querySelector("[data-plantab=coach]") || [...document.querySelectorAll("button, a")].find((x) => /coach/i.test(x.textContent)); if (c) c.click(); }); await p.waitForTimeout(1200); }
 check("coach screen opens", !!(await p.$("#coach-text")));
 
-// 4. suggested questions
+// 4. asked once: may the coach use my data?
+check("consent card shows before the first question", !!(await p.$("#ai-consent")));
+await p.check("#ai-consent-learn"); await p.click("#ai-consent-yes"); await p.waitForTimeout(600);
+check("saying yes hides the card and is saved to the account", !(await p.$("#ai-consent")) && rpcs.some(([f, b]) => f === "ai_prefs_set" && b.personal === true && b.learn === true), rpcs);
+
+// suggested questions
 const tabs = await p.$$eval("[data-topic]", (x) => x.map((e) => e.textContent.trim()));
 check("five topic tabs, For you selected", tabs.join("|") === "For you|Training|Food|Recovery|Progress" && (await p.$eval('[data-topic="you"]', (e) => e.getAttribute("aria-pressed"))) === "true", tabs);
 check("For you has suggestions", (await p.$$(".suggest-q")).length >= 3);
@@ -75,11 +84,15 @@ await p.waitForFunction(() => document.querySelectorAll("[data-copy]").length > 
 const d = sent[0] || {};
 check("tapping a suggestion sends it", d.message && tapped.startsWith(d.message.slice(0, 20)), { sent: d.message, tapped });
 check("history bundle sent with the question", d.data && d.data.v === 1 && /^\d{4}-\d{2}-\d{2}$/.test(d.data.today) && d.data.targets && d.data.targets.kcal > 0 && Array.isArray(d.data.days) && Array.isArray(d.data.weights), d.data);
-check("today's numbers and profile sent too", typeof d.context === "string" && d.context.length > 50 && d.profile && d.profile.age === 25, { ctx: (d.context || "").length, profile: d.profile });
+check("today's numbers and profile sent too (after yes), as the new protocol", typeof d.context === "string" && d.context.length > 50 && d.profile && d.profile.age === 25 && d.ai_v === 2, { ctx: (d.context || "").length, profile: d.profile, v: d.ai_v });
 check("'Checking your bench history' shown while looking", (await p.evaluate(() => window.__seenTool)).some((t) => /Checking your bench history/.test(t)));
 const answer = await p.$eval("[data-copy]", (e) => e.closest(".reply").querySelector(".cmsg").innerHTML);
 check("answer streamed in with bold numbers", /<strong>62\.5 kg x 8<\/strong>[\s\S]*deload/.test(answer), answer.slice(0, 200));
-await p.screenshot({ path: path.join(OUT, "answer.png") });
+check("the cited source shows under the answer, as a link", await p.$eval(".srcs a", (a) => a.href.startsWith("https://www.cdc.gov/") && a.target === "_blank").catch(() => false));
+await p.click(".srcs summary"); await p.screenshot({ path: path.join(OUT, "answer.png") });
+await p.click('[data-rate="up"]'); await p.waitForTimeout(4800);
+check("thumbs up is sent with the message id and group", rpcs.some(([f, b]) => f === "ai_log" && b.events.some((e) => e.kind === "answer_up" && e.item === "41" && e.variant === "rag1")), rpcs.filter(r => r[0] === "ai_log"));
+check("the thumbs button shows as pressed", (await p.$eval('[data-rate="up"]', (e) => e.getAttribute("aria-pressed"))) === "true");
 
 // 6. every AI busy: the prompt is given back and Calros's own coach answers
 mode = "busy";
@@ -88,6 +101,19 @@ await p.fill("#coach-text", "How much protein should I eat?"); await p.press("#c
 await p.waitForFunction((k) => document.querySelectorAll("[data-copy]").length > k, before, { timeout: 30000 }).catch(() => {});
 const last = await p.$$eval(".reply", (x) => x[x.length - 1].textContent);
 check("busy: Calros's own coach answers, says no prompt was used", /busy/i.test(last) && /No prompt used/i.test(last), last.slice(-200));
+
+// 7. Today: the "For you" card (what it holds depends on the time of day), tap or skip is logged for learning
+await p.evaluate(() => { const b = document.getElementById("back"); if (b) b.click(); }); await p.waitForTimeout(1200);
+const fy = await p.$("#foryou");
+check("Today has the For you slot", !!fy);
+const items = await p.$$("[data-fy-skip]");
+if (items.length) {
+  const kind = await items[0].getAttribute("data-fy-skip"); await (await p.$("#foryou")).screenshot({ path: path.join(OUT, "foryou.png") });
+  await items[0].click(); await p.waitForTimeout(4800);
+  const logged = rpcs.filter(([f]) => f === "ai_log").flatMap(([, b]) => b.events);
+  check("For you: shown and skipped are logged with the situation as numbers", logged.some((e) => e.kind === "sugg_shown") && logged.some((e) => e.kind === "sugg_skip" && e.item === kind && Array.isArray(e.x) && e.x.length === 22), logged.slice(-4));
+  check("a skipped suggestion goes away for today", !(await p.$(`[data-fy-skip="${kind}"]`)));
+}
 check("no page errors", errs.length === 0, errs);
 
 console.log(R.join("\n")); await b.close(); web.close();

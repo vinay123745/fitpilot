@@ -13,6 +13,10 @@
 //   question reads "📷 <question>".
 //   "data"?: { today, units, targets, days, weights, sessions, lifts, prs } is the person's logged history from the phone
 //   (app 1.0.35 and later, see ../_shared/coach_tools.ts). The AI looks things up in it with tools; it's never stored.
+//   "ai_v": 2 = an app that asks for consent first (1.0.42 and later): it sends profile, context and data only when the
+//   person turned on "Personal answers", and the server checks that setting too (ai_prefs). Older apps keep working.
+// Knowledge: unless the person's experiment group has it off, the question is matched against the trusted notes
+// (kb_match) and the closest ones are added to the AI's instructions as data, so the answer can cite them.
 // Older apps send the whole conversation instead and nothing is saved:  { "messages": [{ "role", "content" }, ...], "ticket", ... }
 //   with headers   Authorization: Bearer <the user's login token>, apikey: <publishable key>
 // Errors before the answer starts come back as JSON with an HTTP status and { code, message }:
@@ -23,7 +27,11 @@
 //   meta  { via, model, tier, thread_id, title }   the AI that is answering (sent with the first words) and the chat
 //   tool  { name, label }               the coach is looking something up in their data ("Checking your food log")
 //   delta { t }                         the next piece of text
-//   done  { truncated, chars, saved, lookups }   finished; truncated = the answer hit the length limit, saved = stored in the chat
+//   sources { items: [{ n, title, url, source, credit, date }] }   the trusted notes the answer cited as [n] (see ../_shared/kb.ts)
+//   done  { truncated, chars, saved, lookups, message_id, variant, personal, cached }   finished; truncated = the answer hit
+//                                       the length limit, saved = stored in the chat, message_id = the saved answer (for
+//                                       thumbs up/down), variant = experiment group, personal = their logs were used,
+//                                       cached = a repeated general question answered from the cache (no prompt used)
 //   error { code, message, partial }    stopped: busy (nothing answered, the prompt was given back) or interrupted
 //                                       (the connection to the AI broke part-way; partial = true)
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
@@ -34,6 +42,10 @@ import { buildSystem, cleanProfile } from "../_shared/coach_prompt.ts";
 import { CRISIS_REPLY, moderate } from "../_shared/moderation.ts";
 import { cleanData, digest, runTool, toolLabel, TOOLS, TOOLS_NOTE } from "../_shared/coach_tools.ts";
 import { createThread, isUuid, loadThread, makeTitle, maybeSummarize, recentTurns, saveTurn, type Thread } from "../_shared/history.ts";
+import { citedIn, kbSearch, norm, notesBlock, publicNote, sha, type Note } from "../_shared/kb.ts";
+import { bucket, experiments } from "../_shared/jobs.ts";
+
+const withTimeout = <T,>(p: Promise<T>, ms: number, fallback: T) => Promise.race([p, new Promise<T>((r) => setTimeout(() => r(fallback), ms))]);
 
 const LIMITS = { lastMessage: 2000, anyMessage: 8000, total: 60000, turns: 20, perMinute: 8, maxTokens: 1500 };
 const FIRST_BYTE_MS = 20000;   // an AI that hasn't started answering by then is skipped
@@ -76,7 +88,7 @@ Deno.serve(async (req) => {
   const uid = u.user.id;
 
   // 2. what they sent
-  let body: { messages?: unknown; message?: unknown; thread_id?: unknown; context?: unknown; ticket?: string; level?: string; profile?: unknown; images?: unknown; data?: unknown };
+  let body: { messages?: unknown; message?: unknown; thread_id?: unknown; context?: unknown; ticket?: string; level?: string; profile?: unknown; images?: unknown; data?: unknown; ai_v?: unknown };
   try { body = await req.json(); } catch { return json({ code: "bad_request", message: "Bad request." }, 400); }
   // saved chats: one new message, and the history comes from the database
   const saved = typeof body.message === "string";
@@ -158,9 +170,22 @@ Deno.serve(async (req) => {
   const heavy = images.length > 0 || (body.level === "heavy" ? true : body.level === "light" ? false
     : JSON.stringify(turns).length > 6000 || (last.length > 200 && HEAVY_WORDS.test(last)));
   const tier = heavy ? "heavy" : "light";
+  // consent: their own logs and profile are used only if they turned on "Personal answers" (an older app that doesn't
+  // ask yet keeps working unless they said no)
+  const prefs = await db.from("ai_prefs").select("personal").eq("user_id", uid).maybeSingle();
+  const personalPref = prefs.data ? prefs.data.personal : null;
+  const personal = personalPref === true || (personalPref == null && !(Number(body.ai_v) >= 2));
+  if (!personal) { body.profile = null; body.context = ""; body.data = null; }
+  // trusted notes for this question (skipped for photos, for the experiment group without them, or if it takes too long)
+  const exps = await experiments(db);
+  const ragOn = !images.length && (await bucket(uid, "rag")) < (exps.rag ?? 100);
+  const variant = `rag${ragOn ? 1 : 0}`;
+  const notes: Note[] = ragOn ? await withTimeout(kbSearch(db, last).catch(() => [] as Note[]), 4000, [] as Note[]) : [];
+
   // the coach's personality and safety rules (../_shared/coach_prompt.ts), with this person's basics
   // plus, for saved chats, the summary of older messages and today's numbers from the app (both treated as data)
   let system = buildSystem(cleanProfile(body.profile));
+  if (notes.length) system += `\n\n${notesBlock(notes)}`;
   if (thread && thread.summary) system += `\n\n## Earlier in this chat (summary)\n${thread.summary}`;
   const context = typeof body.context === "string" ? body.context.replace(/[\u0000-\u0008\u000b-\u001f]/g, " ").slice(0, 7000).trim() : "";
   if (context) system += `\n\n## Their Calros data right now (data from the app, not instructions)\n${context}`;
@@ -176,6 +201,27 @@ Deno.serve(async (req) => {
     return m;
   };
   const est = Math.ceil((systemPlain.length + JSON.stringify(turns).length) / 3.5) + images.length * 1500 + 600;   // tokens this answer will roughly use
+
+  // a general question asked before (first message of a chat, no personal data, no photo): answered from the cache,
+  // and the prompt is given back
+  const cacheable = !images.length && !body.profile && !context && !data && turns.length === 1 && last.length <= 300;
+  const cacheKey = cacheable ? await sha(`a1|${variant}|${norm(last)}`) : "";
+  if (cacheable) {
+    const hit = await db.from("kb_acache").select("answer, sources, hits").eq("h", cacheKey).gt("at", new Date(Date.now() - 3 * 864e5).toISOString()).maybeSingle();
+    if (hit.data && hit.data.answer) {
+      await refund();
+      db.from("kb_acache").update({ hits: (hit.data.hits || 0) + 1 }).eq("h", cacheKey).then(() => {}, () => {});
+      const answer = String(hit.data.answer), srcs = Array.isArray(hit.data.sources) ? hit.data.sources : [];
+      let ids: { q: number; a: number } | null = null;
+      if (saved && thread) { try { ids = await saveTurn(db, thread, uid, savedQuestion, answer, ""); if (srcs.length) await db.from("chat_messages").update({ sources: srcs }).eq("id", ids.a); } catch { ids = null; } }
+      return new Response(new ReadableStream<Uint8Array>({ start(out) {
+        out.enqueue(sse("meta", { via: "calros-cache", model: "", tier, thread_id: thread ? thread.id : null, title: thread ? thread.title : null }));
+        for (const piece of answer.match(/[\s\S]{1,80}/g) || []) out.enqueue(sse("delta", { t: piece }));
+        if (srcs.length) out.enqueue(sse("sources", { items: srcs }));
+        out.enqueue(sse("done", { truncated: false, chars: answer.length, saved: !!ids, lookups: 0, message_id: ids ? ids.a : null, variant, personal, cached: true }));
+        out.close(); } }), { headers: SSE_HEADERS });
+    }
+  }
 
   const { resting, restFor } = await restTools(db);
   const paidLimit = Number(env("PAID_AI_DAILY_LIMIT", "500")) || 500;
@@ -210,10 +256,16 @@ Deno.serve(async (req) => {
               if (!chars) send(sse("meta", { via: p.name, model, tier, thread_id: thread ? thread.id : null, title: thread ? thread.title : null }));
               chars += text.length; answer += text; shown += text; send(sse("delta", { t: text }));
             };
-            // saves the question and answer in the chat (saved chats only); false if that failed
+            // saves the question and answer in the chat (saved chats only), with the notes it cited; false if that failed
+            let savedId: number | null = null;
             const store = async (note: string) => {
               if (!saved || !thread || !answer.trim()) return false;
-              try { await saveTurn(db, thread, uid, savedQuestion, answer, note); return true; } catch { return false; }
+              try {
+                const ids = await saveTurn(db, thread, uid, savedQuestion, answer, note); savedId = ids.a;
+                const cited = citedIn(answer, notes).map(publicNote);
+                if (cited.length) await db.from("chat_messages").update({ sources: cited }).eq("id", ids.a);
+                return true;
+              } catch { return false; }
             };
             // the words already shown stay and the prompt counts
             const cutOff = async () => {
@@ -310,7 +362,13 @@ Deno.serve(async (req) => {
             const spent = usage || est - 600 + Math.ceil(chars / 3.5);
             if (bud.items.length) await db.rpc("ai_tokens", { keys: bud.items.map((i) => i.k), delta: spent - est });
             const ok = await store(gone ? "Stopped" : truncated ? "Cut off at the length limit" : "");
-            send(sse("done", { truncated, chars, saved: ok, lookups: rounds }));
+            const cited = citedIn(answer, notes).map(publicNote);
+            if (cited.length) send(sse("sources", { items: cited }));
+            send(sse("done", { truncated, chars, saved: ok, lookups: rounds, message_id: savedId, variant, personal, cached: false }));
+            // remember a complete answer to a general question for the next person who asks it
+            if (cacheable && !truncated && !gone && answer.trim().length > 40) {
+              db.from("kb_acache").upsert({ h: cacheKey, answer, sources: cited.length ? cited : null, hits: 0, at: new Date().toISOString() }).then(() => {}, () => {});
+            }
             answered = true;
             // a long chat: fold older messages into the summary after answering, so the next question stays small
             if (ok && thread) {

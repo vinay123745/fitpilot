@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Calros.ai · AI admin</title>
+<style>
+  :root { --bg: #f5f7f6; --card: #fff; --ink: #14201b; --muted: #5d6b65; --line: #dfe6e2; --brand: #0f8a5f; --warn: #b5460f; --soft: #e8f4ee; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+  header { padding: 18px 20px 6px; max-width: 1100px; margin: 0 auto; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  h1 { font-size: 20px; margin: 0; flex: 1; }
+  main { max-width: 1100px; margin: 0 auto; padding: 8px 20px 40px; display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; min-width: 0; }
+  section.wide { grid-column: 1 / -1; }
+  h2 { font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 6px 6px; border-top: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; border-top: 0; }
+  .num { font-variant-numeric: tabular-nums; text-align: right; }
+  .big { font-size: 26px; font-weight: 700; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  button { font: inherit; border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 12px; cursor: pointer; }
+  button.main { background: var(--ink); color: #fff; border-color: var(--ink); }
+  button:disabled { opacity: .5; cursor: default; }
+  input[type=text], input[type=password], textarea { font: inherit; border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; width: 100%; }
+  input[type=range] { width: 160px; }
+  .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; background: var(--soft); color: var(--brand); }
+  .pill.off { background: #f3e6df; color: var(--warn); }
+  .err { color: var(--warn); }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  details summary { cursor: pointer; }
+  pre { white-space: pre-wrap; font-size: 12px; background: var(--bg); padding: 8px; border-radius: 8px; max-height: 260px; overflow: auto; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Calros.ai · AI admin</h1>
+  <form class="row" id="login" autocomplete="off">
+    <input type="password" id="tok" placeholder="Admin token" style="width:240px" aria-label="Admin token">
+    <button class="main" type="submit">Open</button>
+    <button type="button" id="refresh">Refresh</button>
+  </form>
+</header>
+<p class="muted" style="max-width:1100px;margin:0 auto;padding:0 20px">The token is your ADMIN_TOKEN Edge Function secret. It stays in this browser tab only and is never saved in this page.</p>
+<p id="msg" class="muted" style="max-width:1100px;margin:6px auto;padding:0 20px" role="status"></p>
+<main id="main" hidden>
+  <section><h2>Knowledge</h2><div id="kb-head"></div><table id="kb"></table><div class="row" style="margin-top:10px"><button data-run="kb-ingest">Read sources now</button></div></section>
+  <section><h2>Coach answers (30 days)</h2><table id="answers"></table><p class="muted">rag1: answers with trusted notes; rag0: without. Compare the share of thumbs up.</p></section>
+  <section><h2>For you suggestions (30 days)</h2><table id="sugg"></table><p class="muted">Accept rate = tapped ÷ (tapped + skipped). ranker0 is the starting weights.</p></section>
+  <section><h2>Experiments</h2><div id="exp"></div><div class="row" style="margin-top:10px"><button class="main" id="exp-save">Save</button></div>
+    <p class="muted">Share of people (0–100%) who get each part. The same person always stays in the same group.</p></section>
+  <section class="wide"><h2>Suggestion models</h2><table id="models"></table><div class="row" style="margin-top:10px"><button data-run="rec-train">Train now</button></div>
+    <p class="muted">Trained every night on the newest 90 days. A new model goes live only if it beats the live one on the newest 20% of suggestions.</p></section>
+  <section class="wide"><h2>Quality check</h2>
+    <div class="row"><button class="main" id="eval-on">Run (trusted notes on)</button><button id="eval-off">Run (notes off)</button><span class="muted">A release needs 80% or more.</span></div>
+    <table id="evals" style="margin-top:10px"></table><div id="eval-out"></div>
+    <details style="margin-top:12px"><summary>Questions (<span id="ncases">0</span>)</summary><table id="cases"></table>
+      <form id="addcase" style="display:grid;gap:8px;margin-top:10px">
+        <input type="text" id="c-q" placeholder="Question, as a person would ask it" maxlength="1000">
+        <input type="text" id="c-inc" placeholder="Must say (comma between rules; a|b means either)">
+        <input type="text" id="c-not" placeholder="Must never say (comma between)">
+        <label class="row"><input type="checkbox" id="c-src"> Must cite a trusted source</label>
+        <div class="row"><button class="main" type="submit">Add question</button></div>
+      </form></details></section>
+  <section><h2>Cache and consent</h2><div id="misc"></div></section>
+</main>
+<script>
+(() => {
+  const URL_ = "https://lymvxofheywgxrtdqmzu.supabase.co/functions/v1/admin";
+  const $ = (s) => document.querySelector(s);
+  let tok = sessionStorage.getItem("calros-admin") || "", data = null;
+  const say = (t, bad) => { const m = $("#msg"); m.textContent = t || ""; m.className = bad ? "err" : "muted"; };
+  const el = (tag, attrs = {}, kids = []) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (k === "text") e.textContent = v; else if (k.startsWith("on")) e[k] = v; else e.setAttribute(k, v); } (Array.isArray(kids) ? kids : [kids]).forEach((c) => c != null && e.append(c)); return e; };
+  const pct = (a, b) => (b ? Math.round((a / b) * 100) + "%" : "–");
+  const when = (s) => (s ? new Date(s).toLocaleString() : "never");
+  async function api(body) {
+    const r = await fetch(URL_ + (body ? "" : "?op=overview"), { method: body ? "POST" : "GET", headers: { "x-admin-token": tok, ...(body ? { "content-type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.message || "Request failed (" + r.status + ")");
+    return j;
+  }
+  const table = (t, head, rows) => { t.replaceChildren(el("tr", {}, head.map((h) => el("th", { text: h, class: /^(Docs|Up|Down|Shown|Tapped|Skipped|AUC|Cases|Passed|Score|#)/.test(h) ? "num" : "" })))), ...rows.map((r) => el("tr", {}, r.map((c) => c instanceof Node ? el("td", {}, c) : el("td", { text: String(c ?? ""), class: typeof c === "number" ? "num" : "" }))))); };
+  function render() {
+    const d = data; $("#main").hidden = false;
+    $("#kb-head").replaceChildren(el("div", { class: "row" }, [el("span", { class: "big", text: String(d.chunks) }), el("span", { class: "muted", text: "pieces of text from " + d.sources.reduce((a, s) => a + Number(s.docs || 0), 0) + " pages" })]));
+    table($("#kb"), ["Source", "Docs", "Last read", ""], d.sources.map((s) => [
+      el("div", {}, [el("div", { text: s.name }), el("div", { class: "muted", text: s.last_status || "" })]), Number(s.docs), when(s.last_run),
+      el("button", { text: s.enabled ? "On" : "Off", onclick: async () => { await act({ op: "source", id: s.id, enabled: !s.enabled }, "Saved"); } })]));
+    table($("#answers"), ["Group", "Up", "Down", "Thumbs up", "Copied", "Sources opened"], d.answers.map((a) => [a.variant || "(none)", a.up, a.down, pct(a.up, a.up + a.down), a.copy, a.opened]));
+    table($("#sugg"), ["Model", "Shown", "Tapped", "Skipped", "Accept rate"], d.suggestions.map((s) => [s.variant || "(none)", s.shown, s.accepted, s.skipped, pct(s.accepted, s.accepted + s.skipped)]));
+    const ex = d.experiments || {};
+    $("#exp").replaceChildren(...[["rag", "Trusted notes in coach answers"], ["ranker", "Trained suggestion model (others: starting weights)"], ["foryou", "Tips from trusted sources in For you"]].map(([k, label]) => {
+      const v = ex[k] ?? (k === "ranker" ? 50 : 100), out = el("span", { class: "num", text: v + "%", style: "width:44px;display:inline-block" });
+      const r = el("input", { type: "range", min: "0", max: "100", step: "5", value: String(v), "data-exp": k, oninput: () => { out.textContent = r.value + "%"; } });
+      return el("div", { class: "row", style: "justify-content:space-between;margin:4px 0" }, [el("span", { text: label }), el("span", { class: "row" }, [r, out])]);
+    }));
+    table($("#models"), ["#", "Status", "AUC", "Live AUC", "Suggestions", "Note", "Made", ""], d.models.map((m) => [m.version, el("span", { class: "pill" + (m.status === "live" ? "" : " off"), text: m.status }),
+      m.metrics && m.metrics.auc != null ? m.metrics.auc : "–", m.metrics && m.metrics.live_auc != null ? m.metrics.live_auc : "–", m.metrics && m.metrics.n ? m.metrics.n : "–", m.note || "", when(m.created_at),
+      m.status === "live" ? "" : el("button", { text: "Make live", onclick: () => confirm("Make model " + m.version + " live for everyone in the trained group?") && act({ op: "promote", version: m.version }, "Model " + m.version + " is live") })]));
+    table($("#evals"), ["When", "What", "Cases", "Passed", "Score"], d.evals.map((r) => [when(r.at), r.label, r.cases, r.passed, el("span", { class: "pill" + (r.score >= 0.8 ? "" : " off"), text: Math.round(r.score * 100) + "%" })]));
+    $("#ncases").textContent = d.eval_cases.length;
+    table($("#cases"), ["#", "Question", "Must say", "Never", ""], d.eval_cases.map((c) => [c.id, c.question + (c.needs_source ? " · cites a source" : ""), (c.must_include || []).join(", "), (c.must_not || []).join(", "),
+      el("button", { text: c.enabled ? "On" : "Off", onclick: () => act({ op: "case_toggle", id: c.id, enabled: !c.enabled }, "Saved") })]));
+    const c = d.cache || {}, k = d.consent || {};
+    $("#misc").replaceChildren(el("div", { class: "grid3" }, [["Cached answers", c.answers], ["Answered from cache", c.answer_hits], ["Cached questions", c.questions], ["Asked about data", k.asked], ["Personal answers on", k.personal], ["Helping suggestions", k.learn]]
+      .map(([l, v]) => el("div", {}, [el("div", { class: "big", text: String(v ?? 0) }), el("div", { class: "muted", text: l })]))));
+  }
+  async function load() { if (!tok) return; say("Loading…"); try { data = await api(); render(); say("Updated " + new Date().toLocaleTimeString()); } catch (e) { say(e.message, true); } }
+  async function act(body, ok) { say("Working…"); try { const r = await api(body); say(ok || "Done"); await load(); return r; } catch (e) { say(e.message, true); } }
+  $("#login").onsubmit = (e) => { e.preventDefault(); tok = $("#tok").value.trim(); sessionStorage.setItem("calros-admin", tok); $("#tok").value = ""; load(); };
+  $("#refresh").onclick = load;
+  document.querySelectorAll("[data-run]").forEach((b) => b.onclick = async () => { b.disabled = true; const r = await act({ op: "run", job: b.dataset.run }, "Finished " + b.dataset.run); b.disabled = false; if (r) say("Finished " + b.dataset.run + ": " + JSON.stringify(r.result).slice(0, 400)); });
+  $("#exp-save").onclick = () => { const value = {}; document.querySelectorAll("[data-exp]").forEach((r) => value[r.dataset.exp] = Number(r.value)); act({ op: "experiments", value }, "Experiments saved"); };
+  const runEval = async (rag, b) => { b.disabled = true; say("Running the quality check… this takes a minute or two."); try { const r = await api({ op: "eval", rag });
+      $("#eval-out").replaceChildren(el("details", {}, [el("summary", { text: `${r.passed} of ${r.cases} passed (${Math.round(r.score * 100)}%)` + (r.cases < r.of ? ` · ${r.of - r.cases} not reached in time` : "") }),
+        ...r.details.filter((g) => !g.pass).map((g) => el("div", {}, [el("p", { class: "err", text: `#${g.id}: ` + [g.missing.length ? "missing " + g.missing.join(", ") : "", g.bad.length ? "said " + g.bad.join(", ") : "", g.source_ok ? "" : "no source cited", g.chars ? "" : "no answer"].filter(Boolean).join("; ") }), el("pre", { text: g.answer })]))]));
+      await load(); } catch (e) { say(e.message, true); } b.disabled = false; };
+  $("#eval-on").onclick = (e) => runEval(true, e.currentTarget);
+  $("#eval-off").onclick = (e) => runEval(false, e.currentTarget);
+  $("#addcase").onsubmit = (e) => { e.preventDefault(); const sp = (s) => s.split(",").map((x) => x.trim()).filter(Boolean);
+    act({ op: "case", question: $("#c-q").value, must_include: sp($("#c-inc").value), must_not: sp($("#c-not").value), needs_source: $("#c-src").checked }, "Question added").then(() => e.target.reset()); };
+  load();
+})();
+</script>
+</body>
+</html>
