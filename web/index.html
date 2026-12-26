@@ -3565,6 +3565,9 @@ input[type="date"]::-webkit-calendar-picker-indicator { width: 22px; height: 22p
 .gsafe .icon { flex: none; width: 18px; height: 18px; margin-top: 2px; }
 @media (max-width: 360px) { .gtwo { grid-template-columns: 1fr; } }
 
+/* plain background: no pattern or grid behind the screens */
+.shell { background-image: none; }
+:root[data-skin="future"] .shell { background: none; }
 /* illustrated banners at the top of the main screens (sceneHtml): layered colour, drifting confetti, gently moving drawings */
 .gscene { position: relative; display: flex; align-items: center; gap: 6px; min-height: 120px; margin: 12px max(16px, env(safe-area-inset-right, 0px)) 2px max(16px, env(safe-area-inset-left, 0px));
   padding: 16px 4px 16px 18px; border-radius: 24px; overflow: hidden; color: var(--si); isolation: isolate;
@@ -3865,7 +3868,7 @@ const WXFX = (() => {
     drops = []; flakes = []; motes = []; stars = []; clouds = []; leaves = []; splashes = [];
     if (wet) { const n = Math.min(420, Math.round(area * ({ drizzle: 16, rain: 26, showers: 32, storm: 40 })[kind]));
       for (let i = 0; i < n; i++) { const z = R(.45, 1); drops.push({ x: R(0, W * 1.15), y: R(-H, H), z, l: (kind === "drizzle" ? R(6, 10) : R(14, 24)) * z, v: (kind === "drizzle" ? R(260, 340) : R(560, 760)) * (.6 + .4 * z), a: R(.22, .4) + .25 * z, end: R(.38, .95) * H }); } }
-    let nSnow = kind === "snow" ? 32 : 0;   // snowflakes only when it is actually snowing
+    let nSnow = 0;   // plain background: no snowflakes
     if (home && nSnow) nSnow = Math.min(nSnow, kind === "snow" ? 6 : 3);   // the home page keeps winter snow light
     for (let i = 0, n = Math.min(home ? 20 : 380, Math.max(home && nSnow ? 11 : 0, Math.round(area * nSnow))); i < n; i++) { const z = R(.3, 1), cr = z > .62;   // near flakes are crystals, far ones soft specks
       flakes.push({ x0: R(0, W), y: R(-.1 * H, H), z, r: cr ? 4 + z * 5 : 1.3 + z * 2.2, v: 9 + z * 22, s: R(0, 6.3), sw: R(10, 26) * z, a: cr ? .6 + z * .35 : .45 + z * .45, cr, img: i % 3, rot: R(0, 6.3), vr: R(-.35, .35), fl: R(.6, 1.4) }); }
