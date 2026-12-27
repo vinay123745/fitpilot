@@ -3639,6 +3639,10 @@ input[type="date"]::-webkit-calendar-picker-indicator { width: 22px; height: 22p
 .scene-art .sc-spin { animation: scspin 6s ease-in-out infinite; } @keyframes scspin { 0%, 100% { transform: rotate(-18deg); } 50% { transform: rotate(22deg); } }
 .scene-art .sc-flame { transform-origin: 50% 100%; animation: scflame 1.8s ease-in-out infinite; } @keyframes scflame { 50% { transform: scale(1.06, .94) rotate(-2deg); } }
 @media (prefers-reduced-motion: reduce) { .scene-art * { animation: none !important; } }
+.sh-rep { display: flex; flex-direction: column; gap: 8px; }
+.sh-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 14px; background: var(--sunken); }
+.sh-seg button { border-radius: 10px; padding: 8px; font-weight: 700; color: var(--muted); }
+.sh-seg button[aria-pressed="true"] { background: var(--card, #fff); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
 /* colourful icon tiles: the habit list, today's plan and For you use solid colour tiles with white icons */
 .habrow .hi { border-radius: 13px; background: linear-gradient(140deg, color-mix(in srgb, var(--h) 62%, #fff), var(--h)); color: #fff; box-shadow: 0 3px 8px color-mix(in srgb, var(--h) 28%, transparent); }
 .habrow.on .hi { background: var(--h); }
@@ -4818,7 +4822,7 @@ function renderJournal() {
       <div class="row" style="gap:2px"><button class="ib" id="menu" aria-label="Open menu">${ic("menu")}</button>
         <button class="datebtn" id="datebtn" aria-haspopup="dialog" aria-expanded="${ui.datePop}">${esc(dateLabel(sel))}${ic("caret")}</button></div>
       <div class="row" style="gap:0">${goProBtn()}${instPillHtml()}<button class="streakbtn" id="streakbtn" aria-label="${st.cur} day streak">${ic("bolt")}${st.cur}</button>
-        <button class="ib" id="sharebtn" aria-label="Share Calros">${ic("share")}</button></div>
+        <button class="ib" id="sharebtn" aria-label="Share your progress">${ic("share")}</button></div>
 
     </div>
     <div class="week" id="week" aria-label="Week of ${esc(fromKey(mon).toLocaleDateString(LOC(), { day: "numeric", month: "short" }))}. Swipe for other weeks.">
@@ -4920,7 +4924,7 @@ function bindJournal() {
   $("#datebtn").onclick = () => { ui.datePop = !ui.datePop; render(); };
   dateCalMount();
   $("#streakbtn").onclick = () => go("streak");
-  $("#sharebtn").onclick = () => shareApp();
+  $("#sharebtn").onclick = () => shareProgress("day", "both");
   const icg = $("#ic-go"); if (icg) icg.onclick = () => instStart();
   const icl = $("#ic-later"); if (icl) icl.onclick = () => { LSX.set("fp:instCardHide", Date.now() + 7 * 864e5); render(); };
   const ib = $("#instbtn"); if (ib) ib.onclick = () => instStart();
@@ -5350,6 +5354,8 @@ function renderShareSheet(L) {
   const link = (id, label, color, glyph) => `<a class="sh-t" data-sh="${id}" href="#" target="_blank" rel="noopener noreferrer">${inner(label, color, glyph)}</a>`;
   L.innerHTML = `<div class="scrim" id="scrim"></div><div class="sheet share-sheet" role="dialog" aria-modal="true" aria-label="${esc(sp.title || "Share")}"><div class="grab"></div>
     <div class="between"><h2 class="title">${esc(sp.title || "Share")}</h2><button class="ib" id="share-close" aria-label="Close">${ic("close")}</button></div>
+    ${sp.report ? `<div class="sh-rep"><div class="seg sh-seg" role="group" aria-label="Period">${[["day", "Today"], ["week", "This week"]].map(([v, l]) => `<button data-rp-range="${v}" aria-pressed="${sp.report.range === v}">${l}</button>`).join("")}</div>
+      <div class="row wrap sh-vars" role="group" aria-label="What to share">${[["both", "Nutrition + workouts"], ["food", "Nutrition"], ["workout", "Workouts"]].map(([v, l]) => `<button class="chip" data-rp-focus="${v}" aria-pressed="${sp.report.focus === v}">${l}</button>`).join("")}</div></div>` : ""}
     ${sp.img ? `<img class="sh-img" style="max-height:30vh" src="${sp.img}" alt="Your progress card">` : ""}
     ${sp.variants ? `<div class="row wrap sh-vars" role="group" aria-label="Message">${sp.variants.map(([id, label]) => `<button class="chip" data-shvar="${id}" aria-pressed="${sp.pick === id}">${esc(label)}</button>`).join("")}</div>` : ""}
     <label class="sr" for="share-text">Message</label>
@@ -5374,6 +5380,8 @@ function renderShareSheet(L) {
     $$("[data-shvar]").forEach(x => x.setAttribute("aria-pressed", String(x === b))); setLinks();
   });
   const alt = $("#share-alt"); if (alt) alt.onclick = () => { ui.sheet = null; ui.share = null; renderLayer(); sp.alt.fn(); };
+  $$("[data-rp-range]").forEach(b => b.onclick = () => { buzz(6); shareProgress(b.dataset.rpRange, sp.report.focus); });
+  $$("[data-rp-focus]").forEach(b => b.onclick = () => { buzz(6); shareProgress(sp.report.range, b.dataset.rpFocus); });
   $$("a[data-sh]").forEach(a => a.addEventListener("click", () => { setLinks(); buzz(12); }));
   $$("button[data-sh]").forEach(b => b.onclick = async () => {
     const id = b.dataset.sh, t = text();
@@ -5966,7 +5974,7 @@ async function renderSummary() {
         <text x="${x + bwd / 2}" y="${H - 6}" text-anchor="middle">${wk1(weekdayIdx(r.k))}</text>`; }).join("")}
     <line class="goal" x1="${L}" x2="${W - 6}" y1="${sy(t.kcal)}" y2="${sy(t.kcal)}"/>
   </svg>`;
-  $("#root").innerHTML = `<div class="shell fade">${hdr(WEEK_NAME)}<div class="pad screen">${weekSeg()}
+  $("#root").innerHTML = `<div class="shell fade">${hdr(WEEK_NAME, `<button class="ib" data-share-progress="week" aria-label="Share your week">${ic("share")}</button>`)}<div class="pad screen">${weekSeg()}
     <p class="caption">${esc(fromKey(keys[0]).toLocaleDateString(LOC(), { day: "numeric", month: "short" }))} – ${esc(fromKey(tk).toLocaleDateString(LOC(), { day: "numeric", month: "short" }))}</p>
     <section class="card" style="align-items:center;text-align:center">${ring(120, 11, a.score / 100, a.score >= 70 ? "var(--good)" : a.score >= 45 ? "var(--carbs)" : "var(--flame)", `<span class="hero-num" style="font-size:36px">${a.score}</span>`)}
       <span class="title">Week score</span><span class="caption"><span>Last 7 full days:</span> <span>${dateLabel(w.from)}</span> – <span>${dateLabel(w.to)}</span></span></section>
@@ -6102,7 +6110,7 @@ async function renderStreak() {
   const under = logged.filter(k => { const s = sums(days.get(k)); return s.kcal - s.ex <= t.kcal; }).length;
   const avg = logged.length ? logged.reduce((a, k) => a + sums(days.get(k)).kcal, 0) / logged.length : 0;
   const ws = P.weights || [], cur = ws.length ? ws[ws.length - 1].kg : P.profile.weight_kg;
-  $("#root").innerHTML = `<div class="shell fade">${hdr(WEEK_NAME)}<div class="pad screen">${weekSeg()}
+  $("#root").innerHTML = `<div class="shell fade">${hdr(WEEK_NAME, `<button class="ib" data-share-progress="week" aria-label="Share your week">${ic("share")}</button>`)}<div class="pad screen">${weekSeg()}
     <section class="card"><span class="label" style="text-align:center">Logged days</span>
       <div class="split"><div><span class="hero-num">${st.cur}</span><span class="caption">Current streak</span></div><div><span class="hero-num">${st.best}</span><span class="caption">Longest streak</span></div></div>
       <p class="caption" style="text-align:center">${st.rest === 1 ? "1 rest day saved" : `${st.rest} rest days saved`}. Every 7 days you log earns one (2 at most). Miss a day and a rest day keeps your streak going.</p></section>
@@ -13689,6 +13697,143 @@ async function shareProgressCard() {
   toast("Your card is ready below");
 }
 async function inviteFriend() { shareApp("challenge"); }
+// ---- share your progress: today or this week, nutrition, workouts or both, as a picture card and a short message ----
+async function dayFor(k) {
+  if (days.has(k)) return days.get(k);
+  try { const d = await store.get("day-" + k); if (d) return d; } catch {}
+  return blankDay(k);
+}
+async function progressStats(range, endKey) {
+  const t = P.targets, keys = range === "week" ? Array.from({ length: 7 }, (_, i) => addDays(endKey, i - 6)) : [endKey];
+  const list = await Promise.all(keys.map(dayFor));
+  const per = list.map((d, i) => { const s = sums(d), k = keys[i], ws = workouts.list.filter(w => w.d === k), food = (d.entries || []).filter(e => e.kind !== "exercise");
+    return { k, s, food: food.length, logged: food.length > 0, list: food.map(e => `${e.name} · ${fmt(e.kcal * (e.mult || 1))} kcal`), water: d.water || 0, steps: d.steps || 0, sleep: d.sleep || 0,
+      ws, ex: (d.entries || []).filter(e => e.kind === "exercise"), mins: ws.reduce((a, w) => a + (w.minutes || 0), 0), sets: ws.reduce((a, w) => a + (w.sets || 0), 0) }; });
+  const logged = per.filter(p => p.logged), n = Math.max(1, logged.length), sum = (f, arr = per) => arr.reduce((a, p) => a + f(p), 0);
+  const onTarget = logged.filter(p => Math.abs(p.s.kcal - p.s.ex - t.kcal) <= t.kcal * .1).length;
+  const proteinHit = logged.filter(p => p.s.p >= t.protein * .9).length;
+  return { range, keys, per, t, logged: logged.length, onTarget, proteinHit,
+    kcal: range === "week" ? Math.round(sum(p => p.s.kcal, logged) / n) : Math.round(per[0].s.kcal),
+    p: range === "week" ? Math.round(sum(p => p.s.p, logged) / n) : Math.round(per[0].s.p),
+    c: range === "week" ? Math.round(sum(p => p.s.c, logged) / n) : Math.round(per[0].s.c),
+    f: range === "week" ? Math.round(sum(p => p.s.f, logged) / n) : Math.round(per[0].s.f),
+    water: range === "week" ? Math.round(sum(p => p.water, logged) / n * 10) / 10 : per[0].water,
+    burned: Math.round(sum(p => p.s.ex)), workouts: sum(p => p.ws.length), mins: sum(p => p.mins), sets: sum(p => p.sets),
+    activeDays: per.filter(p => p.ws.length || p.ex.length).length, steps: sum(p => p.steps),
+    titles: [...new Set(per.flatMap(p => p.ws.map(w => w.title).concat(p.ex.map(e => e.name))))].slice(0, 4) };
+}
+function rangeLabel(st) {
+  const f = (k, o) => fromKey(k).toLocaleDateString(LOC(), o);
+  return st.range === "week" ? `${f(st.keys[0], { day: "numeric", month: "short" })} – ${f(st.keys[6], { day: "numeric", month: "short" })}` : f(st.keys[0], { weekday: "long", day: "numeric", month: "long" });
+}
+function progressText(st, focus) {
+  const t = st.t, wk = st.range === "week", L = [];
+  L.push(wk ? `📊 My week on Calros (${rangeLabel(st)})` : `📊 My day on Calros (${rangeLabel(st)})`);
+  if (focus !== "workout") {
+    L.push("", "🥗 Nutrition");
+    if (wk) L.push(`• Logged ${st.logged} of 7 days, on calorie target ${st.onTarget} day${st.onTarget === 1 ? "" : "s"}`, `• Average ${fmt(st.kcal)} kcal a day (goal ${fmt(t.kcal)})`, `• Protein ${st.p} g a day (goal ${t.protein} g), hit on ${st.proteinHit} day${st.proteinHit === 1 ? "" : "s"}`);
+    else L.push(`• ${fmt(st.kcal)} of ${fmt(t.kcal)} kcal`, `• Protein ${st.p}/${t.protein} g · Carbs ${st.c}/${t.carbs} g · Fat ${st.f}/${t.fat} g`);
+    if (st.water) L.push(`• Water ${st.water} glass${st.water === 1 ? "" : "es"}${wk ? " a day" : ""}`);
+  }
+  if (focus !== "food") {
+    L.push("", "💪 Workouts");
+    if (st.workouts || st.activeDays) {
+      if (wk) L.push(`• ${st.workouts} workout${st.workouts === 1 ? "" : "s"}, active on ${st.activeDays} of 7 days`);
+      else if (st.workouts) L.push(`• ${st.workouts} workout${st.workouts === 1 ? "" : "s"} done`);
+      if (st.mins) L.push(`• ${st.mins} minutes${st.sets ? `, ${st.sets} sets` : ""}`);
+      if (st.burned) L.push(`• ${fmt(st.burned)} kcal burned`);
+      if (st.titles.length) L.push(`• ${st.titles.join(", ")}`);
+    } else L.push(wk ? "• A rest week. Back at it soon!" : "• Rest day today");
+    if (st.steps) L.push(`• ${fmt(st.steps)} steps`);
+  }
+  return L.join("\n") + (siteUrl() ? `\n\nTracked with Calros: ${siteUrl()}` : "");
+}
+function progressReportCanvas(st, focus, img) {
+  const W = 1080, H = 1350, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  const g = cv.getContext("2d"), t = st.t, wk = st.range === "week", F = (w, px) => `${w} ${px}px Manrope, system-ui, sans-serif`;
+  const rr = (x, y, w, h, r) => { g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, h, r); else g.rect(x, y, w, h); };
+  const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, "#0F8A5F"); bg.addColorStop(.55, "#0B6E4C"); bg.addColorStop(1, "#08503A");
+  g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  g.fillStyle = "rgba(255,255,255,.06)"; g.beginPath(); g.arc(W - 80, 140, 260, 0, 7); g.fill(); g.beginPath(); g.arc(60, H - 60, 200, 0, 7); g.fill();
+  let x0 = 72; if (img) { g.drawImage(img, 72, 70, 70, 70); x0 = 158; }
+  g.fillStyle = "#fff"; g.font = F(800, 50); g.fillText("Calros", x0, 122);
+  g.fillStyle = "rgba(255,255,255,.82)"; g.font = F(700, 40); g.fillText(tr(wk ? "My week" : "My day"), 72, 222);
+  g.font = F(600, 32); g.fillText(rangeLabel(st), 72, 268);
+  let y = 320;
+  const card = (h) => { g.fillStyle = "rgba(255,255,255,.12)"; rr(56, y, W - 112, h, 36); g.fill(); };
+  const bar = (bx, by, bw, v, max, col, label, val) => {
+    g.fillStyle = "rgba(255,255,255,.8)"; g.font = F(600, 28); g.fillText(tr(label), bx, by); g.textAlign = "right"; g.fillStyle = "#fff"; g.font = F(800, 28); g.fillText(val, bx + bw, by); g.textAlign = "left";
+    g.fillStyle = "rgba(255,255,255,.18)"; rr(bx, by + 14, bw, 16, 8); g.fill(); g.fillStyle = col; rr(bx, by + 14, Math.max(16, bw * Math.min(1, max ? v / max : 0)), 16, 8); g.fill(); };
+  const both = focus === "both";
+  if (focus !== "workout") {
+    const h = both ? 455 : 760; card(h);
+    g.fillStyle = "#fff"; g.font = F(800, 38); g.fillText(tr("Nutrition"), 96, y + 64);
+    const cx = 230, cy = y + (both ? 250 : 300), R = both ? 120 : 150, pct = Math.min(1.25, t.kcal ? st.kcal / t.kcal : 0);
+    g.lineWidth = both ? 26 : 32; g.lineCap = "round"; g.strokeStyle = "rgba(255,255,255,.18)"; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.stroke();
+    g.strokeStyle = pct > 1.1 ? "#FFB35C" : "#C6FF3D"; g.beginPath(); g.arc(cx, cy, R, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, pct)); g.stroke();
+    g.textAlign = "center"; g.fillStyle = "#fff"; g.font = F(800, both ? 54 : 66); g.fillText(fmt(st.kcal), cx, cy + 10);
+    g.fillStyle = "rgba(255,255,255,.8)"; g.font = F(600, 26); g.fillText(tr(wk ? `kcal a day · goal ${fmt(t.kcal)}` : `of ${fmt(t.kcal)} kcal`), cx, cy + 50); g.textAlign = "left";
+    const bx = 420, bw = W - 112 - bx + 20; let by = y + (both ? 130 : 160);
+    bar(bx, by, bw, st.p, t.protein, "#C6FF3D", "Protein", `${st.p} / ${t.protein} g`); by += both ? 78 : 96;
+    bar(bx, by, bw, st.c, t.carbs, "#7FD4FF", "Carbs", `${st.c} / ${t.carbs} g`); by += both ? 78 : 96;
+    bar(bx, by, bw, st.f, t.fat, "#FFC86B", "Fat", `${st.f} / ${t.fat} g`); by += both ? 78 : 96;
+    g.fillStyle = "rgba(255,255,255,.85)"; g.font = F(600, 28);
+    g.fillText(tr(wk ? `On target ${st.onTarget}/7 days · logged ${st.logged}/7` : st.water ? `Water ${st.water} glasses` : `${st.per[0].food} food${st.per[0].food === 1 ? "" : "s"} logged`), bx, by + 10);
+    if (!wk && !both) {   // what was eaten today
+      const all = st.per[0].list || [], foods = all.slice(0, 5).concat(all.length > 5 ? [`and ${all.length - 5} more`] : []); let fy = y + 540;
+      g.fillStyle = "rgba(255,255,255,.9)"; g.font = F(600, 28);
+      foods.forEach((e) => { let s = `• ${e}`; while (g.measureText(s).width > W - 220 && s.length > 4) s = s.slice(0, -2); g.fillText(s, 96, fy); fy += 42; });
+    }
+    if (wk && !both) {   // the week's calories as bars against the goal line
+      const top = y + 520, bh = 150, gw = (W - 112 - 80) / 7;
+      st.per.forEach((p, i) => { const v = p.s.kcal, hh = Math.min(bh, t.kcal ? bh * v / (t.kcal * 1.3) : 0), bx2 = 96 + i * gw;
+        g.fillStyle = p.logged ? (Math.abs(v - p.s.ex - t.kcal) <= t.kcal * .1 ? "#C6FF3D" : "rgba(255,255,255,.6)") : "rgba(255,255,255,.15)"; rr(bx2 + 10, top + bh - Math.max(6, hh), gw - 20, Math.max(6, hh), 10); g.fill();
+        g.fillStyle = "rgba(255,255,255,.75)"; g.font = F(600, 22); g.textAlign = "center"; g.fillText(fromKey(p.k).toLocaleDateString(LOC(), { weekday: "narrow" }), bx2 + gw / 2, top + bh + 30); g.textAlign = "left"; });
+      const gy = top + bh - bh / 1.3; g.strokeStyle = "rgba(255,255,255,.55)"; g.setLineDash([10, 10]); g.lineWidth = 3; g.beginPath(); g.moveTo(96, gy); g.lineTo(W - 96, gy); g.stroke(); g.setLineDash([]);
+    }
+    y += h + 30;
+  }
+  if (focus !== "food") {
+    const h = both ? 425 : 760; card(h);
+    g.fillStyle = "#fff"; g.font = F(800, 38); g.fillText(tr("Workouts"), 96, y + 64);
+    const tiles = wk ? [[String(st.workouts), "workouts"], [`${st.activeDays}/7`, "active days"], [String(st.mins), "minutes"], [fmt(st.burned), "kcal burned"]]
+      : [[String(st.workouts), st.workouts === 1 ? "workout" : "workouts"], [String(st.mins), "minutes"], [String(st.sets), "sets"], [fmt(st.burned), "kcal burned"]];
+    const tw = (W - 112 - 80 - 30) / 2, th = both ? 120 : 150;
+    tiles.forEach(([a, b], i) => { const tx = 96 + (i % 2) * (tw + 30), ty = y + 100 + Math.floor(i / 2) * (th + 24);
+      g.fillStyle = "rgba(255,255,255,.12)"; rr(tx, ty, tw, th, 26); g.fill();
+      g.fillStyle = i === 0 ? "#C6FF3D" : "#fff"; g.font = F(800, both ? 54 : 64); g.fillText(a, tx + 28, ty + (both ? 66 : 80));
+      g.fillStyle = "rgba(255,255,255,.8)"; g.font = F(600, 26); g.fillText(tr(b), tx + 28, ty + (both ? 102 : 124)); });
+    let ly = y + 100 + 2 * (th + 24) + 20;
+    g.fillStyle = "rgba(255,255,255,.88)"; g.font = F(600, 28);
+    const extra = st.titles.length ? st.titles.join(" · ") : (wk ? "A rest week" : "Rest day");
+    let line = extra; while (g.measureText(line).width > W - 200 && line.length > 4) line = line.slice(0, -2); if (line !== extra) line = line.replace(/\s*\S*$/, "") + "…";
+    if (ly < y + h - 20) g.fillText(line, 96, ly);
+    if (!both && st.steps) g.fillText(tr(`${fmt(st.steps)} steps`), 96, ly + 46);
+    if (!both && wk) {   // which days had a workout or exercise
+      const dy = y + h - 90, gw = (W - 112 - 80) / 7;
+      st.per.forEach((p, i) => { const cx2 = 96 + i * gw + gw / 2, on = p.ws.length || p.ex.length;
+        g.fillStyle = on ? "#C6FF3D" : "rgba(255,255,255,.16)"; g.beginPath(); g.arc(cx2, dy, 26, 0, 7); g.fill();
+        if (on) { g.strokeStyle = "#0B6E4C"; g.lineWidth = 6; g.lineCap = "round"; g.beginPath(); g.moveTo(cx2 - 11, dy); g.lineTo(cx2 - 3, dy + 8); g.lineTo(cx2 + 12, dy - 8); g.stroke(); }
+        g.fillStyle = "rgba(255,255,255,.75)"; g.font = F(600, 22); g.textAlign = "center"; g.fillText(fromKey(p.k).toLocaleDateString(LOC(), { weekday: "narrow" }), cx2, dy + 58); g.textAlign = "left"; });
+    }
+    y += h + 30;
+  }
+  g.fillStyle = "rgba(255,255,255,.85)"; g.font = F(600, 30); g.fillText(tr("Tracked with Calros · AI workouts, diet plans and macros"), 72, H - 64);
+  return cv;
+}
+const PROG_SHARE = { range: "day", focus: "both" };
+async function shareProgress(range = PROG_SHARE.range, focus = PROG_SHARE.focus) {
+  PROG_SHARE.range = range; PROG_SHARE.focus = focus;
+  const end = range === "day" ? (sel > dayKey() ? dayKey() : sel) : dayKey();
+  const st = await progressStats(range, end), text = progressText(st, focus);
+  let img = "", file = null;
+  try { const cv = progressReportCanvas(st, focus, await loadLogoImg()); img = cv.toDataURL("image/png");
+    const blob = await new Promise(res => cv.toBlob(res, "image/png")); file = new File([blob], `calros-${range === "week" ? "week" : "day"}.png`, { type: "image/png" }); } catch {}
+  openShare({ title: range === "week" ? "Share your week" : "Share your day", text, url: siteUrl(), img, file, report: { range, focus },
+    alt: { label: "Invite a friend to Calros instead", fn: () => shareApp() } });
+}
+document.addEventListener("click", (e) => { const b = e.target.closest && e.target.closest("[data-share-progress]"); if (!b) return; e.preventDefault(); buzz(8); shareProgress(b.dataset.shareProgress || "day", "both"); });
+
 
 // ---- sharing Calros itself: honest, persuasive messages built from real features and the person's real progress ----
 function appPitches() {
@@ -15005,7 +15150,7 @@ function access() {
 }
 const trialOver = () => access().mode === "locked";
 // Form Check comes in two plans that include everything in Pro: Pro + Form Check, 10 form checks a month ($5 a month or
-// $40 a year), and Pro + Unlimited Form Check ($25 a month or $120 a year). The free trial includes 10 form checks;
+// $40 a year), and Pro + Unlimited Form Check ($25 a month or $120 a year). Form Check is paid only: the free trial,
 // Pro alone and the free version don't include Form Check.
 const FC_MONTH = 10;
 const TIERS = { pro: { pre: "", rank: 0, name: "Calros Pro", short: "Pro" }, form: { pre: "fc_", rank: 1, name: "Calros Pro + Form Check", short: "Form Check ×10" },
@@ -15014,7 +15159,7 @@ const tierOfPlan = (plan) => /^fcu_/.test(plan || "") ? "formu" : /^fc_/.test(pl
 const isFormPlan = (plan) => tierOfPlan(plan) !== "pro";
 const planName = (plan) => TIERS[tierOfPlan(plan)].name;
 function myTier() { const a = access(); return a.mode === "pro" && !a.gift ? tierOfPlan(a.lic && a.lic.plan) : null; }
-function hasFormCheck() { const a = access(); return a.mode === "open" || a.mode === "trial" || isFormPlan(myTier() ? access().lic.plan : ""); }
+function hasFormCheck() { const a = access(); return a.mode === "open" || isFormPlan(myTier() ? access().lic.plan : ""); }   // paid plans only: not in the free trial
 // form checks graded this calendar month, counted on this phone
 const fcMonthKey = () => { const d = new Date(); return d.getFullYear() + "-" + (d.getMonth() + 1); };
 function fcUsed() { const u = LSX.get("fp:fc:used"); return u && u.m === fcMonthKey() ? Number(u.n) || 0 : 0; }
@@ -16303,7 +16448,7 @@ async function render() {
     $("#back").onclick = () => { screen = navParent === "explore" ? "explore" : navParent ? "hub:" + navParent : null; navParent = null; render(); }; window.scrollTo(0, 0); return; }   // free version: no way in
   if (screen === "streak") { ui.weekTab = "streak"; screen = "summary"; }
   if (screen === "summary") { const stk = ui.weekTab === "streak";
-    root.innerHTML = `<div class="shell">${hdr(WEEK_NAME)}<div class="pad screen">${weekSeg()}<div class="status"><span class="spin"></span>${stk ? "Loading…" : "Adding up your week…"}</div></div></div>`; bindWeekSeg();
+    root.innerHTML = `<div class="shell">${hdr(WEEK_NAME, `<button class="ib" data-share-progress="week" aria-label="Share your week">${ic("share")}</button>`)}<div class="pad screen">${weekSeg()}<div class="status"><span class="spin"></span>${stk ? "Loading…" : "Adding up your week…"}</div></div></div>`; bindWeekSeg();
     return stk ? renderStreak() : renderSummary(); }
   if (screen === "weight") { root.innerHTML = `<div class="shell">${hdr("Weight Tracker")}<div class="pad screen"><div class="status"><span class="spin"></span>Loading…</div></div></div>`; return renderWeight(); }
   if (screen === "coach") { root.innerHTML = `<div class="shell">${planHead("coach")}<div class="pad screen"><div class="status"><span class="spin"></span>Loading…</div></div></div>`; return renderCoach(); }
