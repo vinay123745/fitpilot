@@ -3273,6 +3273,9 @@ a.sh-t { color: inherit; text-decoration: none; }
 .gmovewrap { width: 100%; max-width: 560px; margin: 0 auto; }
 .gmove { position: relative; width: 100%; aspect-ratio: 4 / 3; border-radius: 18px; overflow: hidden; background: #1d1f1e; box-shadow: 0 10px 26px rgba(0,0,0,.25); }
 .gmove img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.gmove.nophoto { display: grid; place-items: center; background: linear-gradient(135deg, #1F5A43, #0E3B2E); }
+.gmove.nophoto img { display: none; }
+.gmove.nophoto::after { content: "Photo needs an internet connection"; color: rgba(255,255,255,.85); font: 600 14px/1.3 system-ui, sans-serif; padding: 0 24px; text-align: center; }
 .gmove .gmove-tag { position: absolute; left: 12px; bottom: 12px; z-index: 2; display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border-radius: 99px;
   background: rgba(247,243,234,.94); color: #1d2a24; font-size: 14px; font-weight: 700; box-shadow: 0 2px 8px rgba(0,0,0,.2); }
 .gmove .gm-start { animation: snapflipinv 3.2s ease-in-out infinite; }
@@ -8524,8 +8527,18 @@ function exPhotoSrcs(id, n) {
   const out = [path];
   if (c.apiUrl) out.push(c.apiUrl.replace(/\/$/, "") + "/" + path);
   out.push(`https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/${encodeURIComponent(id)}/${n}.jpg`);
+  // the same public photos through a CDN, for networks that block GitHub's raw files
+  out.push(`https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/${encodeURIComponent(id)}/${n}.jpg`);
   return out;
 }
+// any exercise photo that fails tries its next address (bundled copy, our server, GitHub, the CDN); pictures with their own
+// handler keep it. Used by the workout screen, whose photos had no fallback.
+document.addEventListener("error", (e) => {
+  const im = e.target; if (!im || im.tagName !== "IMG" || !im.dataset || !im.dataset.srcs || im.onerror) return;
+  let ss; try { ss = JSON.parse(im.dataset.srcs); } catch { return; }
+  const k = (Number(im.dataset.k) || 0) + 1; im.dataset.k = String(k);
+  if (k < ss.length) im.src = ss[k]; else { im.dataset.failed = "1"; const g = im.closest(".gmove"); if (g && [...g.querySelectorAll("img")].every(x => x.dataset.failed)) g.classList.add("nophoto"); }
+}, true);
 function exPhotoHtml(id, kg) {
   const s0 = exPhotoSrcs(id, 0), s1 = exPhotoSrcs(id, 1);
   return `<div class="pexreal" data-photo="${esc(id)}" data-play="1"><div class="prstage">
