@@ -4778,8 +4778,8 @@ async function build() {
   P = Object.assign({}, P || {}, { text: ob.text, profile: p, targets, plan, planError, targetWeight: p.target_weight_kg || (P && P.targetWeight) || null,
     weights: oldW.filter(w => w.d !== dayKey()).concat([{ d: dayKey(), kg: p.weight_kg, at: Date.now() }]), createdAt: (P && P.createdAt) || Date.now() });
   await saveProfile();
-  // setup ends on the home screen; the new workout plan waits under Workouts in the bottom bar
-  setTimeout(() => { ob.editing = false; screen = null; navParent = null; window.scrollTo(0, 0); render(); if (planError) toast(planError); else if (plan) toast("Your workout plan is ready: tap Workouts below"); }, 600);
+  // setup ends on the home screen; the new workout plan is in the menu
+  setTimeout(() => { ob.editing = false; screen = null; navParent = null; window.scrollTo(0, 0); render(); if (planError) toast(planError); else if (plan) toast("Your workout plan is ready: open Workout Plan from the menu ☰"); }, 600);
 }
 
 // ================= journal (home) =================
@@ -5484,7 +5484,7 @@ function tabOf(scr) {
 }
 function renderTabs() {
   const bar = $("#tabbar"); if (!bar) return;
-  const on = !!(P && P.targets) && !ob.editing;   // the bottom bar (Today, Workouts, Progress, Explore) appears once setup is done; the side menu stays too
+  const on = false;   // no bottom bar: navigation lives in the side menu (☰)
   document.body.classList.toggle("has-tabs", on);
   if (!on) { bar.innerHTML = ""; return; }
   const cur = tabOf(screen);
