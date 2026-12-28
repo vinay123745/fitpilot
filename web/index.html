@@ -3153,7 +3153,7 @@ a.sh-t { color: inherit; text-decoration: none; }
 @media (max-width: 1023px) {
   body.has-tabs .tabbar { display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 9; pointer-events: none;
     padding: 0 max(12px, env(safe-area-inset-right, 0px)) max(10px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px)); }
-  .tabs { pointer-events: auto; max-width: 460px; margin: 0 auto; display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; padding: 6px;
+  .tabs { pointer-events: auto; max-width: 460px; margin: 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; padding: 6px;
     border-radius: 24px; background: color-mix(in srgb, var(--raised) 88%, transparent); -webkit-backdrop-filter: blur(20px) saturate(1.4); backdrop-filter: blur(20px) saturate(1.4);
     border: 1px solid color-mix(in srgb, var(--ink) 8%, transparent); box-shadow: 0 10px 30px rgba(12,20,24,.14), 0 2px 6px rgba(12,20,24,.06); }
   .tab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 7px 2px 6px; border-radius: 18px; color: var(--muted); transition: color .15s, background .15s; min-width: 0; }
@@ -3170,7 +3170,6 @@ a.sh-t { color: inherit; text-decoration: none; }
   body.has-tabs .feed { padding-bottom: calc(190px + env(safe-area-inset-bottom, 0px)); }
   body.has-tabs .screen { padding-bottom: calc(110px + env(safe-area-inset-bottom, 0px)); }
   body.has-tabs .toast { bottom: calc(200px + env(safe-area-inset-bottom, 0px)); }
-  body.has-tabs #menu { display: none; }
 }
 :root[data-skin="future"] .tabs { background: rgba(255,255,255,.82); }
 :root[data-skin="night"] .tabs, :root[data-skin="bold"] .tabs, :root[data-skin="ledger"] .tabs { box-shadow: 0 10px 30px rgba(0,0,0,.45); }
@@ -4773,10 +4772,12 @@ async function build() {
   if (plan) plan = applySport(plan, p);
   ob.buildIdx = 4; renderOnboarding(); buzz([10, 40, 10]);
   const oldW = (P && P.weights) || [];
-  P = { text: ob.text, profile: p, targets, plan, planError, targetWeight: p.target_weight_kg || (P && P.targetWeight) || null,
-    weights: oldW.filter(w => w.d !== dayKey()).concat([{ d: dayKey(), kg: p.weight_kg, at: Date.now() }]), createdAt: Date.now() };
+  // redoing setup keeps everything else you've saved (health readings, Health Connect, units, language, settings)
+  P = Object.assign({}, P || {}, { text: ob.text, profile: p, targets, plan, planError, targetWeight: p.target_weight_kg || (P && P.targetWeight) || null,
+    weights: oldW.filter(w => w.d !== dayKey()).concat([{ d: dayKey(), kg: p.weight_kg, at: Date.now() }]), createdAt: (P && P.createdAt) || Date.now() });
   await saveProfile();
-  setTimeout(() => { ob.editing = false; screen = plan ? "plan" : null; window.scrollTo(0, 0); render(); if (planError) toast(planError); }, 600);
+  // setup ends on the home screen; the new workout plan waits under Workouts in the bottom bar
+  setTimeout(() => { ob.editing = false; screen = null; navParent = null; window.scrollTo(0, 0); render(); if (planError) toast(planError); else if (plan) toast("Your workout plan is ready: tap Workouts below"); }, 600);
 }
 
 // ================= journal (home) =================
@@ -5481,7 +5482,7 @@ function tabOf(scr) {
 }
 function renderTabs() {
   const bar = $("#tabbar"); if (!bar) return;
-  const on = false;   // navigation lives in the side menu
+  const on = !!(P && P.targets) && !ob.editing;   // the bottom bar (Today, Workouts, Progress, Explore) appears once setup is done; the side menu stays too
   document.body.classList.toggle("has-tabs", on);
   if (!on) { bar.innerHTML = ""; return; }
   const cur = tabOf(screen);

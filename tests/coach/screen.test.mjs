@@ -60,6 +60,9 @@ await p.evaluate(() => [...document.querySelectorAll("button")].find((x) => /^Bu
 for (const s of ['[data-set="sex"][data-val="male"]', '[data-set="training_years"][data-val="1.5"]', '[data-set="days_per_week"][data-val="4"]', '[data-set="session_minutes"][data-val="60"]', '[data-set="equipment"][data-val="full_gym"]', '[data-set="sport"][data-val="gym"]', '[data-set="diet"][data-val="vegetarian"]']) await p.click(s);
 await p.fill("#f-age", "25"); await p.fill("#f-weight_kg", "72"); await p.fill("#f-height_cm", "175"); await p.click("#ob-build");
 for (let i = 0; i < 60; i++) { await p.waitForTimeout(1000); if (await p.$("[data-snav]") && !(await p.$("#ob-build"))) break; }
+// setup ends on Today; the plan (and its coach tab) is under Workouts
+check("setup ends on the home screen", await p.evaluate(() => !document.querySelector("[data-plantab]") && !!document.querySelector(".feed, #composer, .composer")), "");
+await p.evaluate(() => (document.querySelector('[data-tab="plan"]') || document.querySelector('[data-snav="plan"]'))?.click()); await p.waitForTimeout(1200);
 for (let k = 0; k < 3 && !(await p.$("#coach-text")); k++) { await p.evaluate(() => { const c = document.querySelector("[data-plantab=coach]") || [...document.querySelectorAll("button, a")].find((x) => /coach/i.test(x.textContent)); if (c) c.click(); }); await p.waitForTimeout(1200); }
 check("coach screen opens", !!(await p.$("#coach-text")));
 
