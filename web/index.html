@@ -5748,7 +5748,7 @@ window.addEventListener("resize", () => { if (window.innerWidth >= 1024 && ui.dr
 { let cw0 = chartW(), tm = 0; window.addEventListener("resize", () => { clearTimeout(tm); tm = setTimeout(() => {
   const w = chartW(); if (Math.abs(w - cw0) < 40 || !document.querySelector("#root svg.chart") || S.day) return;
   const ae = document.activeElement; if (ae && ae.matches && ae.matches("input, textarea, select")) return; cw0 = w; const y = scrollY; render(); requestAnimationFrame(() => scrollTo(0, y)); }, 250); }); }
-window.addEventListener("keydown", (e) => { if (e.key === "Escape" && ui.scanning) { (ui.cam ? closeCam : closeScanner)(); return; } if (e.key === "Escape") { const wsx = document.getElementById("ws-close"); if (wsx && !ui.sheet) { wsx.click(); return; } const obb = document.getElementById("ob-cancel") || (ob.editing ? document.getElementById("ob-back") : null); if (obb && !ui.sheet) { obb.click(); return; } if (ui.sheet === "auth" && ui.auth && ui.auth.gate) return; if (ui.drawer || ui.sheet) { ui.drawer = false; ui.sheet = null; renderLayer(); } else if (ui.datePop) { ui.datePop = false; render(); } else if (screen && !S.day) { const g = navParent && !screen.startsWith("hub:") && screen !== "explore" && (navParent === "explore" || groupOf(screen) === navParent) ? navParent : null; if (g) go(g === "explore" ? "explore" : "hub:" + g); else { navParent = null; screen = null; render(); } } } });
+window.addEventListener("keydown", (e) => { if (e.key === "Escape" && ui.scanning) { (ui.cam ? closeCam : closeScanner)(); return; } if (e.key === "Escape") { const wsx = document.getElementById("ws-close"); if (wsx && !ui.sheet) { wsx.click(); return; } const obb = document.getElementById("ob-cancel") || (ob.editing ? document.getElementById("ob-back") : null); if (obb && !ui.sheet) { obb.click(); return; } if (ui.sheet === "auth" && ui.auth && ui.auth.gate) return; if (ui.drawer || ui.sheet) { ui.drawer = false; ui.sheet = null; renderLayer(); } else if (ui.datePop) { ui.datePop = false; render(); } else if (screen === "health" && ui.hSel) { ui.hSel = null; renderHealth(); window.scrollTo(0, 0); } else if (screen && !S.day) { const g = navParent && !screen.startsWith("hub:") && screen !== "explore" && (navParent === "explore" || groupOf(screen) === navParent) ? navParent : null; if (g) go(g === "explore" ? "explore" : "hub:" + g); else { navParent = null; screen = null; render(); } } } });
 
 // the Android app's back button: one step back, like Escape; on the home screen it leaves the app
 (() => { const C = window.Capacitor, A = C && C.Plugins && C.Plugins.App; if (!window.__FP_NATIVE || !A) return;
@@ -5788,7 +5788,7 @@ function weekSeg() { const cur = ui.weekTab || "week";
 function bindWeekSeg() { $$("[data-wtab]").forEach(b => b.onclick = () => { if ((ui.weekTab || "week") === b.dataset.wtab) return; ui.weekTab = b.dataset.wtab; buzz(6); window.scrollTo(0, 0); render(); }); }
 const onWeek = (tab) => screen === "summary" && (ui.weekTab || "week") === tab;
 const onTrack = (tab) => screen === "tracker" && (ui.trackTab || "habits") === tab;
-function go(name, parent = null) { name = routeOf(name); if (name === "plan" && screen !== "plan") { ui.pdv = null; ui.pex = null; ui.libDay = null; ui.prog = null; } navParent = parent; screen = name; ui.confirmReset = false; ui.goalsDraft = null; ui.stats = null; window.scrollTo(0, 0); render(); }
+function go(name, parent = null) { name = routeOf(name); if (name === "plan" && screen !== "plan") { ui.pdv = null; ui.pex = null; ui.libDay = null; ui.prog = null; } if (name === "health" && screen !== "health") ui.hSel = null; navParent = parent; screen = name; ui.confirmReset = false; ui.goalsDraft = null; ui.stats = null; window.scrollTo(0, 0); render(); }
 // Workout Plan: the plan and the AI coach are two tabs of one page
 const PLAN_NAME = "Workout Plan";
 // the header and the switch stay together at the top while the page or the chat scrolls
@@ -6215,7 +6215,10 @@ function hNotes(k) {
 }
 async function hSave(entries, drop = []) {
   const ids = new Set(drop);
-  P.health = hAll().filter(e => !ids.has(e.id)).concat(entries).sort((a, b) => a.t - b.t).slice(-5000);
+  let all = hAll().filter(e => !ids.has(e.id)).concat(entries).sort((a, b) => a.t - b.t);
+  // readings imported from Health Connect are capped first, so they never push out readings you typed yourself
+  const hc = all.filter(e => e.s === "hc"); if (hc.length > 3000) { const cut = new Set(hc.slice(0, hc.length - 3000)); all = all.filter(e => !cut.has(e)); }
+  P.health = all.slice(-6000);
   mlDirty(); await saveProfile();
 }
 // ---------- the screen ----------
