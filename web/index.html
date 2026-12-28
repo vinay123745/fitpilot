@@ -1958,6 +1958,8 @@ body:has(#layer .fullscreen) #root .dock, body.in-session #root .dock { display:
 .mv-in { animation: mvrise .55s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--i, 0) * 55ms); }
 @keyframes mvrise { from { opacity: 0; transform: translateY(14px) scale(.985); } }
 .gplate .gfig img, .wspics img { animation: mvphoto .8s ease-out both; }
+/* the finish photo keeps taking turns with the start photo (the fade-in above must not replace its animation) */
+.wspics .gmove img.snapalt, .gmove img.snapalt { animation: snapflip 3.2s ease-in-out infinite; }
 @keyframes mvphoto { from { opacity: 0; transform: scale(1.04); } }
 .gplate.mvplay .gfig:last-of-type img { animation: mvphoto .8s ease-out both, gpulse 3.2s ease-in-out 1s infinite; }
 @keyframes gpulse { 0%, 100% { filter: none; } 50% { filter: brightness(1.06) saturate(1.08); } }
