@@ -15647,7 +15647,8 @@ function bindForYou() {
   const box = $("#foryou"); if (!box || box.hidden) return;
   const d = curDay(), S = fyState(), { variant, list } = fyRanked(d), by = Object.fromEntries(list.map(c => [c.kind, c]));
   let dirty = false;
-  list.forEach((c, i) => { if (!S.shown.includes(c.kind)) { S.shown.push(c.kind); dirty = true; aiLog("sugg_shown", { item: c.kind, variant, x: c.x, value: i + 1 }); } });
+  // a view is remembered only once it can be logged (learning switched on), so suggestions seen before consent are still counted later
+  if (aiPrefs().learn === true) list.forEach((c, i) => { if (!S.shown.includes(c.kind)) { S.shown.push(c.kind); dirty = true; aiLog("sugg_shown", { item: c.kind, variant, x: c.x, value: i + 1 }); } });
   if (dirty) saveProfile();
   const stat = (k, j) => { const s = S.stats[k] = S.stats[k] || [0, 0]; s[j]++; };
   $$("[data-fy-skip]").forEach(b => b.onclick = async () => { const c = by[b.dataset.fySkip]; if (!c) return;
