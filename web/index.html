@@ -5445,8 +5445,8 @@ const NAV_GROUPS = [
     ["nutrition", "leaf", "Nutrition & Budget Diet", "What to eat, and a low-cost day of meals"]]],
   ["training", "Training & habits", "dumbbell", "Your lifts, your daily habits and Autopilot.", [
     ["strength", "dumbbell", "Strength & PRs", "Lifts, records and progress"], ["tracker", "flag", "Daily Goals & Tracker", "Calorie and macro goals, habits, water and sleep"], ["autopilot", "auto", "Autopilot", "Reminders, auto-logging and weekly check-ins"]]],
-  ["progress", "Progress & health", "chart", "Your weeks, your weight, your vitals and body measurements.", [
-    ["summary", "chart", "Weekly Summary & Plan", "Your week, your plan and your streak"], ["weight", "scale", "Weight Tracker", "Weigh-ins and trend"], ["health", "heart", "Health", "Vitals, body measurements and reports"]]],
+  ["progress", "Progress", "chart", "Your weeks, your weight and your watch data.", [
+    ["summary", "chart", "Weekly Summary & Plan", "Your week, your plan and your streak"], ["weight", "scale", "Weight Tracker", "Weigh-ins and trend"], ["health", "heart", "Watch data", "Steps, sleep, heart rate and workouts from your watch"]]],
 ];
 const NAV = NAV_GROUPS.flatMap(g => g[4]);
 const groupOf = (scr) => { if (!scr) return null; if (scr.startsWith("hub:")) return scr.slice(4); if (scr === "coach") return "plan"; if (scr === "goals") return "training"; const g = NAV_GROUPS.find(g => g[4].some(x => x[0] === scr)); return g ? g[0] : null; };
@@ -5871,7 +5871,7 @@ const SCENES = {
        <rect x="80" y="76" width="32" height="12" rx="6" fill="#24175a"/><path d="M86 82h20" stroke="#9b84ff" stroke-width="3" stroke-linecap="round" stroke-dasharray="4 3"/></g>
      <g class="sc-draw"><path d="M8 92l16-12 12 6 18-18" stroke="url(#weLn)" stroke-width="4.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M46 66h10v10" stroke="#6a4cf5" stroke-width="4.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
      <g class="sc-fl d2" filter="url(#weS)"><circle cx="152" cy="30" r="14" fill="url(#weTape)"/><circle cx="152" cy="30" r="5" fill="#fff6dc"/><path d="M152 44c6 10 10 18 8 26" stroke="#e19a12" stroke-width="5" fill="none" stroke-linecap="round"/></g>` },
-  health: { bg: ["#FFE5EC", "#FFB3C4", "#FF8FA8"], dots: ["#FFD23F", "#E5484D", "#fff"], ink: "#4A0A1C", t: "Know your numbers", s: "Vitals and measurements, all in one place.", svg:
+  health: { bg: ["#FFE5EC", "#FFB3C4", "#FF8FA8"], dots: ["#FFD23F", "#E5484D", "#fff"], ink: "#4A0A1C", t: "Your watch, in Calros", s: "Steps, sleep, heart rate and workouts in one place.", svg:
     `<defs>${SC_SH("heS")}${SC_RG("heH", "#ff8a9b", "#d61f44", .35, .3)}${SC_LG("heCard", "#ffffff", "#ffe3ea")}${SC_LG("heLn", "#ff4d6d", "#b5123a", 1, 0)}${SC_LG("heTh", "#ffffff", "#e9eef5")}</defs>
      ${SC_FLOOR(96, 66)}
      <g filter="url(#heS)"><rect x="44" y="30" width="96" height="70" rx="18" fill="url(#heCard)"/><rect x="44" y="30" width="96" height="70" rx="18" fill="none" stroke="#f6c3cf" stroke-width="2"/>
@@ -5934,7 +5934,7 @@ const SCENE_SKIP = { Settings: 1, Notebook: 1 };
 function sceneKey(title) {
   return title === PLAN_NAME ? "plan" : title === "Nutrition & Budget Diet" ? "nutrition" : title === TRACK_NAME ? "tracker" : title === "Weight Tracker" ? "weight"
     : title === "Strength & PRs" ? "strength" : title === "Form Check" ? "form" : title === "Smart Insights" ? "insights" : title === "Daily Quiz" ? "quiz"
-    : title === "Autopilot" ? "autopilot" : title === "Explore" ? "explore" : title === WEEK_NAME ? "week" : title === "Health" ? "health" : "";
+    : title === "Autopilot" ? "autopilot" : title === "Explore" ? "explore" : title === WEEK_NAME ? "week" : title === "Watch data" ? "health" : "";
 }
 // a few bright confetti shapes drifting across the banner's background
 const sceneDots = (c) => [[8, 18, 0, "c"], [26, 82, 1, "s"], [44, 12, 2, "t"], [58, 74, 0, "c"], [70, 30, 1, "s"], [36, 54, 2, "c"]].map(([x, y, k, s], i) =>
@@ -6136,25 +6136,15 @@ function weightChart(ws, tgt) {
 // { id, t: time in ms, k: metric, v: value, v2?: diastolic, c?: context, s?: "hc" (from Health Connect), h?: Health Connect id }.
 // Values are stored in one unit (mg/dL, °C, cm) and shown in yours.
 const HM = {
-  hr: { n: "Heart rate", u: "bpm", g: "vital", col: "#E5484D", dec: 0, lo: 25, hi: 230, ctx: [["rest", "Resting"], ["active", "After activity"], ["day", "Daily average"]] },
-  bp: { n: "Blood pressure", u: "mmHg", g: "vital", col: "#8E4EC6", dec: 0, dual: true },
-  glu: { n: "Blood sugar", u: "mg/dL", g: "vital", col: "#F76B15", dec: 0, lo: 20, hi: 600, ctx: [["fasting", "Fasting"], ["before", "Before a meal"], ["after", "2 h after a meal"], ["random", "Any time"]] },
-  spo2: { n: "Oxygen (SpO2)", u: "%", g: "vital", col: "#0091FF", dec: 0, lo: 50, hi: 100 },
-  temp: { n: "Temperature", u: "°C", g: "vital", col: "#E54666", dec: 1, lo: 30, hi: 44 },
-  waist: { n: "Waist", u: "cm", g: "body", col: "#12A594", dec: 1, lo: 40, hi: 200 },
-  hips: { n: "Hips", u: "cm", g: "body", col: "#0D74CE", dec: 1, lo: 50, hi: 200 },
-  chest: { n: "Chest", u: "cm", g: "body", col: "#6E56CF", dec: 1, lo: 50, hi: 200 },
-  arm: { n: "Upper arm", u: "cm", g: "body", col: "#D6409F", dec: 1, lo: 15, hi: 70 },
-  thigh: { n: "Thigh", u: "cm", g: "body", col: "#AB6400", dec: 1, lo: 25, hi: 110 },
-  neck: { n: "Neck", u: "cm", g: "body", col: "#5B5BD6", dec: 1, lo: 20, hi: 70 },
-  fat: { n: "Body fat", u: "%", g: "body", col: "#E2A336", dec: 1, lo: 2, hi: 70 },
+  hr: { n: "Heart rate", u: "bpm", g: "watch", col: "#E5484D", dec: 0, lo: 25, hi: 230, ctx: [["rest", "Resting"], ["active", "After activity"], ["day", "Daily average"]] },
   hrv: { n: "Heart rate variability", u: "ms", g: "watch", col: "#00A2C7", dec: 0, lo: 5, hi: 250 },
   vo2: { n: "VO2 max", u: "mL/kg/min", g: "watch", col: "#3E63DD", dec: 1, lo: 10, hi: 95 },
   resp: { n: "Breathing rate", u: "/min", g: "watch", col: "#29A383", dec: 1, lo: 4, hi: 60 },
 };
 const HM_KEYS = Object.keys(HM);
-const hAll = () => (P && Array.isArray(P.health) ? P.health : []);
-const hList = (k) => hAll().filter(e => e.k === k).sort((a, b) => a.t - b.t);
+const H_TITLE = "Watch data";
+const hAll = () => (P && Array.isArray(P.health) ? P.health : []);   // older vitals and body readings stay stored but are no longer shown
+const hList = (k) => HM[k] ? hAll().filter(e => e.k === k).sort((a, b) => a.t - b.t) : [];
 const hLast = (k) => { const l = hList(k); return l[l.length - 1] || null; };
 const hMmol = () => !!(P && P.units && P.units.glu === "mmol");
 const hInch = () => US();
@@ -6295,8 +6285,8 @@ function hcCardHtml() {
 }
 async function renderHealth() {
   if (screen !== "health") return;
-  const tab = ui.hTab || "vital", k = ui.hSel && HM[ui.hSel] ? ui.hSel : null;
-  const act = `<button class="ib" id="h-share" aria-label="Share your health">${ic("share")}</button><button class="ib" id="h-add" aria-label="Add a reading">${ic("plus")}</button>`;
+  const k = ui.hSel && HM[ui.hSel] ? ui.hSel : null;
+  const act = `<button class="ib" id="h-share" aria-label="Share your watch data">${ic("share")}</button>`;
   if (k) {
     const m = HM[k], all = hList(k), span = { week: 7, month: 31, year: 366, all: 1e5 }[ui.hRange || "month"], shown = all.filter(e => e.t >= Date.now() - span * 864e5), e = all[all.length - 1], st = hStatus(e);
     $("#root").innerHTML = `<div class="shell fade">${hdr(m.n, act, false)}<div class="pad screen">
@@ -6304,7 +6294,7 @@ async function renderHealth() {
         <div class="row" style="align-items:flex-end;gap:8px"><span class="hero-num num">${esc(hVal(e))}</span><span class="label muted" style="padding-bottom:8px">${e ? esc(hUnit(k)) : ""}</span></div>
         ${e && hCtx(e) ? `<span class="caption">${esc(hCtx(e))}</span>` : ""}
         ${st && st.tip ? `<div class="status ${st.lv === "urgent" ? "err" : ""}" role="${st.lv === "urgent" ? "alert" : "note"}">${esc(st.tip)}</div>` : ""}
-        <button class="btn" id="h-add2">${ic("plus")}Add a reading</button></section>
+</section>
       <div class="tabs4" role="tablist">${[["week", "Week"], ["month", "Month"], ["year", "Year"], ["all", "All time"]].map(([x, l]) => `<button role="tab" aria-selected="${(ui.hRange || "month") === x}" data-hrange="${x}">${l}</button>`).join("")}</div>
       <section class="card">${shown.length ? hChart(k, shown) + hStats(k, shown) : `<p class="caption">No readings in this range yet.</p>`}</section>
       <p class="caption">${esc(hNotes(k))}</p>
@@ -6315,26 +6305,20 @@ async function renderHealth() {
       <p class="tiny">General ranges for adults. They describe a reading; they are not a diagnosis. Talk to your doctor about your own numbers.</p>
     </div></div>`;
     $("#back").onclick = () => { ui.hSel = null; renderHealth(); window.scrollTo(0, 0); };
-    $("#h-add2").onclick = () => hAdd(k);
     $$("[data-hrange]").forEach(b => b.onclick = () => { ui.hRange = b.dataset.hrange; renderHealth(); });
     $$("[data-hedit]").forEach(b => b.onclick = () => hEdit(hAll().find(x => x.id === b.dataset.hedit)));
   } else {
-    const keys = HM_KEYS.filter(x => HM[x].g === tab);
-    $("#root").innerHTML = `<div class="shell fade">${hdr("Health", act)}<div class="pad screen">
-      <div class="seg" role="tablist" aria-label="Health" style="grid-template-columns:repeat(3,minmax(0,1fr));display:grid">${[["vital", "Vitals"], ["body", "Body"], ["watch", "Watch"]].map(([x, l]) => `<button role="tab" aria-selected="${tab === x}" aria-pressed="${tab === x}" data-htab="${x}">${l}</button>`).join("")}</div>
-      ${tab === "watch" ? watchTabHtml() : hcCardHtml()}
-      <div class="hgrid">${keys.map(hCard).join("")}</div>
-      ${tab === "watch" ? watchWorkoutsHtml() + watchSourcesHtml() + watchGuideHtml() : ""}
-      ${tab === "body" ? hBodyExtra() : ""}
-      <section class="card"><div class="col" style="gap:4px"><h2 class="title">Share your health</h2><p class="caption">Send a report to your doctor or trainer, or share a picture card.</p></div>
-        <div class="row wrap" style="gap:8px"><button class="btn sm" id="h-pdf">${ic("file")}PDF health report</button><button class="btn sm soft" id="h-card">${ic("share")}Picture card</button></div></section>
-      <div class="row wrap" style="gap:8px;align-items:center"><span class="caption">Blood sugar in</span>${[["mgdl", "mg/dL"], ["mmol", "mmol/L"]].map(([x, l]) => `<button class="chip" data-hunit="${x}" aria-pressed="${(hMmol() ? "mmol" : "mgdl") === x}">${l}</button>`).join("")}</div>
-      <p class="tiny">General ranges for adults. They describe a reading; they are not a diagnosis. Talk to your doctor about your own numbers.</p>
+    const keys = HM_KEYS.filter(x => hList(x).length);
+    $("#root").innerHTML = `<div class="shell fade">${hdr(H_TITLE, act)}<div class="pad screen">
+      ${watchTabHtml()}
+      ${keys.length ? `<div class="hgrid">${keys.map(hCard).join("")}</div>` : ""}
+      ${watchWorkoutsHtml() + watchSourcesHtml() + watchGuideHtml()}
+      <section class="card"><div class="col" style="gap:4px"><h2 class="title">Share</h2><p class="caption">Send a report to your doctor or trainer, or share a picture card.</p></div>
+        <div class="row wrap" style="gap:8px"><button class="btn sm" id="h-pdf">${ic("file")}PDF report</button><button class="btn sm soft" id="h-card">${ic("share")}Picture card</button></div></section>
+      <p class="tiny">General ranges for adults. They describe a reading; they are not a diagnosis.</p>
     </div></div>`;
     $("#back").onclick = () => { screen = navParent === "explore" ? "explore" : navParent ? "hub:" + navParent : null; navParent = null; render(); };
-    $$("[data-htab]").forEach(b => b.onclick = () => { ui.hTab = b.dataset.htab; renderHealth(); });
-    $$("[data-hm]").forEach(b => b.onclick = () => { const x = b.dataset.hm; if (!hList(x).length) return hAdd(x); ui.hSel = x; renderHealth(); window.scrollTo(0, 0); });
-    $$("[data-hunit]").forEach(b => b.onclick = async () => { P.units = Object.assign({}, P.units, { glu: b.dataset.hunit }); await saveProfile(); renderHealth(); });
+    $$("[data-hm]").forEach(b => b.onclick = () => { ui.hSel = b.dataset.hm; renderHealth(); window.scrollTo(0, 0); });
     bindWatch();
     const on = $("#hc-on"); if (on) on.onclick = () => hcConnect();
     const sy = $("#hc-sync"); if (sy) sy.onclick = () => hcSync(true);
@@ -6343,21 +6327,8 @@ async function renderHealth() {
     $("#h-card").onclick = () => shareHealth();
   }
   $("#h-share").onclick = () => shareHealth();
-  $("#h-add").onclick = () => hAdd(k || (tab === "body" ? "waist" : null));
-}
-function hBodyExtra() {
-  const w = hLast("waist"), hp = hLast("hips"), h = P.profile && P.profile.height_cm, rows = [];
-  if (w && hp) { const r = Math.round(w.v / hp.v * 100) / 100, sex = P.profile.sex, hi = sex === "female" ? .85 : .9;
-    rows.push(`<span>Waist-to-hip ratio</span><span>${r} ${r > hi ? hChip({ lv: "mid", l: "Above " + hi }) : hChip({ lv: "ok", l: "Healthy" })}</span>`); }
-  if (w && h) { const r = Math.round(w.v / h * 100) / 100; rows.push(`<span>Waist-to-height ratio</span><span>${r} ${r >= .5 ? hChip({ lv: "mid", l: "0.5 or more" }) : hChip({ lv: "ok", l: "Below 0.5" })}</span>`); }
-  const wt = (P.weights || []).slice(-1)[0]; if (wt && h) { const bmi = Math.round(wt.kg / (h / 100) ** 2 * 10) / 10; rows.push(`<span>BMI</span><span>${bmi}</span>`); }
-  return rows.length ? `<section class="card"><h2 class="title">Body ratios</h2><div class="kv">${rows.join("")}</div><p class="tiny">A waist under half your height is a simple sign of healthy body fat for most adults.</p></section>` : "";
 }
 // ---------- adding and editing readings ----------
-function hPick(after) {
-  openEdit({ title: "Add a reading", fields: [{ key: "k", label: "What did you measure?", type: "choice", options: HM_KEYS.map(x => HM[x].n), value: HM.bp.n }],
-    saveLabel: "Next", save: (v) => { const k = HM_KEYS.find(x => HM[x].n === v.k); setTimeout(() => after(k), 0); } });
-}
 function hFields(k, e) {
   const m = HM[k], d = e ? new Date(e.t) : new Date(), p2 = (n) => String(n).padStart(2, "0");
   const f = k === "bp" ? [{ key: "v", label: "Systolic (top)", type: "num", unit: "mmHg", half: true, value: e ? e.v : "" }, { key: "v2", label: "Diastolic (bottom)", type: "num", unit: "mmHg", half: true, value: e ? e.v2 : "" },
@@ -6374,16 +6345,6 @@ function hCheck(k, v) {
   return null;
 }
 function hTime(v) { const [y, mo, da] = String(v.d || dayKey()).split("-").map(Number), [hh, mm] = String(v.tm || "12:00").split(":").map(Number); const t = new Date(y, mo - 1, da, hh || 0, mm || 0).getTime(); return Number.isFinite(t) ? t : Date.now(); }
-function hAdd(k) {
-  if (!k) return hPick(hAdd);
-  const m = HM[k];
-  openEdit({ title: `Add ${m.n[0].toLowerCase() + m.n.slice(1)}`, halfFirst: true, fields: hFields(k), save: async (v) => {
-    const err = hCheck(k, v); if (err) return err; const t = hTime(v); if (t > Date.now() + 60000) return "Pick a time up to now.";
-    const c = m.ctx ? (m.ctx.find(x => x[1] === v.c) || [])[0] : undefined, add = [{ id: uid(), t, k, v: k === "bp" ? Math.round(v.v) : hBack(k, v.v), ...(k === "bp" ? { v2: Math.round(v.v2) } : {}), ...(c ? { c } : {}) }];
-    if (k === "bp" && v.pulse >= 25 && v.pulse <= 230) add.push({ id: uid(), t, k: "hr", v: Math.round(v.pulse), c: "rest" });
-    await hSave(add); buzz(10); const st = hStatus(add[0]); toast(st && st.lv !== "ok" ? `Saved · ${st.l}` : "Saved");
-    if (screen === "health") { ui.hSel = k; ui.hTab = m.g; renderHealth(); } } });
-}
 function hEdit(e) {
   if (!e) return; const k = e.k, m = HM[k];
   openEdit({ title: `Edit ${m.n[0].toLowerCase() + m.n.slice(1)}`, halfFirst: true, fields: hFields(k, e), save: async (v) => {
@@ -6398,8 +6359,7 @@ const HC_V = 2;   // version of the list of data Calros asks for; when it grows,
 function hcPlug() { const C = window.Capacitor; if (!window.__FP_NATIVE || !C) return null;
   if (C.Plugins && C.Plugins.Health) return C.Plugins.Health;
   return C.isPluginAvailable && C.isPluginAvailable("Health") && C.registerPlugin ? C.registerPlugin("Health") : null; }
-const HC_READ = ["steps", "sleep", "heartRate", "restingHeartRate", "weight", "bodyFat", "bloodPressure", "bloodGlucose", "oxygenSaturation", "bodyTemperature",
-  "workouts", "calories", "distance", "heartRateVariability", "vo2Max", "respiratoryRate"];
+const HC_READ = ["steps", "sleep", "heartRate", "restingHeartRate", "weight", "workouts", "calories", "distance", "heartRateVariability", "vo2Max", "respiratoryRate"];
 async function hcConnect() {
   const H = hcPlug(); if (!H) return toast("Health Connect works in the Calros Android app.");
   try {
@@ -6447,13 +6407,6 @@ async function hcSync(force) {
     const one = async (type, k, map) => { for (const s of await hcRead(H, type, from, now)) { const id = s.platformId || `${type}:${s.startDate}`; if (have.has(id)) continue;
       const e = map(s); if (!e) continue; have.add(id); hcSeen(s, type); add.push(Object.assign({ id: uid(), t: new Date(s.startDate).getTime(), k, s: "hc", h: id, o: hcSrc(s) }, e)); } };
     await one("restingHeartRate", "hr", s => s.value >= 25 && s.value <= 230 ? { v: Math.round(s.value), c: "rest" } : null);
-    await one("bloodPressure", "bp", s => s.systolic >= 60 && s.diastolic >= 30 ? { v: Math.round(s.systolic), v2: Math.round(s.diastolic) } : null);
-    await one("bloodGlucose", "glu", s => s.value >= 20 && s.value <= 600 ? { v: Math.round(s.value), c: "random" } : null);
-    await one("bodyTemperature", "temp", s => s.value >= 30 && s.value <= 44 ? { v: Math.round(s.value * 10) / 10 } : null);
-    await one("bodyFat", "fat", s => s.value >= 2 && s.value <= 70 ? { v: Math.round(s.value * 10) / 10 } : null);
-    // SpO2 can come all night from a watch: one reading an hour at most
-    { const seen = new Set(hAll().filter(e => e.k === "spo2").map(e => Math.floor(e.t / 3600e3)));
-      await one("oxygenSaturation", "spo2", s => { const v = Number(s.value), hr = Math.floor(new Date(s.startDate).getTime() / 3600e3); if (!(v >= 50 && v <= 100) || seen.has(hr)) return null; seen.add(hr); return { v: Math.round(v) }; }); }
     // HRV and breathing rate can arrive many times a night: one value a day (the average)
     for (const [type, k, lo, hi] of [["heartRateVariability", "hrv", 5, 250], ["respiratoryRate", "resp", 4, 60]]) {
       const per = {}; for (const s of await hcRead(H, type, from, now)) { const v = Number(s.value); if (!(v >= lo && v <= hi)) continue; const dk = dayKey(new Date(s.endDate || s.startDate)); (per[dk] = per[dk] || []).push(v); hcSeen(s, type); per[dk].o = hcSrc(s); }
@@ -6508,7 +6461,7 @@ function watchDay(d) {
   return { steps: d.stepsAuto ? d.steps : 0, sleep: d.sleepAuto ? d.sleep : 0, kcal: d.wKcal || 0, km: d.wKm || 0, rhr: hr ? hr.v : 0, hrv: hrv ? hrv.v : 0, wk };
 }
 function watchTabHtml() {
-  if (!window.__FP_NATIVE) return `<section class="card"><h2 class="title">Watch data</h2><p class="caption">In the Calros Android app, connect Health Connect to see steps, sleep, heart rate, workouts and more from your watch, ring or fitness band.</p></section>`;
+  if (!window.__FP_NATIVE) return `<section class="card"><h2 class="title">Your watch</h2><p class="caption">In the Calros Android app, connect Health Connect to see steps, sleep, heart rate, workouts and more from your watch, ring or fitness band.</p></section>`;
   if (!(P.hc && P.hc.on)) return hcCardHtml();
   const d = curDay ? curDay() : null, w = d ? watchDay(d) : null, needNew = (P.hc.v || 1) < HC_V;
   const tile = (l, v, u) => `<div class="wt"><span class="tiny">${esc(l)}</span><span class="strong num">${v ? esc(String(v)) : "–"}</span><span class="tiny">${v ? esc(u) : ""}</span></div>`;
@@ -6571,13 +6524,13 @@ function watchTodayHtml(d) {
 // ---------- sharing: a picture card and a PDF report ----------
 function hRows() { return HM_KEYS.map(k => ({ k, e: hLast(k) })).filter(r => r.e); }
 function healthText() {
-  const rows = hRows(), nm = P.profile && P.profile.name ? String(P.profile.name).trim() : "";
+  const rows = hRows(), nm = P.profile && P.profile.name ? String(P.profile.name).trim() : "", d = curDay ? curDay() : null, w = d && P.hc && P.hc.on ? watchDay(d) : null;
   const line = (r) => { const s = hStatus(r.e); return `• ${HM[r.k].n}: ${hVal(r.e)} ${hUnit(r.k)}${s ? ` (${s.l})` : ""} · ${hWhen(r.e.t)}`; };
-  const v = rows.filter(r => HM[r.k].g === "vital"), b = rows.filter(r => HM[r.k].g === "body");
-  return `🩺 ${nm ? nm + "'s" : "My"} health on Calros (${new Date().toLocaleDateString(LOC(), { day: "numeric", month: "long", year: "numeric" })})` +
-    (v.length ? `\n\n❤️ Vitals\n${v.map(line).join("\n")}` : "") + (b.length ? `\n\n📏 Body\n${b.map(line).join("\n")}` : "") +
+  const today = w ? [w.steps ? `${fmt(w.steps)} steps` : "", w.kcal ? `${fmt(w.kcal)} active kcal` : "", w.km ? kmShow(w.km) : "", w.sleep ? `${w.sleep} h sleep` : ""].filter(Boolean) : [];
+  return `⌚ ${nm ? nm + "'s" : "My"} watch data on Calros (${new Date().toLocaleDateString(LOC(), { day: "numeric", month: "long", year: "numeric" })})` +
+    (today.length ? `\n\nToday: ${today.join(" · ")}` : "") + (rows.length ? `\n\n${rows.map(line).join("\n")}` : "") +
     ((P.weights || []).length ? `\n• Weight: ${wtShow(P.weights[P.weights.length - 1].kg)} ${US() ? "lb" : "kg"}` : "") +
-    (rows.length ? "" : "\n\nNo readings yet.") + `\n\nTracked with Calros${siteUrl() ? ": " + siteUrl() : ""}`;
+    (rows.length || today.length ? "" : "\n\nNo watch data yet.") + `\n\nTracked with Calros${siteUrl() ? ": " + siteUrl() : ""}`;
 }
 function healthCanvas(img) {
   const rows = hRows().slice(0, 10), W = 1080, H = 1350, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
@@ -6588,10 +6541,10 @@ function healthCanvas(img) {
   g.fillStyle = "rgba(255,255,255,.06)"; g.beginPath(); g.arc(W - 90, 150, 270, 0, 7); g.fill(); g.beginPath(); g.arc(50, H - 50, 210, 0, 7); g.fill();
   let x0 = 72; if (img) { g.drawImage(img, 72, 70, 70, 70); x0 = 158; }
   g.fillStyle = "#fff"; g.font = F(800, 50); g.fillText("Calros", x0, 122);
-  g.fillStyle = "rgba(255,255,255,.85)"; g.font = F(700, 40); g.fillText(tr("My health"), 72, 222);
+  g.fillStyle = "rgba(255,255,255,.85)"; g.font = F(700, 40); g.fillText(tr("My watch data"), 72, 222);
   g.font = F(600, 30); g.fillText(new Date().toLocaleDateString(LOC(), { weekday: "long", day: "numeric", month: "long", year: "numeric" }), 72, 266);
   const cols = 2, tw = (W - 112 - 24) / 2, big = rows.length <= 8, th = big ? 172 : 150, gap = big ? 22 : 16, sc = th / 172; let i = 0;
-  if (!rows.length) { g.font = F(600, 34); g.fillStyle = "#fff"; g.fillText(tr("No readings yet"), 72, 380); }
+  if (!rows.length) { g.font = F(600, 34); g.fillStyle = "#fff"; g.fillText(tr("No watch data yet"), 72, 380); }
   for (const r of rows) {
     const cx = 56 + (i % cols) * (tw + 24), cy = 310 + Math.floor(i / cols) * (th + gap), m = HM[r.k], s = hStatus(r.e); i++;
     g.fillStyle = "rgba(255,255,255,.12)"; rr(cx, cy, tw, th, 30); g.fill();
@@ -6613,11 +6566,11 @@ function healthCanvas(img) {
 async function shareHealth() {
   const text = healthText(); let img = "", file = null;
   try { const cv = healthCanvas(await loadLogoImg()); img = cv.toDataURL("image/png"); const blob = await new Promise(res => cv.toBlob(res, "image/png")); file = new File([blob], "calros-health.png", { type: "image/png" }); } catch {}
-  openShare({ title: "Share your health", text, img, file, url: siteUrl(), alt: { label: "Make a PDF report instead", fn: () => hReportAsk() } });
+  openShare({ title: "Share your watch data", text, img, file, url: siteUrl(), alt: { label: "Make a PDF report instead", fn: () => hReportAsk() } });
 }
 function hReportAsk() {
   const opts = ["Last 7 days", "Last 30 days", "Last 90 days"];
-  openEdit({ title: "PDF health report", fields: [{ key: "p", label: "Period", type: "choice", options: opts, value: opts[1] }], saveLabel: "Make the PDF",
+  openEdit({ title: "PDF report", fields: [{ key: "p", label: "Period", type: "choice", options: opts, value: opts[1] }], saveLabel: "Make the PDF",
     save: (v) => { const n = { [opts[0]]: 7, [opts[1]]: 30, [opts[2]]: 90 }[v.p] || 30; setTimeout(() => hReport(n), 0); } });
 }
 // a PDF built from page images (JPEG): no library needed, and it opens everywhere
@@ -6647,7 +6600,7 @@ async function hReportPages(nDays, img) {
   const fd = (t, o = { day: "numeric", month: "short", year: "numeric" }) => new Date(t).toLocaleDateString(LOC(), o);
   const page = () => { if (cv) pages.push(cv); cv = document.createElement("canvas"); cv.width = W; cv.height = H; g = cv.getContext("2d");
     g.fillStyle = "#fff"; g.fillRect(0, 0, W, H); y = M;
-    g.fillStyle = "#6B7A74"; g.font = F(600, 18); g.fillText(`Calros health report · ${fd(from)} – ${fd(now)}`, M, H - 46); g.textAlign = "right"; g.fillText(`Page ${pages.length + 1}`, W - M, H - 46); g.textAlign = "left"; };
+    g.fillStyle = "#6B7A74"; g.font = F(600, 18); g.fillText(`Calros report · ${fd(from)} – ${fd(now)}`, M, H - 46); g.textAlign = "right"; g.fillText(`Page ${pages.length + 1}`, W - M, H - 46); g.textAlign = "left"; };
   const need = (h) => { if (y + h > H - 110) page(); };
   const text = (s, x, px = 22, w = 600, col = "#10201A") => { g.fillStyle = col; g.font = F(w, px); g.fillText(tr(s), x, y); };
   const wrap = (s, x, maxW, px = 20, w = 500, col = "#3A4A44", lh = 30) => { g.font = F(w, px); g.fillStyle = col; const words = tr(s).split(" "); let line = "";
@@ -6672,22 +6625,22 @@ async function hReportPages(nDays, img) {
   page();
   g.fillStyle = "#0E7A55"; rr(M, y - 20, W - 2 * M, 150, 26); g.fill();
   if (img) g.drawImage(img, M + 28, y + 6, 72, 72);
-  g.fillStyle = "#fff"; g.font = F(800, 46); g.fillText(tr("Health report"), M + (img ? 120 : 30), y + 52);
+  g.fillStyle = "#fff"; g.font = F(800, 46); g.fillText(tr("Activity report"), M + (img ? 120 : 30), y + 52);
   g.font = F(600, 22); g.fillText(`${fd(from)} – ${fd(now)} · ${nDays} ${tr("days")}`, M + (img ? 120 : 30), y + 92); y += 170;
   const pr = P.profile || {}, nm = pr.name ? String(pr.name).trim() : "";
   const who = [nm, pr.age ? `${pr.age} ${tr("years")}` : "", pr.sex ? tr(pr.sex === "female" ? "Female" : pr.sex === "male" ? "Male" : String(pr.sex)) : "", pr.height_cm ? (US() ? `${Math.floor(pr.height_cm / 2.54 / 12)}′${Math.round(pr.height_cm / 2.54 % 12)}″` : `${Math.round(pr.height_cm)} cm`) : ""].filter(Boolean).join(" · ");
   if (who) { text(who, M, 26, 700); y += 40; }
   text(`${tr("Made with Calros on")} ${new Date().toLocaleString(LOC(), { day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit" })}`, M, 19, 500, "#6B7A74"); y += 30;
   const inR = (k) => hList(k).filter(e => e.t >= from);
-  const vit = HM_KEYS.filter(k => HM[k].g === "vital" && inR(k).length), body = HM_KEYS.filter(k => HM[k].g === "body" && inR(k).length);
-  head("Vitals summary");
+  const vit = HM_KEYS.filter(k => inR(k).length), body = [];
+  head("Watch readings");
   if (vit.length) table(["Measure", "Latest", "Average", "Range", "Readings", "In range"], vit.map(k => { const l = inR(k), e = l[l.length - 1], s = hStatus(e), u = hUnit(k);
     const avg = (f) => Math.round(l.reduce((a, x) => a + f(x), 0) / l.length * 10) / 10, rated = l.filter(x => hStatus(x)), ok = rated.filter(x => hStatus(x).lv === "ok").length;
     return [HM[k].n, { t: `${hVal(e)} ${u}${s ? " · " + s.l : ""}`, dot: s ? H_LV[s.lv] : "" },
       k === "bp" ? `${Math.round(avg(x => x.v))}/${Math.round(avg(x => x.v2))}` : `${avg(x => hConv(k, x.v))}`,
       k === "bp" ? `${Math.min(...l.map(x => x.v))}/${Math.min(...l.map(x => x.v2))} – ${Math.max(...l.map(x => x.v))}/${Math.max(...l.map(x => x.v2))}` : `${Math.min(...l.map(x => hConv(k, x.v)))} – ${Math.max(...l.map(x => hConv(k, x.v)))}`,
       String(l.length), rated.length ? `${Math.round(ok / rated.length * 100)}%` : "–"]; }), [215, 300, 140, 205, 105, 107]);
-  else { wrap("No vitals were recorded in this period.", M, W - 2 * M); y += 6; }
+  else { wrap("No watch readings in this period.", M, W - 2 * M); y += 6; }
   // body: weight and measurements, first and last in the period
   head("Body");
   const ws = (P.weights || []).filter(w => w.d >= k0);
@@ -6697,7 +6650,7 @@ async function hReportPages(nDays, img) {
   body.forEach(k => { const l = inR(k), a = l[0], b = l[l.length - 1], d = Math.round((hConv(k, b.v) - hConv(k, a.v)) * 10) / 10, s = hStatus(b);
     bodyRows.push([HM[k].n, `${hVal(a)} ${hUnit(k)}`, { t: `${hVal(b)} ${hUnit(k)}${s ? " · " + s.l : ""}`, dot: s ? H_LV[s.lv] : "" }, `${d > 0 ? "+" : ""}${d} ${hUnit(k)}`, String(l.length)]); });
   if (bodyRows.length) table(["Measure", "First", "Latest", "Change", "Entries"], bodyRows, [230, 220, 330, 170, 120]);
-  else { wrap("No weight or body measurements were recorded in this period.", M, W - 2 * M); y += 6; }
+  else { wrap("No weigh-ins in this period.", M, W - 2 * M); y += 6; }
   // activity and food from the daily log
   const keys = Array.from({ length: nDays }, (_, i) => addDays(k0, i)), dl = await Promise.all(keys.map(dayFor));
   const per = dl.map((d, i) => ({ k: keys[i], s: sums(d), food: (d.entries || []).some(e => e.kind !== "exercise"), steps: d.steps || 0, sleep: d.sleep || 0, water: d.water || 0, wk: d.wKcal || 0 }));
@@ -6722,7 +6675,7 @@ async function hReportPages(nDays, img) {
     if (l.length > 14) { wrap(`${l.length - 14} earlier readings are not listed.`, M, W - 2 * M, 18); y += 4; }
   }
   head("About this report");
-  wrap("Readings were entered in Calros or imported from Health Connect. Ranges are general guidance for adults: blood pressure follows the American Heart Association categories, blood sugar the American Diabetes Association targets, and waist size the World Health Organization cut-offs. This report is for information and is not a diagnosis. Please discuss your readings with your doctor.", M, W - 2 * M);
+  wrap("Readings come from your watch and other apps through Health Connect, and from what you logged in Calros. Ranges are general guidance for adults. This report is for information and is not a diagnosis. Please discuss your readings with your doctor.", M, W - 2 * M);
   pages.push(cv);
   return pages;
 }
@@ -6732,8 +6685,8 @@ async function hReport(nDays) {
     const cvs = await hReportPages(nDays, await loadLogoImg());
     const pages = [];
     for (const c of cvs) { const blob = await new Promise(res => c.toBlob(res, "image/jpeg", .9)); pages.push({ w: c.width, h: c.height, bytes: new Uint8Array(await blob.arrayBuffer()) }); }
-    const pdf = pdfFromJpegs(pages), name = `Calros-health-report-${dayKey()}.pdf`;
-    await saveBlobFile(name, pdf, "Your health report");
+    const pdf = pdfFromJpegs(pages), name = `Calros-report-${dayKey()}.pdf`;
+    await saveBlobFile(name, pdf, "Your Calros report");
   } catch (e) { toast("Couldn't make the report. Try again."); }
 }
 // save or share a file: the Android app's share sheet, Claude's save dialog, or the browser's download
@@ -17133,7 +17086,7 @@ async function render() {
   if (screen === "summary") { const stk = ui.weekTab === "streak";
     root.innerHTML = `<div class="shell">${hdr(WEEK_NAME, `<button class="ib" data-share-progress="week" aria-label="Share your week">${ic("share")}</button>`)}<div class="pad screen">${weekSeg()}<div class="status"><span class="spin"></span>${stk ? "Loading…" : "Adding up your week…"}</div></div></div>`; bindWeekSeg();
     return stk ? renderStreak() : renderSummary(); }
-  if (screen === "health") { root.innerHTML = `<div class="shell">${hdr("Health")}<div class="pad screen"><div class="status"><span class="spin"></span>Loading…</div></div></div>`; return renderHealth(); }
+  if (screen === "health") { root.innerHTML = `<div class="shell">${hdr("Watch data")}<div class="pad screen"><div class="status"><span class="spin"></span>Loading…</div></div></div>`; return renderHealth(); }
   if (screen === "weight") { root.innerHTML = `<div class="shell">${hdr("Weight Tracker")}<div class="pad screen"><div class="status"><span class="spin"></span>Loading…</div></div></div>`; return renderWeight(); }
   if (screen === "coach") { root.innerHTML = `<div class="shell">${planHead("coach")}<div class="pad screen"><div class="status"><span class="spin"></span>Loading…</div></div></div>`; return renderCoach(); }
   if (screen === "nutrition") {
