@@ -4,4 +4,5 @@
     <string name="title_activity_main">Calros.ai</string>
     <string name="package_name">com.calros.app</string>
     <string name="custom_url_scheme">com.calros.app</string>
+    <string name="health_connect_privacy_policy_url">https://calros-legal.onrender.com/privacy.html#health</string>
 </resources>
