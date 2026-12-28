@@ -3654,6 +3654,16 @@ input[type="date"]::-webkit-calendar-picker-indicator { width: 22px; height: 22p
 .fy-ic { background: linear-gradient(140deg, #5CC28E, #2FA36B); color: #fff; border-radius: 12px; }
 
 
+
+.wtgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.wt { display: flex; flex-direction: column; gap: 2px; padding: 10px; border-radius: 14px; background: var(--chip, rgba(0,0,0,.04)); min-width: 0; }
+.wt .strong { font-size: 20px; line-height: 24px; }
+.wweek { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; align-items: end; height: 76px; }
+.wweek span { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; height: 100%; }
+.wweek i { display: block; width: 70%; max-width: 26px; border-radius: 6px; background: #00A2C7; }
+.wweek b { font-size: 11px; font-weight: 700; color: var(--muted); }
+.wguide summary { cursor: pointer; list-style: none; } .wguide summary::-webkit-details-marker { display: none; }
+.wtoday { cursor: pointer; } .wtoday .hc-ic { width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; background: #FFE5EC; color: #D61F44; flex: none; }
 /* Health: vitals and body measurements */
 .hgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 10px; }
 .hcard { display: flex; flex-direction: column; gap: 6px; text-align: left; padding: 14px; min-width: 0; }
@@ -4834,7 +4844,7 @@ function renderJournal() {
   if (weekdayIdx(sel) === 0 && sel <= tk && addDays(sel, -7) >= (P.createdAt ? dayKey(new Date(P.createdAt)) : sel)) {
     feed += coachCard(`Your report for last week is ready. Take a moment to review your progress.`, `<div class="row" style="gap:16px;border-top:1px solid var(--line);padding-top:10px;margin-top:6px"><button class="row label" data-go="summary">${ic("chart")}View</button></div>`);
   }
-  if (sel <= tk) feed = (sel === tk ? instCardToday() + firstWeekHtml() + quizCard() + stepsCardHtml(d) : "") + trackerCard(sel, d) + (sel === tk ? apTodayHtml() + forYouHtml(d) + brainToday() : "") + feed;
+  if (sel <= tk) feed = (sel === tk ? instCardToday() + firstWeekHtml() + quizCard() + stepsCardHtml(d) + watchTodayHtml(d) : "") + trackerCard(sel, d) + (sel === tk ? apTodayHtml() + forYouHtml(d) + brainToday() : "") + feed;
   feed += d.posts.map(post => postHtml(d, post)).join("");
   if (ui.busy && sel === ui.busyDay) feed += `<div class="reply"><div class="who"><span class="mark logo">${logo()}</span>Calros</div><div class="status"><span class="spin"></span>${esc(ui.busyText || "Working it out…")}</div></div>`;
   if (ui.status && ui.status.err) feed += `<div>${statusHtml(ui.status)}</div>`;
@@ -4951,7 +4961,7 @@ function bindJournal() {
   const icl = $("#ic-later"); if (icl) icl.onclick = () => { LSX.set("fp:instCardHide", Date.now() + 7 * 864e5); render(); };
   const ib = $("#instbtn"); if (ib) ib.onclick = () => instStart();
   $$("[data-day]").forEach(b => b.onclick = () => selectDay(b.dataset.day));
-  $$("[data-go]").forEach(b => b.onclick = () => go(b.dataset.go));
+  $$("[data-go]").forEach(b => b.onclick = () => { if (b.classList.contains("wtoday")) ui.hTab = "watch"; go(b.dataset.go); });
   const tc = $("#tracker-card"); if (tc) tc.onclick = () => go("tracker");
   bindStepsCard();
   bindQuizCard();
@@ -6138,6 +6148,9 @@ const HM = {
   thigh: { n: "Thigh", u: "cm", g: "body", col: "#AB6400", dec: 1, lo: 25, hi: 110 },
   neck: { n: "Neck", u: "cm", g: "body", col: "#5B5BD6", dec: 1, lo: 20, hi: 70 },
   fat: { n: "Body fat", u: "%", g: "body", col: "#E2A336", dec: 1, lo: 2, hi: 70 },
+  hrv: { n: "Heart rate variability", u: "ms", g: "watch", col: "#00A2C7", dec: 0, lo: 5, hi: 250 },
+  vo2: { n: "VO2 max", u: "mL/kg/min", g: "watch", col: "#3E63DD", dec: 1, lo: 10, hi: 95 },
+  resp: { n: "Breathing rate", u: "/min", g: "watch", col: "#29A383", dec: 1, lo: 4, hi: 60 },
 };
 const HM_KEYS = Object.keys(HM);
 const hAll = () => (P && Array.isArray(P.health) ? P.health : []);
@@ -6194,6 +6207,7 @@ function hStatus(e) {
       if (sex === "female") return v > 88 ? { lv: "high", l: "High risk" } : v > 80 ? { lv: "mid", l: "Raised risk" } : { lv: "ok", l: "Healthy" };
       if (h) { const r = v / h; return r < .5 ? { lv: "ok", l: "Healthy" } : r < .6 ? { lv: "mid", l: "Raised risk" } : { lv: "high", l: "High risk" }; }
       return null; }
+    case "resp": return v < 10 ? { lv: "mid", l: "Low" } : v <= 20 ? { lv: "ok", l: "Normal" } : v <= 24 ? { lv: "mid", l: "A little high" } : { lv: "high", l: "High", tip: "A resting breathing rate over 24 a minute is worth checking with a doctor, sooner if you feel unwell." };
     case "fat": {
       if (sex === "male") return v < 6 ? { lv: "mid", l: "Very low" } : v <= 24 ? { lv: "ok", l: "Healthy" } : v <= 30 ? { lv: "mid", l: "Above healthy" } : { lv: "high", l: "High" };
       if (sex === "female") return v < 14 ? { lv: "mid", l: "Very low" } : v <= 31 ? { lv: "ok", l: "Healthy" } : v <= 38 ? { lv: "mid", l: "Above healthy" } : { lv: "high", l: "High" };
@@ -6217,6 +6231,9 @@ function hNotes(k) {
     thigh: "Measure around the widest part of one thigh, standing.",
     neck: "Measure just below the Adam's apple, looking straight ahead.",
     fat: "Smart scales and calipers vary: compare readings from the same device, at the same time of day.",
+    hrv: "Heart rate variability (HRV) is personal: compare it with your own usual level, not with other people. A drop of a few days often means you need more rest.",
+    vo2: "VO2 max estimates your aerobic fitness. Watches estimate it from runs or walks with heart rate, and it rises slowly as fitness improves.",
+    resp: "Breathing rate is usually measured by your watch during sleep. 12–20 breaths a minute is the usual adult range at rest.",
   }[k] || "";
 }
 async function hSave(entries, drop = []) {
@@ -6240,7 +6257,7 @@ function hCard(k) {
     <span class="row" style="gap:8px"><span class="hdot" style="background:${m.col}"></span><span class="label grow">${esc(m.n)}</span></span>
     <span class="row" style="align-items:flex-end;gap:6px"><span class="display num">${esc(hVal(e))}</span><span class="caption" style="padding-bottom:5px">${e ? esc(hUnit(k)) : ""}</span></span>
     <span class="between" style="gap:8px;min-height:20px">${hChip(st) || "<span></span>"}${hSpark(k, l)}</span>
-    <span class="tiny">${e ? esc(hWhen(e.t)) + (e.s === "hc" ? " · Health Connect" : "") : "Tap to add"}</span></button>`;
+    <span class="tiny">${e ? esc(hWhen(e.t)) + (e.s === "hc" ? " · " + esc(e.o || "Health Connect") : "") : "Tap to add"}</span></button>`;
 }
 function hChart(k, list) {
   const W = chartW(), H = 190, L = 38, R = 12, T = 14, B = 24, m = HM[k];
@@ -6293,7 +6310,7 @@ async function renderHealth() {
       <p class="caption">${esc(hNotes(k))}</p>
       <div class="between"><span class="overline">Readings</span></div>
       <div class="list">${all.slice().reverse().slice(0, 60).map(x => { const s = hStatus(x); return `<div class="between"><div><div class="strong num">${esc(hVal(x))} <span class="caption">${esc(hUnit(k))}</span> ${s ? `<i class="hdot" style="background:${H_LV[s.lv]}" title="${esc(s.l)}"></i>` : ""}</div>
-        <div class="caption">${esc(hWhen(x.t))}${hCtx(x) ? " · " + esc(hCtx(x)) : ""}${x.s === "hc" ? " · Health Connect" : ""}</div></div>
+        <div class="caption">${esc(hWhen(x.t))}${hCtx(x) ? " · " + esc(hCtx(x)) : ""}${x.s === "hc" ? " · " + esc(x.o || "Health Connect") : ""}</div></div>
         <button class="ib sm" data-hedit="${esc(x.id)}" aria-label="Edit reading from ${esc(hWhen(x.t))}">${ic("edit")}</button></div>`; }).join("") || `<p class="caption">No readings yet.</p>`}</div>
       <p class="tiny">General ranges for adults. They describe a reading; they are not a diagnosis. Talk to your doctor about your own numbers.</p>
     </div></div>`;
@@ -6304,9 +6321,10 @@ async function renderHealth() {
   } else {
     const keys = HM_KEYS.filter(x => HM[x].g === tab);
     $("#root").innerHTML = `<div class="shell fade">${hdr("Health", act)}<div class="pad screen">
-      <div class="seg" role="tablist" aria-label="Health">${[["vital", "Vitals"], ["body", "Body measurements"]].map(([x, l]) => `<button role="tab" aria-selected="${tab === x}" aria-pressed="${tab === x}" data-htab="${x}">${l}</button>`).join("")}</div>
-      ${hcCardHtml()}
+      <div class="seg" role="tablist" aria-label="Health" style="grid-template-columns:repeat(3,minmax(0,1fr));display:grid">${[["vital", "Vitals"], ["body", "Body"], ["watch", "Watch"]].map(([x, l]) => `<button role="tab" aria-selected="${tab === x}" aria-pressed="${tab === x}" data-htab="${x}">${l}</button>`).join("")}</div>
+      ${tab === "watch" ? watchTabHtml() : hcCardHtml()}
       <div class="hgrid">${keys.map(hCard).join("")}</div>
+      ${tab === "watch" ? watchWorkoutsHtml() + watchSourcesHtml() + watchGuideHtml() : ""}
       ${tab === "body" ? hBodyExtra() : ""}
       <section class="card"><div class="col" style="gap:4px"><h2 class="title">Share your health</h2><p class="caption">Send a report to your doctor or trainer, or share a picture card.</p></div>
         <div class="row wrap" style="gap:8px"><button class="btn sm" id="h-pdf">${ic("file")}PDF health report</button><button class="btn sm soft" id="h-card">${ic("share")}Picture card</button></div></section>
@@ -6317,6 +6335,7 @@ async function renderHealth() {
     $$("[data-htab]").forEach(b => b.onclick = () => { ui.hTab = b.dataset.htab; renderHealth(); });
     $$("[data-hm]").forEach(b => b.onclick = () => { const x = b.dataset.hm; if (!hList(x).length) return hAdd(x); ui.hSel = x; renderHealth(); window.scrollTo(0, 0); });
     $$("[data-hunit]").forEach(b => b.onclick = async () => { P.units = Object.assign({}, P.units, { glu: b.dataset.hunit }); await saveProfile(); renderHealth(); });
+    bindWatch();
     const on = $("#hc-on"); if (on) on.onclick = () => hcConnect();
     const sy = $("#hc-sync"); if (sy) sy.onclick = () => hcSync(true);
     const mg = $("#hc-manage"); if (mg) mg.onclick = () => { const H = hcPlug(); if (H) H.openHealthConnectSettings().catch(() => toast("Open Health Connect from your phone's settings.")); };
@@ -6375,10 +6394,12 @@ function hEdit(e) {
 }
 // ---------- Health Connect (Android) ----------
 var HC = { busy: false, err: "" };
+const HC_V = 2;   // version of the list of data Calros asks for; when it grows, people are asked once to allow the new kinds
 function hcPlug() { const C = window.Capacitor; if (!window.__FP_NATIVE || !C) return null;
   if (C.Plugins && C.Plugins.Health) return C.Plugins.Health;
   return C.isPluginAvailable && C.isPluginAvailable("Health") && C.registerPlugin ? C.registerPlugin("Health") : null; }
-const HC_READ = ["steps", "sleep", "heartRate", "restingHeartRate", "weight", "bodyFat", "bloodPressure", "bloodGlucose", "oxygenSaturation", "bodyTemperature"];
+const HC_READ = ["steps", "sleep", "heartRate", "restingHeartRate", "weight", "bodyFat", "bloodPressure", "bloodGlucose", "oxygenSaturation", "bodyTemperature",
+  "workouts", "calories", "distance", "heartRateVariability", "vo2Max", "respiratoryRate"];
 async function hcConnect() {
   const H = hcPlug(); if (!H) return toast("Health Connect works in the Calros Android app.");
   try {
@@ -6387,7 +6408,7 @@ async function hcConnect() {
     const st = await H.requestAuthorization({ read: HC_READ });
     const ok = (st && st.readAuthorized) || [];
     if (!ok.length) { toast("No access given. You can allow it any time in Health Connect."); return; }
-    P.hc = { on: true, at: 0, types: ok }; await saveProfile(); renderHealth();
+    P.hc = Object.assign({}, P.hc, { on: true, at: (P.hc && P.hc.v === HC_V) ? P.hc.at : 0, types: ok, v: HC_V }); await saveProfile(); renderHealth();
     await hcSync(true);
   } catch (e) { toast("Couldn't open Health Connect. Try again."); }
 }
@@ -6417,13 +6438,14 @@ async function hcSync(force) {
       if ((P.weights || []).some(w => w.d === k)) continue; P.weights = (P.weights || []).concat([{ d: k, kg, at: Date.now(), src: "hc" }]).sort((a, b) => a.d < b.d ? -1 : 1).slice(-400); days0++; }
     // heart rate from a watch comes every few seconds: kept as one daily average (with the day's low and high)
     const hrDays = {};
-    for (const s of await hcRead(H, "heartRate", from, now)) { const v = Number(s.value); if (!(v >= 25 && v <= 230)) continue; const k = dayKey(new Date(s.startDate)); (hrDays[k] = hrDays[k] || []).push(v); }
+    const hrAll = await hcRead(H, "heartRate", from, now);
+    for (const s of hrAll) { const v = Number(s.value); if (!(v >= 25 && v <= 230)) continue; const k = dayKey(new Date(s.startDate)); (hrDays[k] = hrDays[k] || []).push(v); hcSeen(s, "heartRate"); }
     for (const [k, vs] of Object.entries(hrDays)) { const id = "hr-day:" + k, avg = Math.round(vs.reduce((a, b) => a + b, 0) / vs.length);
       const old = hAll().find(e => e.h === id); if ((P.hcSkip || []).includes(id)) continue;
       const t = fromKey(k).getTime() + 12 * 3600e3, e = { id: old ? old.id : uid(), t, k: "hr", v: avg, c: "day", s: "hc", h: id, lo: Math.min(...vs), hi: Math.max(...vs) };
       if (old) P.health = hAll().filter(x => x !== old); add.push(e); }
     const one = async (type, k, map) => { for (const s of await hcRead(H, type, from, now)) { const id = s.platformId || `${type}:${s.startDate}`; if (have.has(id)) continue;
-      const e = map(s); if (!e) continue; have.add(id); add.push(Object.assign({ id: uid(), t: new Date(s.startDate).getTime(), k, s: "hc", h: id }, e)); } };
+      const e = map(s); if (!e) continue; have.add(id); hcSeen(s, type); add.push(Object.assign({ id: uid(), t: new Date(s.startDate).getTime(), k, s: "hc", h: id, o: hcSrc(s) }, e)); } };
     await one("restingHeartRate", "hr", s => s.value >= 25 && s.value <= 230 ? { v: Math.round(s.value), c: "rest" } : null);
     await one("bloodPressure", "bp", s => s.systolic >= 60 && s.diastolic >= 30 ? { v: Math.round(s.systolic), v2: Math.round(s.diastolic) } : null);
     await one("bloodGlucose", "glu", s => s.value >= 20 && s.value <= 600 ? { v: Math.round(s.value), c: "random" } : null);
@@ -6432,6 +6454,30 @@ async function hcSync(force) {
     // SpO2 can come all night from a watch: one reading an hour at most
     { const seen = new Set(hAll().filter(e => e.k === "spo2").map(e => Math.floor(e.t / 3600e3)));
       await one("oxygenSaturation", "spo2", s => { const v = Number(s.value), hr = Math.floor(new Date(s.startDate).getTime() / 3600e3); if (!(v >= 50 && v <= 100) || seen.has(hr)) return null; seen.add(hr); return { v: Math.round(v) }; }); }
+    // HRV and breathing rate can arrive many times a night: one value a day (the average)
+    for (const [type, k, lo, hi] of [["heartRateVariability", "hrv", 5, 250], ["respiratoryRate", "resp", 4, 60]]) {
+      const per = {}; for (const s of await hcRead(H, type, from, now)) { const v = Number(s.value); if (!(v >= lo && v <= hi)) continue; const dk = dayKey(new Date(s.endDate || s.startDate)); (per[dk] = per[dk] || []).push(v); hcSeen(s, type); per[dk].o = hcSrc(s); }
+      for (const [dk, vs] of Object.entries(per)) { const id = `${k}-day:${dk}`; if ((P.hcSkip || []).includes(id)) continue; const old = hAll().find(e => e.h === id);
+        if (old) P.health = hAll().filter(x => x !== old);
+        add.push({ id: old ? old.id : uid(), t: fromKey(dk).getTime() + 7 * 3600e3, k, v: Math.round(vs.reduce((a, b) => a + b, 0) / vs.length * 10) / 10, s: "hc", h: id, o: vs.o }); } }
+    await one("vo2Max", "vo2", s => s.value >= 10 && s.value <= 95 ? { v: Math.round(s.value * 10) / 10 } : null);
+    // active calories and distance: one total a day
+    for (const [type, key, f] of [["calories", "wKcal", (v) => Math.round(v)], ["distance", "wKm", (v) => Math.round(v / 10) / 100]]) {
+      try { const r = await H.queryAggregated({ dataType: type, startDate: hcIso(from), endDate: hcIso(now), bucket: "day", aggregation: "sum" });
+        for (const s of (r && r.samples) || []) { const dk = dayKey(new Date(s.startDate)), v = f(Number(s.value) || 0); if (dk > dayKey() || !(v > 0)) continue;
+          const d = await loadDay(dk); if (d[key] !== v) { d[key] = v; saveDay(d); days0++; } } } catch {}
+    }
+    // workouts recorded by the watch
+    try { const r = await H.queryWorkouts({ startDate: hcIso(from), endDate: hcIso(now), limit: 200, ascending: true });
+      const known = new Set((P.hcWorkouts || []).map(w => w.h).concat(P.hcSkip || []));
+      const fresh = ((r && r.workouts) || []).filter(w => w && w.startDate && !known.has(w.platformId || "wk:" + w.startDate)).map(w => {
+        const t = new Date(w.startDate).getTime(), e = new Date(w.endDate || w.startDate).getTime();
+        const hrs = hrAll.filter(s => { const x = new Date(s.startDate).getTime(); return x >= t && x <= e; }).map(s => Number(s.value)).filter(v => v >= 25 && v <= 230);
+        hcSeen(w, "workouts");
+        return { h: w.platformId || "wk:" + w.startDate, t, e, type: w.workoutType || "other", min: Math.round((w.duration || (e - t) / 1000) / 60),
+          kcal: w.totalEnergyBurned > 0 ? Math.round(w.totalEnergyBurned) : null, km: w.totalDistance > 0 ? Math.round(w.totalDistance / 10) / 100 : null,
+          hr: hrs.length ? Math.round(hrs.reduce((a, b) => a + b, 0) / hrs.length) : null, hrMax: hrs.length ? Math.max(...hrs) : null, o: hcSrc(w) }; });
+      if (fresh.length) { P.hcWorkouts = (P.hcWorkouts || []).concat(fresh).sort((a, b) => a.t - b.t).slice(-500); days0++; } } catch {}
     P.hc.at = now;
     if (add.length) await hSave(add); else await saveProfile();
   } catch (e) { HC.err = "Last sync didn't finish"; }
@@ -6440,6 +6486,88 @@ async function hcSync(force) {
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) hcSync(); });
 if (typeof setTimeout === "function") setTimeout(() => hcSync(), 4000);
+// ---------- watch data: where it came from, the Watch tab and the Today card ----------
+const hcSrc = (s) => { const n = String((s && (s.sourceName || s.sourceId)) || "").trim(); return HC_APPS[n] || HC_APPS[String(s && s.sourceId || "")] || n.replace(/^com\.|^app\./, "") || ""; };
+const HC_APPS = { "com.garmin.android.apps.connectmobile": "Garmin Connect", "com.sec.android.app.shealth": "Samsung Health", "com.fitbit.FitbitMobile": "Fitbit",
+  "com.google.android.apps.fitness": "Google Fit", "com.google.android.apps.healthdata": "Health Connect", "com.ouraring.oura": "Oura", "com.whoop.android": "WHOOP",
+  "com.withings.wiscale2": "Withings", "com.huami.watch.hmwatchmanager": "Zepp", "com.xiaomi.wearable": "Mi Fitness", "fi.polar.polarflow": "Polar Flow",
+  "com.coros.coros": "COROS", "com.huawei.health": "Huawei Health", "com.strava": "Strava", "com.google.android.apps.fitbit": "Fitbit" };
+function hcSeen(s, type) { if (!P.hc) return; const n = hcSrc(s); if (!n) return; const src = P.hc.src = P.hc.src || {};
+  const e = src[n] = src[n] || { types: [], last: 0, dev: "" }; const t = new Date((s && (s.endDate || s.startDate)) || Date.now()).getTime();
+  if (t > e.last) e.last = Math.min(t, Date.now()); if (!e.types.includes(type)) e.types.push(type); if (s && s.deviceType && !e.dev) e.dev = s.deviceType; }
+const WK_NAMES = { running: "Run", walking: "Walk", cycling: "Ride", hiking: "Hike", swimming: "Swim", swimmingPool: "Pool swim", swimmingOpenWater: "Open-water swim",
+  strengthTraining: "Strength", functionalStrengthTraining: "Strength", traditionalStrengthTraining: "Strength", yoga: "Yoga", pilates: "Pilates", elliptical: "Elliptical",
+  rowing: "Row", highIntensityIntervalTraining: "HIIT", crossTraining: "Cross training", dance: "Dance", stairClimbing: "Stairs", jumpRope: "Skipping", badminton: "Badminton",
+  cricket: "Cricket", soccer: "Football", basketball: "Basketball", tennis: "Tennis", boxing: "Boxing", martialArts: "Martial arts", other: "Workout" };
+const wkName = (t) => WK_NAMES[t] || String(t || "Workout").replace(/([A-Z])/g, " $1").replace(/^./, c => c.toUpperCase());
+const kmShow = (km) => US() ? `${Math.round(km / 1.609344 * 100) / 100} mi` : `${km} km`;
+const minShow = (m) => m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`;
+function watchDay(d) {
+  const hr = hList("hr").filter(e => e.c === "rest" && dayKey(new Date(e.t)) === d.date).pop(), hrv = hList("hrv").filter(e => dayKey(new Date(e.t)) === d.date).pop();
+  const wk = (P.hcWorkouts || []).filter(w => dayKey(new Date(w.t)) === d.date);
+  return { steps: d.stepsAuto ? d.steps : 0, sleep: d.sleepAuto ? d.sleep : 0, kcal: d.wKcal || 0, km: d.wKm || 0, rhr: hr ? hr.v : 0, hrv: hrv ? hrv.v : 0, wk };
+}
+function watchTabHtml() {
+  if (!window.__FP_NATIVE) return `<section class="card"><h2 class="title">Watch data</h2><p class="caption">In the Calros Android app, connect Health Connect to see steps, sleep, heart rate, workouts and more from your watch, ring or fitness band.</p></section>`;
+  if (!(P.hc && P.hc.on)) return hcCardHtml();
+  const d = curDay ? curDay() : null, w = d ? watchDay(d) : null, needNew = (P.hc.v || 1) < HC_V;
+  const tile = (l, v, u) => `<div class="wt"><span class="tiny">${esc(l)}</span><span class="strong num">${v ? esc(String(v)) : "–"}</span><span class="tiny">${v ? esc(u) : ""}</span></div>`;
+  return `${hcCardHtml()}${needNew ? `<section class="card"><div class="strong">Allow workouts and more</div><p class="caption">Calros can now also read your watch workouts, calories, distance, HRV, VO2 max and breathing rate.</p><button class="btn sm" id="hc-on2">Allow in Health Connect</button></section>` : ""}
+    ${w ? `<section class="card"><div class="between"><h2 class="title">Today from your watch</h2><span class="caption">${P.hc.at ? esc(hWhen(P.hc.at)) : ""}</span></div>
+      <div class="wtgrid">${tile("Steps", w.steps ? fmt(w.steps) : 0, "")}${tile("Active calories", w.kcal ? fmt(w.kcal) : 0, "kcal")}${tile("Distance", w.km ? kmShow(w.km).split(" ")[0] : 0, US() ? "mi" : "km")}
+        ${tile("Sleep", w.sleep, "h")}${tile("Resting heart rate", w.rhr, "bpm")}${tile("HRV", w.hrv, "ms")}</div>
+      ${watchWeekHtml()}</section>` : ""}`;
+}
+function watchWeekHtml() {
+  const keys = Array.from({ length: 7 }, (_, i) => addDays(dayKey(), i - 6));
+  return `<div class="wweek" aria-hidden="true">${keys.map(k => `<span data-wk="${k}"><i style="height:4px"></i><b>${esc(fromKey(k).toLocaleDateString(LOC(), { weekday: "narrow" }))}</b></span>`).join("")}</div><p class="tiny" id="wweek-cap"></p>`;
+}
+async function fillWatchWeek() {
+  const box = $(".wweek"); if (!box) return; const keys = [...box.querySelectorAll("[data-wk]")].map(x => x.dataset.wk), days = await Promise.all(keys.map(dayFor));
+  const st = days.map(d => d.stepsAuto ? d.steps || 0 : 0), mx = Math.max(1, ...st);
+  box.querySelectorAll("[data-wk] i").forEach((el, i) => { el.style.height = `${Math.max(4, Math.round(st[i] / mx * 56))}px`; el.title = `${fmt(st[i])} steps`; });
+  const c = $("#wweek-cap"), n = st.filter(Boolean); if (c) c.textContent = n.length ? `Steps, last 7 days · average ${fmt(Math.round(n.reduce((a, b) => a + b, 0) / n.length))} a day` : "Steps from your watch will show here.";
+}
+function watchWorkoutsHtml() {
+  const l = (P.hcWorkouts || []).slice().reverse().slice(0, 20); if (!(P.hc && P.hc.on)) return "";
+  return `<section class="card"><h2 class="title">Workouts from your watch</h2>${l.length ? `<div class="list">${l.map(w => `<div class="between"><div>
+      <div class="strong">${esc(wkName(w.type))} · ${esc(minShow(w.min))}</div>
+      <div class="caption">${esc(hWhen(w.t))}${w.o ? " · " + esc(w.o) : ""}</div>
+      <div class="caption">${[w.km ? kmShow(w.km) : "", w.kcal ? `${fmt(w.kcal)} kcal` : "", w.hr ? `avg ${w.hr} bpm` : "", w.hrMax ? `max ${w.hrMax}` : ""].filter(Boolean).map(esc).join(" · ")}</div></div>
+      <button class="ib sm" data-wkdel="${esc(w.h)}" aria-label="Remove this workout">${ic("close")}</button></div>`).join("")}</div>`
+    : `<p class="caption">Runs, walks, rides and gym sessions you record on your watch will appear here after the next sync.</p>`}</section>`;
+}
+function watchSourcesHtml() {
+  const src = (P.hc && P.hc.src) || {}, names = Object.keys(src).sort((a, b) => src[b].last - src[a].last); if (!(P.hc && P.hc.on)) return "";
+  const TL = { steps: "steps", sleep: "sleep", heartRate: "heart rate", restingHeartRate: "resting heart rate", weight: "weight", bodyFat: "body fat", bloodPressure: "blood pressure", bloodGlucose: "blood sugar",
+    oxygenSaturation: "oxygen", bodyTemperature: "temperature", workouts: "workouts", heartRateVariability: "HRV", vo2Max: "VO2 max", respiratoryRate: "breathing rate" };
+  return `<section class="card"><h2 class="title">Connected devices and apps</h2>${names.length ? `<div class="list">${names.map(n => `<div><div class="strong">${esc(n)}${src[n].dev ? ` <span class="caption">· ${esc(src[n].dev)}</span>` : ""}</div>
+      <div class="caption">${esc(src[n].types.map(t => TL[t] || t).join(", "))} · last data ${esc(hWhen(src[n].last))}</div></div>`).join("")}</div>`
+    : `<p class="caption">No watch or app has shared data with Calros yet. Follow the steps below, then tap Sync now.</p>`}</section>`;
+}
+function watchGuideHtml() {
+  return `<details class="card wguide"><summary class="strong">How to connect your watch</summary>
+    <ol class="caption" style="padding-left:20px;display:grid;gap:6px">
+      <li>Open your watch's own app on this phone (for example Garmin Connect, Samsung Health, Fitbit, Oura, Mi Fitness, Zepp, Polar Flow or WHOOP).</li>
+      <li>In its settings, find <b>Health Connect</b> (it can be under Connected apps, Data sharing or Partners) and switch it on. Allow it to write steps, sleep, heart rate and workouts.</li>
+      <li>Sync your watch with its app.</li>
+      <li>Back in Calros, tap <b>Sync now</b>. Your data appears here and in your daily log.</li></ol>
+    <p class="tiny">Garmin shares with Health Connect only on Android 14 or newer, and doesn't share some of its own scores (like Body Battery or training load). Apple Watch can't share with Android.</p></details>`;
+}
+function bindWatch() {
+  fillWatchWeek();
+  const b2 = $("#hc-on2"); if (b2) b2.onclick = () => hcConnect();
+  $$("[data-wkdel]").forEach(b => b.onclick = async () => { const h = b.dataset.wkdel; P.hcWorkouts = (P.hcWorkouts || []).filter(w => w.h !== h); P.hcSkip = (P.hcSkip || []).concat([h]).slice(-2000); await saveProfile(); toast("Workout removed"); renderHealth(); });
+}
+// a small card on Today with what the watch measured
+function watchTodayHtml(d) {
+  if (!window.__FP_NATIVE || !P || !P.hc || !P.hc.on || !d) return "";
+  const w = watchDay(d), bits = [w.kcal ? `${fmt(w.kcal)} active kcal` : "", w.km ? kmShow(w.km) : "", w.rhr ? `resting ${w.rhr} bpm` : "", w.hrv ? `HRV ${w.hrv} ms` : ""].filter(Boolean);
+  if (!bits.length && !w.wk.length) return "";
+  return `<section class="card wtoday" data-go="health" role="button" tabindex="0" aria-label="Open watch data"><div class="row" style="gap:10px"><span class="hc-ic">${ic("heart")}</span>
+    <div class="grow"><div class="label">From your watch</div><div class="caption">${esc(bits.join(" · "))}</div>
+    ${w.wk.map(x => `<div class="caption">${esc(wkName(x.type))} · ${esc(minShow(x.min))}${x.km ? " · " + esc(kmShow(x.km)) : ""}${x.kcal ? ` · ${fmt(x.kcal)} kcal` : ""}</div>`).join("")}</div>${ic("chevron")}</div></section>`;
+}
 // ---------- sharing: a picture card and a PDF report ----------
 function hRows() { return HM_KEYS.map(k => ({ k, e: hLast(k) })).filter(r => r.e); }
 function healthText() {
@@ -6572,7 +6700,7 @@ async function hReportPages(nDays, img) {
   else { wrap("No weight or body measurements were recorded in this period.", M, W - 2 * M); y += 6; }
   // activity and food from the daily log
   const keys = Array.from({ length: nDays }, (_, i) => addDays(k0, i)), dl = await Promise.all(keys.map(dayFor));
-  const per = dl.map((d, i) => ({ k: keys[i], s: sums(d), food: (d.entries || []).some(e => e.kind !== "exercise"), steps: d.steps || 0, sleep: d.sleep || 0, water: d.water || 0 }));
+  const per = dl.map((d, i) => ({ k: keys[i], s: sums(d), food: (d.entries || []).some(e => e.kind !== "exercise"), steps: d.steps || 0, sleep: d.sleep || 0, water: d.water || 0, wk: d.wKcal || 0 }));
   const avgOf = (arr, f) => arr.length ? Math.round(arr.reduce((a, x) => a + f(x), 0) / arr.length) : 0;
   const st = per.filter(p => p.steps), sl = per.filter(p => p.sleep), fo = per.filter(p => p.food), wk = workouts.list.filter(w => w.d >= k0 && w.d <= tk);
   head("Activity, sleep and food");
@@ -6582,13 +6710,15 @@ async function hReportPages(nDays, img) {
     ["Calories eaten", fo.length ? `${fmt(avgOf(fo, p => p.s.kcal))} kcal a day (goal ${fmt(P.targets.kcal)})` : "–", `${fo.length} / ${nDays}`],
     ["Protein", fo.length ? `${avgOf(fo, p => p.s.p)} g a day (goal ${P.targets.protein} g)` : "–", `${fo.length} / ${nDays}`],
     ["Workouts", `${wk.length} in ${nDays} days`, `${new Set(wk.map(w => w.d)).size} / ${nDays}`],
+    ...((P.hcWorkouts || []).some(w => w.t >= from) ? [(() => { const ww = P.hcWorkouts.filter(w => w.t >= from); return ["Watch workouts", `${ww.length} · ${minShow(ww.reduce((a, w) => a + (w.min || 0), 0))}${ww.some(w => w.km) ? " · " + kmShow(Math.round(ww.reduce((a, w) => a + (w.km || 0), 0) * 100) / 100) : ""}`, `${new Set(ww.map(w => dayKey(new Date(w.t)))).size} / ${nDays}`]; })()] : []),
+    ...(per.some(p => p.wk) ? [["Active calories (watch)", `${fmt(avgOf(per.filter(p => p.wk), p => p.wk))} kcal a day`, `${per.filter(p => p.wk).length} / ${nDays}`]] : []),
   ], [260, 560, 250]);
   // ---- one chart and the readings for each vital ----
   for (const k of vit.concat(body)) {
     const l = inR(k); need(420); head(`${HM[k].n} (${hUnit(k)})`); chart(k, l);
     const last = l.slice().reverse().slice(0, 14);
     table(["Date and time", "Reading", "When", "Source"], last.map(e => { const s = hStatus(e); return [fd(e.t, { day: "numeric", month: "short", year: "numeric" }) + ", " + new Date(e.t).toLocaleTimeString(LOC(), { hour: "numeric", minute: "2-digit" }),
-      { t: `${hVal(e)} ${hUnit(k)}${s ? " · " + s.l : ""}`, dot: s ? H_LV[s.lv] : "" }, hCtx(e) || "–", e.s === "hc" ? "Health Connect" : "Entered"]; }), [330, 360, 220, 160]);
+      { t: `${hVal(e)} ${hUnit(k)}${s ? " · " + s.l : ""}`, dot: s ? H_LV[s.lv] : "" }, hCtx(e) || "–", e.s === "hc" ? (e.o || "Health Connect") : "Entered"]; }), [330, 360, 220, 160]);
     if (l.length > 14) { wrap(`${l.length - 14} earlier readings are not listed.`, M, W - 2 * M, 18); y += 4; }
   }
   head("About this report");
