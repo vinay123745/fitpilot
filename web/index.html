@@ -11159,6 +11159,8 @@ async function apNativeSync() {
   });
   notes.push(...wel);
   const sm = list.find(r => r.id === "rsum"); if (sm) { const n = await apSummaryNote(sm); if (n) notes.push(n); }
+  // the full-colour Calros logo beside each reminder (the small status-bar icon has to stay one plain colour)
+  notes.forEach(n => { if (!n.largeIcon) n.largeIcon = "ic_notif_logo"; });
   try { await LN.schedule({ notifications: notes }); } catch (e) { console.warn("reminders", e); }
 }
 // next Monday's summary notification, written from the last 7 days (it's rewritten each time Calros opens)
