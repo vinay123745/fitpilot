@@ -11147,6 +11147,41 @@ async function apFire(title, body) {
   }
   if (!document.hidden) toast(`${T}. ${B}`);
 }
+// lively reminder text: an emoji title, a line that changes each day, the longer tip when the notification is opened out, and its category beside the app name
+const NQ_LOOK = {
+  rb: ["🍳", "Breakfast", [["Good morning{n}! ☀️", "What's on your plate? Log breakfast in seconds."], ["Fuel up{n} 🥣", "A good breakfast sets up the whole day. Tap Log food."], ["Rise and shine{n}", "Log breakfast now and lunch planning gets easy."]],
+        "Tip: protein at breakfast (eggs, curd, paneer, dal) keeps you full till lunch."],
+  rl: ["🥗", "Lunch", [["Lunch o'clock{n} 🍽️", "Snap it or type it: log your lunch in Calros."], ["Halfway through the day{n}", "Log lunch to see how many calories you have left."], ["What's for lunch{n}? 😋", "Type it into Log food and Calros counts it for you."]],
+        "Tip: fill half the plate with vegetables, a quarter with protein, a quarter with carbs."],
+  rd: ["🍲", "Dinner", [["Dinner time{n} 🌙", "Log dinner and close today's numbers."], ["Last meal of the day{n}", "Log it now and tomorrow's plan starts fresh."], ["Almost done for today{n} ✨", "Add dinner to finish your food diary."]],
+        "Tip: eat 2 to 3 hours before bed for better sleep and digestion."],
+  rw: ["💧", "Water", [["Water break{n}! 💧", "One glass now. Tap +1 glass, no need to open the app."], ["Stay hydrated{n} 🚰", "Sip, tap, done. Keep your water goal on track."], ["Thirsty{n}? 💦", "A glass of water helps energy and focus. Tap +1 glass."], ["Hydration check{n} 🌊", "How many glasses so far? Add one with a tap."]],
+        "Tip: keep a bottle in sight. You drink more when you can see it."],
+  rk: ["🏋️", "Workout", null, "Warm up for 5 minutes first, and stop any move that hurts."],
+  rg: ["⚖️", "Weigh-in", [["Weigh-in day{n} ⚖️", "Step on the scale before breakfast, then tap Log weight."]],
+        "Weigh at the same time each week, after the bathroom and before eating, for numbers you can compare."],
+  rs: ["😴", "Sleep", [["Time to wind down{n} 🌙", "Screens off soon. Good sleep is when muscles recover."], ["Bedtime soon{n} 💤", "7 to 9 hours of sleep helps fat loss and recovery."]],
+        "Tip: a cool, dark room and the same bedtime every night improve sleep quality."],
+  rx: ["🔥", "Streak", [["Don't break your streak{n}! 🔥", "Nothing logged yet today. One meal keeps it alive."], ["Your streak is waiting{n} 🔥", "Log anything today, even a snack, to keep it going."]],
+        "Small daily logs add up. People who log most days reach their goals faster."],
+};
+function nqLook(r, i) {
+  const key = /^rw\d/.test(r.id) ? "rw" : /^rk\d/.test(r.id) ? "rk" : r.id, L = NQ_LOOK[key];
+  const base = { title: tr(r.title), body: tr(r.body) };
+  if (!L) return base;
+  const [emo, cat, vars, tip] = L;
+  const nm = (() => { try { const f = firstName(); return f ? ", " + f : ""; } catch { return ""; } })();
+  let title, body;
+  if (LANG === "en" || LANG === "en-US" || !vars) {
+    const v = vars ? vars[((i || 0) + dayNum(dayKey())) % vars.length] : null;
+    title = v ? v[0].replace("{n}", nm) : `${emo} ${tr(r.title)}`; body = v ? tr(v[1]) : tr(r.body);
+    if (v && !/\p{Extended_Pictographic}/u.test(title)) title = `${emo} ${title}`;
+    if (LANG !== "en" && LANG !== "en-US" && !vars) title = `${emo} ${tr(r.title)}`;
+  } else { title = `${emo} ${tr(r.title)}`; body = tr(r.body); }
+  const out = { title, body, summaryText: tr(cat) };
+  if (tip) out.largeBody = `${body}\n\n${tr(tip)}`;
+  return out;
+}
 async function apNativeSync() {
   const LN = apLN(); if (!LN || !P) return;
   const list = apReminderList(apCfg()), wel = welcomeNotes();
@@ -11157,9 +11192,9 @@ async function apNativeSync() {
   list.forEach(r => {
     if (r.id === "rsum") return;   // scheduled below with last week's numbers
     if (r.streak) { for (let i = 0; i < 7; i++) { const k = addDays(dayKey(), i); if (i === 0 && loggedDays.has(k)) continue;
-      const at = new Date(fromKey(k).getTime() + (r.h * 60 + r.m) * 60e3); if (at.getTime() > now) notes.push(Object.assign({ id: id++, title: tr(r.title), body: tr(r.body), schedule: { at, allowWhileIdle: true } }, r.act ? { actionTypeId: r.act } : {})); } return; }
+      const at = new Date(fromKey(k).getTime() + (r.h * 60 + r.m) * 60e3); if (at.getTime() > now) notes.push(Object.assign({ id: id++, schedule: { at, allowWhileIdle: true } }, nqLook(r, i), r.act ? { actionTypeId: r.act } : {})); } return; }
     const on = { hour: r.h, minute: r.m }; if (r.wd != null) on.weekday = ((r.wd + 1) % 7) + 1;   // Capacitor counts weekdays from Sunday = 1
-    notes.push(Object.assign({ id: id++, title: tr(r.title), body: tr(r.body), schedule: { on, allowWhileIdle: true } }, r.act ? { actionTypeId: r.act } : {}));
+    notes.push(Object.assign({ id: id++, schedule: { on, allowWhileIdle: true } }, nqLook(r, Number(String(r.id).replace(/\D/g, "")) || 0), r.act ? { actionTypeId: r.act } : {}));
   });
   notes.push(...wel);
   const sm = list.find(r => r.id === "rsum"); if (sm) { const n = await apSummaryNote(sm); if (n) notes.push(n); }
@@ -11178,7 +11213,7 @@ async function apSummaryNote(r) {
       if (w.workouts) bits.push(`${w.workouts} ${w.workouts === 1 ? tr("workout") : tr("workouts")}`);
       if (w.perWeek != null) bits.push(`${w.perWeek > 0 ? "+" : ""}${w.perWeek} kg/${tr("week")}`);
       body = `${tr("Last 7 days")}: ${bits.join(" · ")}. ${tr("Tap to see your week.")}`; } } catch {}
-  return { id: 9300, title: tr("Your week on Calros.ai"), body, schedule: { at, allowWhileIdle: true }, extra: { go: "summary" } };
+  return { id: 9300, title: "📊 " + tr("Your week on Calros.ai"), body, largeBody: body, summaryText: tr("Weekly summary"), schedule: { at, allowWhileIdle: true }, extra: { go: "summary" } };
 }
 // tapping a notification that points somewhere (the Monday summary) opens that screen
 (function apTapRoute() { const LN = apLN(); if (!LN || !LN.addListener) return;
@@ -16841,10 +16876,10 @@ function welcomeNotes() {
   if (!P || !P.createdAt) return [];
   const born = dayKey(new Date(P.createdAt)), now = Date.now(), notes = [], done = workouts.list.length, a = access();
   const at = (k) => new Date(fromKey(k).getTime() + 18 * 3600e3);
-  const d2 = at(addDays(born, 2)); if (!done && d2.getTime() > now) notes.push({ id: 9202, title: tr("Your first workout is waiting"), body: tr("Open today's session and press Start workout. Calros walks you through each set."), schedule: { at: d2, allowWhileIdle: true } });
+  const d2 = at(addDays(born, 2)); if (!done && d2.getTime() > now) notes.push({ id: 9202, title: "💪 " + tr("Your first workout is waiting"), summaryText: tr("Workout"), body: tr("Open today's session and press Start workout. Calros walks you through each set."), schedule: { at: d2, allowWhileIdle: true } });
   const lastK = a.mode === "trial" ? addDays(dayKey(), Math.max(0, a.left - 1)) : addDays(born, 6), d6 = at(lastK);
-  if (d6.getTime() > now) notes.push(done ? { id: 9206, title: tr("Nice first week"), body: tr("Calros reads your week and adjusts your plan to match. Open it to see how you did."), schedule: { at: d6, allowWhileIdle: true } }
-    : { id: 9206, title: tr("One workout before your trial ends?"), body: tr("Try one session today: the 3D guide shows every move."), schedule: { at: d6, allowWhileIdle: true } });
+  if (d6.getTime() > now) notes.push(done ? { id: 9206, title: "🎉 " + tr("Nice first week"), summaryText: tr("Progress"), body: tr("Calros reads your week and adjusts your plan to match. Open it to see how you did."), schedule: { at: d6, allowWhileIdle: true } }
+    : { id: 9206, title: "⏳ " + tr("One workout before your trial ends?"), summaryText: tr("Workout"), body: tr("Try one session today: the 3D guide shows every move."), schedule: { at: d6, allowWhileIdle: true } });
   return notes;
 }
 document.addEventListener("click", async (e) => {
