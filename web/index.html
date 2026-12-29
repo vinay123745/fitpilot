@@ -5455,6 +5455,7 @@ function navGroupsHtml(attr, cur) {
   const on = groupOf(cur);
   return `<div class="navgroup">${NAV_GROUPS.map(([gid, title, icon]) => `<button class="navitem" data-g="${gid}" ${attr}="hub:${gid}" ${on === gid ? 'aria-current="page"' : ""}><span class="navic">${ic(icon)}</span><span class="grow">${esc(title)}</span>${ic("chevron", "navchev")}</button>`).join("")}</div>`;
 }
+const SIDE_HIDE = ["health"];   // kept out of the side menu; still in Explore and the Progress page
 function menuHtml(attr, cur) {
   const st = streaks(), name = (P.profile && P.profile.name ? String(P.profile.name).trim() : "");
   return `<div class="brand"><span class="mark logo">${logo()}</span><span class="wm">${WORDMARK_SVG}<span class="wm-ai" aria-hidden="true">.ai</span></span></div>
@@ -5463,7 +5464,7 @@ function menuHtml(attr, cur) {
       <span class="mestreak" title="Day streak">${ic("bolt")}${st.cur}</span></div>
     <div class="navgroup navflat">
       <button class="navitem" data-g="today" ${attr}="journal" ${cur === "journal" ? 'aria-current="page"' : ""}><span class="navic">${ic("home")}</span><span class="grow">Today</span></button>
-      ${NAV_GROUPS.flatMap(([gid, , , , items]) => items.map(([id, icon, label]) => `<button class="navitem" data-g="${gid}" ${attr}="${id}" ${(cur === "coach" ? "plan" : cur) === id ? 'aria-current="page"' : ""}><span class="navic">${ic(icon)}</span><span class="grow">${esc(label)}</span>${lockTag(id)}</button>`)).join("")}
+      ${NAV_GROUPS.flatMap(([gid, , , , items]) => items.filter(([id]) => !SIDE_HIDE.includes(id)).map(([id, icon, label]) => `<button class="navitem" data-g="${gid}" ${attr}="${id}" ${(cur === "coach" ? "plan" : cur) === id ? 'aria-current="page"' : ""}><span class="navic">${ic(icon)}</span><span class="grow">${esc(label)}</span>${lockTag(id)}</button>`)).join("")}
     </div>
     <div class="grow" style="min-height:18px"></div>
     <div class="menufoot"><button class="navitem" data-g="settings" ${attr}="settings" ${cur === "settings" ? 'aria-current="page"' : ""}><span class="navic">${ic("gear")}</span><span class="grow">Settings</span></button>
@@ -6944,6 +6945,8 @@ function renderSettings() {
       ${wxOn() && wxNow() ? `<p class="caption"><span>Now:</span> <span>${WX_LABEL[wxKind(wxNow().code)]}</span></p>` : ""}</section>
     ${installCardHtml()}
     ${inviteCardHtml()}
+    ${window.__FP_NATIVE ? `<section class="card" style="gap:10px"><span class="label">Your watch</span><p class="caption">${P.hc && P.hc.on ? "Connected through Health Connect. See your steps, sleep, heart rate and watch workouts." : "Connect your watch, ring or fitness app through Health Connect to bring in steps, sleep, heart rate and workouts."}</p>
+      <button class="btn ghost sm" id="set-watch" style="align-self:flex-start">${P.hc && P.hc.on ? "Open watch data" : "Connect your watch"}</button></section>` : ""}
     <section class="card follow-card"><div><span class="label">Follow Calros.ai</span><p class="caption">Tips, new features and updates on our official pages.</p></div>${followHtml()}</section>
     <section class="card" style="gap:10px"><span class="label">Your data</span>
       <p class="caption">${persistent ? "Your journal, plan, weigh-ins and learned foods are saved only on this device. There is no account and nothing is kept on our server." : "This browser can't save (private browsing may be on), so everything clears when you close the page."}</p>
@@ -7019,6 +7022,7 @@ function bindSettings() {
   const rvr = $("#rv-reset"); if (rvr) rvr.onclick = () => { try { Object.keys(localStorage).filter(k => k.startsWith("fp:")).forEach(k => localStorage.removeItem(k)); } catch {} location.reload(); };
   $$("[data-intensity]").forEach(b => b.onclick = async () => { P.profile.intensity = b.dataset.intensity; await saveProfile(); toast(`${INTENSITY[b.dataset.intensity].label} intensity on`); render(); });
   $$("[data-look]").forEach(b => b.onclick = async () => { P.theme = b.dataset.look === "future" ? undefined : b.dataset.look; await saveProfile(); render(); });
+  { const sw = $("#set-watch"); if (sw) sw.onclick = () => { navParent = null; go("health"); }; }
   $("#edit").onclick = () => { Object.assign(ob, { step: 1, goal: P.profile.goal, text: P.text || "", profile: Object.assign({}, P.profile), status: null, editing: true }); screen = null; render(); };   // the form opens with what you entered before
   const xd = $("#export-data"); if (xd) xd.onclick = () => exportMyData(xd);
   bindAiPrivacy();
