@@ -11119,7 +11119,7 @@ async function apUndo(id) {
 // ---------- reminders ----------
 function apReminderList(a) {
   const r = a.rem, out = [], hm = (s) => [Math.floor(apHm(s) / 60), apHm(s) % 60];
-  const add = (id, title, body, t, wd, streak) => { const [h, m] = hm(t); out.push({ id, title, body, h, m, wd: wd == null ? null : wd, streak: !!streak }); };
+  const add = (id, title, body, t, wd, streak) => { const [h, m] = hm(t); out.push({ id, title, body, h, m, wd: wd == null ? null : wd, streak: !!streak, act: NQ_TYPE(id) }); };
   if (r.meals.on) { add("rb", "Breakfast time", "Log what you ate so today's numbers stay right.", r.meals.b); add("rl", "Lunch time", "Log your lunch in Calros.", r.meals.l); add("rd", "Dinner time", "Log your dinner to close the day.", r.meals.d); }
   if (r.water.on) { const every = Math.max(1, Math.min(6, Number(r.water.every) || 2)) * 60; for (let t = apHm(r.water.from), n = 0; t <= apHm(r.water.to) && n < 12; t += every, n++) add("rw" + n, "Drink some water", "A glass now keeps you on track for your water goal.", `${Math.floor(t / 60)}:${t % 60}`); }
   if (r.workout.on && P.plan && P.plan.days && !workoutsLocked()) P.plan.days.forEach((x, i) => { const wd = WEEK.indexOf(x.day); if (wd >= 0) add("rk" + i, `Workout today: ${x.title}`, `${x.exercises.length} exercises are waiting in your Workout Plan.`, r.workout.time, wd); });
@@ -11157,12 +11157,13 @@ async function apNativeSync() {
   list.forEach(r => {
     if (r.id === "rsum") return;   // scheduled below with last week's numbers
     if (r.streak) { for (let i = 0; i < 7; i++) { const k = addDays(dayKey(), i); if (i === 0 && loggedDays.has(k)) continue;
-      const at = new Date(fromKey(k).getTime() + (r.h * 60 + r.m) * 60e3); if (at.getTime() > now) notes.push({ id: id++, title: tr(r.title), body: tr(r.body), schedule: { at, allowWhileIdle: true } }); } return; }
+      const at = new Date(fromKey(k).getTime() + (r.h * 60 + r.m) * 60e3); if (at.getTime() > now) notes.push(Object.assign({ id: id++, title: tr(r.title), body: tr(r.body), schedule: { at, allowWhileIdle: true } }, r.act ? { actionTypeId: r.act } : {})); } return; }
     const on = { hour: r.h, minute: r.m }; if (r.wd != null) on.weekday = ((r.wd + 1) % 7) + 1;   // Capacitor counts weekdays from Sunday = 1
-    notes.push({ id: id++, title: tr(r.title), body: tr(r.body), schedule: { on, allowWhileIdle: true } });
+    notes.push(Object.assign({ id: id++, title: tr(r.title), body: tr(r.body), schedule: { on, allowWhileIdle: true } }, r.act ? { actionTypeId: r.act } : {}));
   });
   notes.push(...wel);
   const sm = list.find(r => r.id === "rsum"); if (sm) { const n = await apSummaryNote(sm); if (n) notes.push(n); }
+  await nqRegister();
   try { await LN.schedule({ notifications: notes }); } catch (e) { console.warn("reminders", e); }
 }
 // next Monday's summary notification, written from the last 7 days (it's rewritten each time Calros opens)
@@ -11181,8 +11182,60 @@ async function apSummaryNote(r) {
 }
 // tapping a notification that points somewhere (the Monday summary) opens that screen
 (function apTapRoute() { const LN = apLN(); if (!LN || !LN.addListener) return;
-  try { LN.addListener("localNotificationActionPerformed", (ev) => { const g = ev && ev.notification && ev.notification.extra && ev.notification.extra.go;
+  try { LN.addListener("localNotificationActionPerformed", (ev) => { if (ev && ev.actionId && ev.actionId !== "tap") return nqHandle(ev);
+    const g = ev && ev.notification && ev.notification.extra && ev.notification.extra.go;
     if (g && P) { ui.weekTab = "week"; ui.sheet = null; renderLayer(); go(g); } }); } catch {} })();
+// ---------- logging from a notification: water, food, steps, sleep and weight without opening a screen ----------
+// Android shows up to three buttons; a button with a reply box lets people type ("2 rotis and dal", "8000", "7.5").
+const NQ = { q: [], reg: false };
+function NQ_TYPE(id) { return id === "rb" ? "fp-morning" : id === "rl" || id === "rd" ? "fp-meal" : /^rw\d/.test(id) ? "fp-water" : id === "rx" || id === "rs" ? "fp-day" : id === "rg" ? "fp-weigh" : null; }
+async function nqRegister() {
+  const LN = apLN(); if (!LN || !LN.registerActionTypes || NQ.reg) return;
+  const food = { id: "food", title: tr("Log food"), input: true, inputButtonTitle: tr("Log"), inputPlaceholder: tr("What did you eat? e.g. 2 rotis and dal") };
+  const w1 = { id: "w1", title: tr("+1 glass") };
+  try {
+    await LN.registerActionTypes({ types: [
+      { id: "fp-water", actions: [w1, { id: "w2", title: tr("+2 glasses") }, food] },
+      { id: "fp-meal", actions: [food, w1] },
+      { id: "fp-morning", actions: [food, { id: "sleep", title: tr("Log sleep"), input: true, inputButtonTitle: tr("Save"), inputPlaceholder: tr("Hours slept, e.g. 7.5") }, w1] },
+      { id: "fp-day", actions: [food, { id: "steps", title: tr("Add steps"), input: true, inputButtonTitle: tr("Save"), inputPlaceholder: tr("Steps today, e.g. 8000") }, w1] },
+      { id: "fp-weigh", actions: [{ id: "weight", title: tr("Log weight"), input: true, inputButtonTitle: tr("Save"), inputPlaceholder: US() ? tr("Weight in lb") : tr("Weight in kg") }] },
+    ] });
+    NQ.reg = true;
+  } catch (e) { console.warn("notification buttons", e); }
+}
+async function nqHandle(ev) {
+  if (!P || !bootReady()) { NQ.q.push(ev); return; }
+  const a = ev.actionId, v = String(ev.inputValue || "").trim(), k = dayKey();
+  const num = (x) => { const m = String(x).replace(/,/g, "").match(/\d+(?:\.\d+)?/); return m ? Number(m[0]) : NaN; };
+  try {
+    if (a === "w1" || a === "w2") {
+      const d = await loadDay(k), n = a === "w2" ? 2 : 1; d.water = (d.water || 0) + n; saveDay(d); buzz(10);
+      toast(d.water >= (P.waterGoal || 8) && d.water - n < (P.waterGoal || 8) ? tr("Water goal reached") : `${tr("Water")}: ${d.water} / ${P.waterGoal || 8} ${tr("glasses")}`);
+    } else if (a === "steps") {
+      let n = num(v); if (/k\b/i.test(v) && n < 100) n *= 1000; n = Math.round(n);
+      if (!(n >= 0 && n <= 100000)) return toast(tr("Type your steps as a number, like 8000."));
+      const d = await loadDay(k); d.steps = n; d.stepsManual = true; d.stepsAuto = false; saveDay(d); toast(`${tr("Steps today")}: ${fmt(n)}`);
+    } else if (a === "sleep") {
+      let h = num(v); const hm = v.match(/(\d+)\s*h\D*(\d+)\s*m/i); if (hm) h = Number(hm[1]) + Number(hm[2]) / 60;
+      if (!(h > 0 && h <= 16)) return toast(tr("Type the hours you slept, like 7.5."));
+      const d = await loadDay(k); d.sleep = Math.round(h * 2) / 2; d.sleepAuto = false; saveDay(d); toast(`${tr("Sleep")}: ${d.sleep} h`);
+    } else if (a === "weight") {
+      const x = num(v), kg = US() ? x / KG_LB : x;
+      if (!(kg > 30 && kg < 300)) return toast(wtHint());
+      P.weights = (P.weights || []).filter(w => w.d !== k).concat([{ d: k, kg: Math.round(kg * 10) / 10, at: Date.now() }]).sort((x2, y) => x2.d < y.d ? -1 : 1).slice(-400);
+      await saveProfile(); toast(`${tr("Weigh-in saved")}: ${wtShow(Math.round(kg * 10) / 10)} ${US() ? "lb" : "kg"}`);
+    } else if (a === "food") {
+      if (!v) return;
+      // the food goes through the same path as typing it on Today, so portions, the food tables and the AI all apply
+      sel = k; screen = null; navParent = null; ui.sheet = null; renderLayer(); render();
+      await new Promise(r => setTimeout(r, 60)); await logEntry(v);
+    } else return;
+    if (!screen && a !== "food") render();
+  } catch (e) { console.warn("notification log", e); toast(tr("Couldn't save that. Open Calros and try again.")); }
+}
+// buttons pressed while Calros was starting are handled once it's ready
+setInterval(() => { if (NQ.q.length && P && bootReady()) { const q = NQ.q.splice(0); q.forEach(nqHandle); } }, 700);
 function apPermState() {
   if (apLN()) return AP.perm || "unknown";
   if (typeof Notification === "undefined") return "unsupported";
