@@ -106,6 +106,31 @@ const last = await p.$$eval(".reply", (x) => x[x.length - 1].textContent);
 check("busy: Calros's own coach answers, says no prompt was used", /busy/i.test(last) && /No prompt used/i.test(last), last.slice(-200));
 check("busy: the answer carries the Calros Core badge and a real protein answer", /Calros Core/.test(last) && /protein/i.test(last) && /\d+\s?g/.test(last), last.slice(0, 300));
 
+// 6b. the chat's tools: quick chips, share and "again" on the last answer, "full AI later" on a busy answer, coach memory
+check("quick chips under the box", (await p.$$(".quickchips [data-ask]")).length === 5);
+check("last answer has Share and Again", !!(await p.$("[data-share-reply]")) && !!(await p.$("[data-regen]")));
+const later = await p.$("[data-later]"); check("a busy answer offers to ask the full AI later", !!later, String(await p.$$eval(".reply-tools", x => x.map(y => y.textContent).join(" | "))));
+if (later) { await later.click(); await p.waitForTimeout(600); }
+mode = "lookup";
+const before2 = await p.$$eval("[data-copy]", (x) => x.length);
+await p.fill("#coach-text", "I'm vegetarian and I have knee pain on squats. What should I eat after training?"); await p.press("#coach-text", "Enter");
+await p.waitForFunction((k) => document.querySelectorAll("[data-copy]").length > k, before2, { timeout: 30000 }).catch(() => {});
+const ask = await p.$(".memask"); check("the coach asks to remember what you told it", !!ask && /Diet: vegetarian/.test(await ask.textContent()), ask && await ask.textContent());
+if (ask) { await p.click("#mem-yes"); await p.waitForTimeout(500); }
+
+check("the queued question shows at the top of the chat", !!(await p.$("#queue-ask")), "none");
+
+// 6c. Settings → Coach: tone and coach memory
+await p.evaluate(() => { const m = document.querySelector('[data-snav="settings"],[data-nav="settings"]'); if (m) m.click(); else { const b = document.getElementById("menu"); if (b) b.click(); } });
+await p.waitForTimeout(700);
+await p.evaluate(() => { const m = document.querySelector('[data-snav="settings"],[data-nav="settings"]'); if (m && !document.getElementById("coach-settings")) m.click(); });
+await p.waitForTimeout(900);
+const cs = await p.$("#coach-settings");
+check("Settings has the Coach card with the saved memory", !!cs && /Diet: vegetarian/.test(await cs.textContent()), cs ? (await cs.textContent()).slice(0, 200) : "no card");
+if (cs) { await p.click('[data-tone="strict"]'); await p.waitForTimeout(500); check("tone can be changed", (await p.getAttribute('[data-tone="strict"]', "aria-pressed")) === "true", "not pressed");
+  await p.screenshot({ path: path.join(OUT, "coach-settings.png") }).catch(() => {}); }
+await p.evaluate(() => { const b = document.getElementById("back"); if (b) b.click(); }); await p.waitForTimeout(800);
+
 // 7. Today: the "For you" card (what it holds depends on the time of day), tap or skip is logged for learning
 await p.evaluate(() => { const b = document.getElementById("back"); if (b) b.click(); }); await p.waitForTimeout(1200);
 const fy = await p.$("#foryou");
