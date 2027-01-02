@@ -99,5 +99,5 @@ Same for Facebook. If it fails, the message on screen (or Supabase → Logs → 
 Instagram has no sign-in for apps (Meta ended it in December 2024); Facebook covers the same Meta accounts.
 
 ## Official Facebook and Instagram pages
-Sign-in, Explore, the side menu and Settings show "Follow Calros.ai" buttons. They open `instagram.com/_carlos.ai` and `facebook.com/fitpilotcoach`.
+Sign-in, Explore, the side menu and Settings show "Follow Calros.ai" buttons. They open `instagram.com/_calros.ai` and `facebook.com/fitpilotcoach`.
 To use different pages, change `FP_SOCIAL` near the top of the main script in `web/index.html`.

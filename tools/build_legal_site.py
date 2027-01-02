@@ -36,7 +36,7 @@ def main():
         if "{{" in body: sys.exit(f"{name}: a {{{{…}}}} placeholder is left")
         page = (f'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
                 f'<title>{html.escape(title)} · Calros.ai</title><meta name="description" content="Calros.ai: calorie counter, workout planner and AI fitness coach.">'
-                f'<style>{CSS}</style></head><body><main>{nav}\n{body}\n<footer class="muted">Last updated {html.escape(updated)} · Calros.ai · {html.escape(owner)}</footer></main></body></html>\n')
+                f'<style>{CSS}</style></head><body><main>{nav}\n{body}\n<footer class="muted">Last updated {html.escape(updated)} · Calros.ai · {html.escape(owner)} · <a href="https://www.instagram.com/_calros.ai/" target="_blank" rel="noopener">Instagram @_calros.ai</a> · <a href="https://www.facebook.com/share/1KqzpuWTVo/" target="_blank" rel="noopener">Facebook</a></footer></main></body></html>\n')
         (out / name).write_text(page, encoding="utf-8")
     (out / ".nojekyll").write_text("", encoding="utf-8")   # serve the files as they are
     print(f"Built {len(PAGES)} pages into {out}")
