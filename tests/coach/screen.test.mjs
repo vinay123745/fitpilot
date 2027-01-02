@@ -131,6 +131,19 @@ if (cs) { await p.click('[data-tone="strict"]'); await p.waitForTimeout(500); ch
   await p.screenshot({ path: path.join(OUT, "coach-settings.png") }).catch(() => {}); }
 await p.evaluate(() => { const b = document.getElementById("back"); if (b) b.click(); }); await p.waitForTimeout(800);
 
+// 6d. no internet: Calros is online-only, so the coach says it's offline instead of answering
+await p.evaluate(() => (document.querySelector('[data-tab="plan"]') || document.querySelector('[data-snav="plan"]'))?.click()); await p.waitForTimeout(1000);
+for (let k = 0; k < 3 && !(await p.$("#coach-text")); k++) { await p.evaluate(() => document.querySelector("[data-plantab=coach]")?.click()); await p.waitForTimeout(1000); }
+if (await p.$("#coach-text")) {
+  await ctx.setOffline(true);
+  const n0 = await p.$$eval(".reply", (x) => x.length);
+  await p.fill("#coach-text", "How much protein should I eat?"); await p.press("#coach-text", "Enter"); await p.waitForTimeout(2500);
+  const bodyText = await p.evaluate(() => document.body.innerText);
+  check("offline: the coach shows the no-internet message and gives no answer", /offline|no internet/i.test(bodyText) && (await p.$$eval(".reply", (x) => x.length)) <= n0, [n0, await p.$$eval(".reply", (x) => x.length), await p.$$eval(".reply", (x) => x[x.length - 1].textContent.slice(0, 200))]);
+  await ctx.setOffline(false); await p.waitForTimeout(500);
+} else check("offline: reached the coach screen", false, "no coach box");
+await p.evaluate(() => { const b = document.getElementById("back"); if (b) b.click(); }); await p.waitForTimeout(800);
+
 // 7. Today: the "For you" card (what it holds depends on the time of day), tap or skip is logged for learning
 await p.evaluate(() => { const b = document.getElementById("back"); if (b) b.click(); }); await p.waitForTimeout(1200);
 const fy = await p.$("#foryou");

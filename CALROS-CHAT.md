@@ -1,6 +1,6 @@
 # Calros coach chat: what's built
 
-*2 January 2027, app 1.0.65.* This page goes through the coach chat plan step by step and says what is built, what is partly built and what is not built yet. The offline side is in [CALROS-CORE.md](CALROS-CORE.md).
+*2 January 2027, app 1.0.66.* This page goes through the coach chat plan step by step and says what is built, what is partly built and what is not built yet. Calros is an online-only app: with no internet, the coach shows a no-internet message. What happens when the AI is busy is in [CALROS-CORE.md](CALROS-CORE.md).
 
 ✅ built · 🟡 partly built · ⏸ not yet
 
@@ -13,7 +13,7 @@
 - ✅ **New:** quick chips under the message box: Plan today's workout, What should I eat now?, Why am I not losing weight?, Fix my form, Motivate me. Suggested questions by topic also appear when a chat is empty.
 - 🟡 Rich reply cards: answers can cite their sources. Workout, meal, macro-ring and chart cards with Start or Log buttons aren't built yet.
 - ✅ Saved chats: new chat, rename, delete, delete all. **New:** search and pinned chats.
-- ✅ **New:** the "Calros Core" badge on replies from the offline engine.
+- ✅ **New:** the "Calros Core" badge on replies from Calros's own engine (used when the AI is busy).
 - ✅ **New:** voice mode. Tap the speaker button by the message box: you talk, the question sends when you stop, the answer is read aloud, then the coach listens again.
 
 ## 2. Chat backend
@@ -73,9 +73,9 @@
 - ✅ The coach is "Calros": friendly, direct and Indian-context (home food, budget, gym culture). **New:** tone choice of Friendly, Strict or Funny.
 - ✅ Short answers by default and detailed on request. It says it's an AI coach.
 
-## 11. Offline and limits
+## 11. When the AI limits run out
 
-- ✅ The same chat keeps working through Calros Core, with its badge (1.0.64).
+- ✅ While online, the same chat keeps working through Calros Core, with its badge (1.0.64). With no internet, the coach shows a no-internet message: Calros is online-only.
 - ✅ **New:** "Full AI later" saves a question that Calros Core answered while the AI was busy. The next time the coach opens with the AI available, a card at the top offers "Ask now". A push notification for this isn't built yet.
 
 ## 12. Tests

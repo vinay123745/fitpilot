@@ -1,13 +1,13 @@
 # Calros Core: the coach that keeps working when the AI limits run out
 
-*2 January 2027, app 1.0.64.* Calros Core is Calros's own engine: training and nutrition formulas, a small intent classifier, a knowledge base and answer templates. It needs no outside AI. This page explains how questions are routed, what each part does, and which parts of the Calros Core plan are built, partly built, or still to come.
+*2 January 2027, app 1.0.66. Calros is an online-only app: with no internet, the coach shows a no-internet message.* Calros Core is Calros's own engine: training and nutrition formulas, a small intent classifier, a knowledge base and answer templates. It needs no outside AI. This page explains how questions are routed, what each part does, and which parts of the Calros Core plan are built, partly built, or still to come.
 
 ## How a coach question is answered (the router)
 
 | Tier | What answers | Where it runs | When it's used | Status |
 |---|---|---|---|---|
 | 0 | A saved answer to the same general question | Supabase `chat` function | Repeated general questions ("cached", no prompt used) | ✅ |
-| 1 | **Calros Core on the phone**: the Python engine from `server/app/brain`, run in the app by Pyodide | Phone, works offline | Every AI is busy or over its limits, or the phone is offline | ✅ New in 1.0.64 (before, a smaller JavaScript coach answered) |
+| 1 | **Calros Core on the phone**: the Python engine from `server/app/brain`, run in the app by Pyodide | Phone (online) | Every AI is busy or over its limits | ✅ New in 1.0.64 (before, a smaller JavaScript coach answered) |
 | 2 | Calros Core on the server | Render server (`server/main.py`) | The website's requests | ✅ |
 | 3 | A small open model on your own server (Llama, Qwen or Gemma, quantized) | Your own server | — | ⏸ Not built: it needs a paid server (about $20–60 a month for a GPU or large-CPU machine), and the launch plan is free hosting only. Your decision. |
 | 4 | The cloud AI chain: 19 free providers, then paid backups | Supabase `chat` and `ai` functions | Open-ended questions | ✅ |
@@ -61,9 +61,9 @@
 | Food photo recognition on the phone (TensorFlow Lite, Indian dishes) | ⏸ Not built: it needs thousands of labelled photos of Indian meals to train. Photos are read by the cloud AI today. |
 | Models train only on consented data, with a rule-based fallback for every model | ✅ |
 
-## On the phone (offline coach)
+## On the phone
 
-- ✅ Calros Core engine (Pyodide, about 15 MB), the food table, the exercise library and the plan all work offline.
+- ✅ Calros Core engine (Pyodide, about 15 MB) with the food table and exercise library, used while online when the AI is busy. Calros is online-only by decision: with no internet the coach shows "You're offline" instead of answering.
 - ✅ MediaPipe Pose for Form Check.
 - ⏸ A tiny on-device language model (a Gemma 2B-class model): not built. It would add 1.5–2 GB to the download and needs a high-end phone.
 
