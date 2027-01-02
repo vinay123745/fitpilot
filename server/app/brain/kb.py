@@ -121,7 +121,7 @@ KB = [
     ("bmi_info", ["what is bmi", "is bmi accurate", "healthy bmi range"],
      "BMI is weight divided by height squared. 18.5-25 is the usual range. It's a rough screen and can't tell muscle from fat.\nYour BMI is {bmi} ({bmi_label})."),
     ("tdee_info", ["what is tdee", "what is bmr", "maintenance calories", "how many calories do i burn"],
-     "BMR is what your body burns at rest; TDEE adds your daily movement and training.\nYour estimated BMR is about {bmr} kcal and your maintenance is about {tdee} kcal a day. FitPilot sets your target at {kcal} kcal for your goal and adjusts it from your real weight trend."),
+     "BMR is what your body burns at rest; TDEE adds your daily movement and training.\nYour estimated BMR is about {bmr} kcal and your maintenance is about {tdee} kcal a day. Calros sets your target at {kcal} kcal for your goal and adjusts it from your real weight trend."),
     ("macros_info", ["what are macros", "how to count macros", "carbs protein fat ratio", "macro split"],
      "Macros are protein, carbs and fat. Your daily targets: {protein} g protein, {carbs} g carbs, {fat} g fat ({kcal} kcal).\nProtein matters most, then total calories. Log meals in the journal and FitPilot counts them for you."),
     ("deload", ["what is a deload", "should i deload", "deload week", "feeling burnt out from training"],

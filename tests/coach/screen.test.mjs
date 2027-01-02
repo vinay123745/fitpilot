@@ -104,6 +104,7 @@ await p.fill("#coach-text", "How much protein should I eat?"); await p.press("#c
 await p.waitForFunction((k) => document.querySelectorAll("[data-copy]").length > k, before, { timeout: 30000 }).catch(() => {});
 const last = await p.$$eval(".reply", (x) => x[x.length - 1].textContent);
 check("busy: Calros's own coach answers, says no prompt was used", /busy/i.test(last) && /No prompt used/i.test(last), last.slice(-200));
+check("busy: the answer carries the Calros Core badge and a real protein answer", /Calros Core/.test(last) && /protein/i.test(last) && /\d+\s?g/.test(last), last.slice(0, 300));
 
 // 7. Today: the "For you" card (what it holds depends on the time of day), tap or skip is logged for learning
 await p.evaluate(() => { const b = document.getElementById("back"); if (b) b.click(); }); await p.waitForTimeout(1200);

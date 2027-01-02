@@ -145,6 +145,25 @@ def session(focus: str, pr: dict, minutes: int | None = None) -> dict:
     return {"day": "Extra", "title": title, "focus": what, "exercises": ex}
 
 
+def crunch(day: dict, minutes: int) -> dict:
+    """A shorter version of any workout: 30 minutes keeps the main lifts, 20 pairs them as supersets, 10 is a circuit."""
+    ex = [dict(x) for x in (day.get("exercises") or [])]
+    m = 30 if minutes >= 25 else 20 if minutes >= 15 else 10
+    if m == 30:
+        keep, note = ex[:4], "Main lifts only, 3 sets each, 75 s rest."
+        for x in keep:
+            x["sets"], x["rest_sec"] = min(int(x.get("sets") or 3), 3), min(int(x.get("rest_sec") or 75), 75)
+    elif m == 20:
+        keep, note = ex[:4], "Two supersets: do A1 then A2 back to back, rest 60 s, 3 rounds; then B1 and B2 the same way."
+        for i, x in enumerate(keep):
+            x["sets"], x["rest_sec"], x["pair"] = 3, 0 if i % 2 == 0 else 60, ("A" if i < 2 else "B") + str(i % 2 + 1)
+    else:
+        keep, note = ex[:3], "A circuit: each move for 40 s, 20 s rest, 3 rounds. Lighter weights, good form."
+        for x in keep:
+            x["sets"], x["reps"], x["rest_sec"] = 3, "40 s", 20
+    return {"day": day.get("day", "Today"), "title": f"{day.get('title') or 'Workout'} · {m} min", "focus": day.get("focus", ""), "minutes": m, "note": note, "exercises": keep}
+
+
 def swap(v: dict, pr: dict) -> dict:
     A, c = data.app(), params(pr)
     name = str(v.get("name") or "")

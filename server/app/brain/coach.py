@@ -1,4 +1,4 @@
-"""FitPilot's coach chat without outside AI.
+"""Calros's coach chat without outside AI.
 
 Order: safety first, then what the person is asking (intent model + clear phrases), then an answer built from their
 own numbers, the plan generators, the food table, the exercise library or the knowledge base. Follow-ups such as
@@ -511,8 +511,45 @@ def a_1rm(text, p):
     reps = first_number(s, r"(?:reps?|times)")
     if not kg or not reps:
         return "Tell me the weight and reps, for example \"80 kg for 5 reps\", and I'll estimate your one-rep max.", 0.7
-    m = calc.e1rm(kg, int(reps))
-    return f"{kg:g} kg × {int(reps)} reps puts your estimated one-rep max at **{m:g} kg** (Epley formula).\nFor 5 reps, work around {round(m * 0.85 / 2.5) * 2.5:g} kg; for 10 reps, about {round(m * 0.75 / 2.5) * 2.5:g} kg.", 0.9
+    r = int(reps)
+    if r > 12:
+        return f"{kg:g} kg for {r} reps is too far from a max to estimate well. Test a heavier set of 3-8 reps and tell me the weight and reps.", 0.8
+    m = calc.e1rm_avg(kg, r)
+    return (f"{kg:g} kg × {r} reps puts your estimated one-rep max at **{m:g} kg** (average of the Epley and Brzycki formulas: {calc.e1rm(kg, r):g} and {calc.brzycki(kg, r):g} kg).\n"
+            f"For 5 reps, work around {calc.load_for(m, .85):g} kg; for 8 reps, about {calc.load_for(m, .78):g} kg; for 10 reps, about {calc.load_for(m, .75):g} kg."), 0.9
+
+
+def a_hr_zones(text, p):
+    s = norm(text)
+    rest = first_number(s, r"(?:bpm|resting|rhr)")
+    rest = rest if rest and 35 <= rest <= 110 else calc.num((p.ctx.get("health") or {}).get("resting_hr"))
+    z = calc.hr_zones(p.age, rest)
+    L = [f"Your heart-rate zones (age {p.age:g}, max about {calc.max_hr(p.age)} bpm, resting {int(rest) if rest else 70} bpm{'' if rest else ' assumed'}, Karvonen method):"]
+    L += [f"- {n}: **{lo}-{hi} bpm**" for n, lo, hi in z]
+    L.append("Most cardio should be in Zone 2 (you can still talk in full sentences). Keep Zone 4-5 to 1-2 short interval sessions a week, and raise weekly cardio by no more than 10%.")
+    if not rest:
+        L.append("Tell me your resting heart rate (check it in bed in the morning) for exact zones.")
+    return "\n".join(L), 0.9
+
+
+def a_quick(text, p):
+    s = norm(text)
+    mins = first_number(s, r"(?:min|mins|minutes|minute)") or 20
+    day = None
+    plan = p.ctx.get("plan") or {}
+    wd = (p.ctx.get("today") or {}).get("weekday")
+    days = [d for d in (plan.get("days") or []) if isinstance(d, dict)]
+    if days:
+        day = next((d for d in days if wd and str(d.get("day", "")).lower().startswith(str(wd).lower()[:3])), days[0])
+    if not day:
+        focus = next((f for f in ("upper", "lower", "core", "push", "pull", "legs") if f in s), "full")
+        day = planner.session(focus if focus in planner.FOCUS else "full", p.pr)
+    c = planner.crunch(day, int(mins))
+    L = [f"**{c['title']}**", c["note"]]
+    for x in c["exercises"]:
+        L.append(f"- {(x.get('pair') + ' · ') if x.get('pair') else ''}{x.get('name')}: {x.get('sets')} × {x.get('reps')}")
+    L.append("Warm up for 2-3 minutes first. A short workout done beats a long one skipped.")
+    return "\n".join(L), 0.88
 
 
 def a_burn(text, p):
@@ -533,14 +570,15 @@ def a_bmi(text, p):
 
 
 SIMPLE = {
-    "greet": ("Hi! I'm your FitPilot coach. Ask me about your workout, meals, calories, protein, sleep, or ask for a plan like \"4 day home workout\" or \"vegetarian diet plan\".", 0.9),
+    "greet": ("Hi! I'm your Calros coach. Ask me about your workout, meals, calories, protein, sleep, or ask for a plan like \"4 day home workout\" or \"vegetarian diet plan\".", 0.9),
     "thanks": ("You're welcome! Keep it up, and ask me anything whenever you need.", 0.9),
-    "identity": ("I'm FitPilot's coach. I know your plan, your targets and today's log, and I can:\n- Write workout plans and single workouts for any body part.\n- Build diet plans that hit your calories and protein.\n"
+    "identity": ("I'm Calros's coach. I know your plan, your targets and today's log, and I can:\n- Write workout plans and single workouts for any body part.\n- Build diet plans that hit your calories and protein.\n"
                  "- Tell you calories in foods and how to do any exercise.\n- Answer questions on fat loss, muscle, supplements, sleep and more.\nI'm not a doctor, so for pain or medical questions, please see one.", 0.9),
 }
 HANDLERS = {"workout_plan": a_workout_plan, "body_workout": a_body, "workout_today": a_today, "calories": a_calories, "protein": a_protein, "meal": a_meal,
             "food_info": a_food_info, "howto": a_howto, "swap": a_swap, "diet_plan": a_diet_plan, "budget": a_budget, "pr": a_pr, "sleep": a_sleep, "water": a_water,
-            "progress": a_progress, "calc_1rm": a_1rm, "calc_burn": a_burn, "bmi": a_bmi}
+            "progress": a_progress, "calc_1rm": a_1rm, "calc_burn": a_burn, "bmi": a_bmi,
+            "hr_zones": a_hr_zones, "quick_workout": a_quick}
 
 
 def _rules(s: str) -> str | None:
@@ -561,6 +599,11 @@ def _rules(s: str) -> str | None:
         return "calc_burn"
     if re.search(r"\b(one rep max|1rm|1 rep max|my max)\b|\bkg for \d+ reps\b", s):
         return "calc_1rm"
+    if re.search(r"\b(heart ?rate|hr|bpm|cardio|fat ?burn(ing)?) zones?\b|\bzone ?2\b|\bkarvonen\b|\b(target|max(imum)?) heart ?rate\b", s):
+        return "hr_zones"
+    if re.search(r"\b(\d{1,2}) ?(min|mins|minutes?)\b.{0,25}\b(workout|session|training|exercise|routine)\b|\b(workout|session|training|routine)\b.{0,25}\b(\d{1,2}) ?(min|mins|minutes?)\b|\b(short|quick) (workout|session)\b|\bno time\b|\bbusy (day|today)\b", s) \
+            and not re.search(r"\bplan\b|\bprogram", s):
+        return "quick_workout"
     if any(re.search(rx, s) for rx in BODY.values()) and re.search(r"\b(workout|exercises?|routine|day|training|train|build|bigger|stronger|best)\b", s) and not re.search(r"\bplan\b", s):
         return "body_workout"
     return None
@@ -673,7 +716,7 @@ def answer(question: str, ctx: dict, history: list[dict] | None = None, force: b
     if not force:
         return None, 0.0   # the outside AI answers anything the engine isn't sure about, fitness or not
     if not FIT_WORDS.search(q):
-        return ("I can't look that up right now: FitPilot's AI helper is offline, so I'm answering from my own fitness knowledge. "
+        return ("I can't look that up right now: Calros's AI helper is offline, so I'm answering from my own fitness knowledge. "
                 "Try again in a little while, or ask me about training, food, calories, sleep or plans, and I'll answer straight away."), 0.5
     return ("I'm not sure I understood that one. Try asking it another way, for example \"diet plan for weight loss\", \"calories in 2 rotis\", "
             "\"4 day gym plan\" or \"how do I do a deadlift\"."), 0.4

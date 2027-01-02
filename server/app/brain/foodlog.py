@@ -223,7 +223,7 @@ def model_food(chunk: str, min_sim: float = 0.3):
     return {"name": q["name"][:1].upper() + q["name"][1:80], "qty": f"{r0(g)} {'ml' if e['group'] == 'drinks' else 'g'}" if not u or u in STD or u in ("g", "ml", "kg", "l") else f"{n:g} {u}",
             "kcal": r0(per["kcal"] * k), "p": round(per["p"] * k, 1), "c": round(per["c"] * k, 1), "f": round(per["f"] * k, 1),
             "type": e["veg"], "confidence": "medium" if e["confidence"] != "low" else "low",
-            "assumption": f"Estimated by FitPilot's food model from similar foods ({like}); {r0(g)} g assumed"[:160], "estimated": True}
+            "assumption": f"Estimated by Calros's food model from similar foods ({like}); {r0(g)} g assumed"[:160], "estimated": True}
 
 
 def exercise(chunk: str, kg: float):

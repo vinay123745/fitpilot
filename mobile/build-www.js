@@ -74,6 +74,8 @@ if (/fonts\.googleapis\.com/.test(html) || before - html.length < 200) throw new
 if (!html.includes("</head>")) throw new Error("no </head>");
 html = html.replace("</head>", PHONE_CSS);
 if (/env\(safe-area-inset-top/.test(html.replace(PHONE_CSS, ""))) throw new Error("top inset left unpatched");
+// Calros Core: the current server engine (server/app/brain) goes into the page, replacing the copy in web/index.html
+html = require("../tools/pack_engine.js").inject(html);
 fs.writeFileSync(path.join(OUT, "index.html"), html);
 const copy = (from, to) => fs.cpSync(from, to, { recursive: true });
 copy(path.join(WEB, "exercise-photos"), path.join(OUT, "exercise-photos"));
